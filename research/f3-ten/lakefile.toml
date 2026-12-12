@@ -1,0 +1,24 @@
+name = "erdos650Ten"
+version = "0.1.0"
+defaultTargets = ["CanonicalBridge"]
+
+[leanOptions]
+autoImplicit = false
+warningAsError = true
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4.git"
+rev = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+
+[[lean_lib]]
+name = "TenCore"
+
+[[lean_lib]]
+name = "TenHall"
+
+[[lean_lib]]
+name = "PinnedDefinitions"
+
+[[lean_lib]]
+name = "CanonicalBridge"
