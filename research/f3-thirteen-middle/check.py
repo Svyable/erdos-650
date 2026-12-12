@@ -68,3 +68,18 @@ for N in range(2,101):
             check(not (3*a in R and N-3*b in L),(N,a,b,'last aligned'))
             nlast+=1
 print('PASS',shortcases,'short-shape cases;',nlast,'final aligned arithmetic controls')
+refcases=0
+for m in range(1,6):
+    for M0 in combinations(range(6),m):
+        M=set(M0)
+        subs=[set(s) for j in range(m+1) for s in combinations(M0,j)]
+        for v in range(1,7):
+            for X,Y in product(subs,repeat=2):
+                if X & {y-v for y in Y}: continue
+                A={2*x for x in X}; B={2*y-v for y in Y}
+                C={x for x in X if 2*x in B}; D={y for y in Y if 2*y-v in A}
+                check(not C&D and len(C)==len(D)==len(A&B),(M,X,Y,v,'reflection'))
+                check(2*(len(X)+len(Y))<=2*len(A|B)+len(M),(M,X,Y,v,'bound'))
+                refcases+=1
+check(2*len({0,2,4}&{-2,0,2})>3,'gap-hypothesis falsifier')
+print('PASS',refcases,'two-row reflection tests and repeated-gap falsifier')
