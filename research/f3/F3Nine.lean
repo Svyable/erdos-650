@@ -1,3 +1,18 @@
+/-
+# Erdős #650 at length `3N`: `f₃(m) = m` for `m ≤ 9`
+
+End-to-end Lean assembly (see `research/f3/README.md`): selected-pair
+capacity from multiples counts, pair distinctness across the strict
+threshold `N < 2a`, good AP triples placed one point per third, the
+eight-point/five-triple cap, `neighborhood_ge`, and the Hall wrapper
+transported from `⌊x⌋` to real `x ≥ 1` for the open interval `(x, x+3N)`.
+
+Main theorems: `Erdos650.f3_eq_of_le_nine`, `Erdos650.f3_nine`.
+Standalone against Lean v4.35.0-rc2 / Mathlib
+`065356127b1dc0016f66b7283ce0ce2c4055aa55` (not the repo v4.28.0 Lake
+build); replayed by `.github/workflows/f3-nine.yml`.
+Novelty unaudited; `f₃(10)` not settled here.
+-/
 import Mathlib.Algebra.Order.Archimedean.Real.Basic
 import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
 import Mathlib.Data.Int.Interval
@@ -561,23 +576,26 @@ noncomputable def f3 (m : ℕ) : ℕ :=
       (∀ i, (b i : ℝ) ∈ Set.Ioo x (x+3*(N:ℝ))) ∧
       (∀ i, a i ∣ b i)}
 
-theorem nine_matching (N : ℕ) (A : Finset ℕ)
-    (hA : A ⊆ Finset.Icc 1 N) (hcard : A.card=9)
+/-- Perfect matching for every `m ≤ 9`: the Hall condition is exactly
+`neighborhood_ge` applied to every subset (whose cardinality is `≤ m ≤ 9`),
+transported from the integer interval `(⌊x⌋, ⌊x⌋ + 3N)` to `(x, x + 3N)`. -/
+theorem matching_of_card_le_nine (m N : ℕ) (hm : m ≤ 9) (A : Finset ℕ)
+    (hA : A ⊆ Finset.Icc 1 N) (hcard : A.card=m)
     (x : ℝ) (hx : 1≤x) :
-    ∃ a b : Fin 9 → ℕ, Function.Injective a ∧ Function.Injective b ∧
+    ∃ a b : Fin m → ℕ, Function.Injective a ∧ Function.Injective b ∧
       (∀ i, a i ∈ A) ∧
       (∀ i, (b i : ℝ) ∈ Set.Ioo x (x+3*(N:ℝ))) ∧
       (∀ i, a i ∣ b i) := by
   classical
-  let e : ↥A ≃ Fin 9 := Fintype.equivFinOfCardEq (by rw [Fintype.card_coe,hcard])
-  let a : Fin 9 → ℕ := fun i => (e.symm i).val
+  let e : ↥A ≃ Fin m := Fintype.equivFinOfCardEq (by rw [Fintype.card_coe,hcard])
+  let a : Fin m → ℕ := fun i => (e.symm i).val
   have ha : Function.Injective a := fun i j h =>
     e.symm.injective (Subtype.ext h)
   have ham : ∀ i, a i∈A := fun i => (e.symm i).property
   let z : ℤ := ⌊x⌋
-  let t (i : Fin 9) : Finset ℤ :=
+  let t (i : Fin m) : Finset ℤ :=
     (Finset.Ioo z (z+3*(N:ℤ))).filter (fun b => (a i:ℤ) ∣ b)
-  have hhall : ∀ s : Finset (Fin 9), s.card ≤ (s.biUnion t).card := by
+  have hhall : ∀ s : Finset (Fin m), s.card ≤ (s.biUnion t).card := by
     intro s
     let S := s.image (fun i => (a i:ℤ))
     have hc : S.card=s.card := Finset.card_image_of_injective _ (by
@@ -590,7 +608,7 @@ theorem nine_matching (N : ℕ) (A : Finset ℕ)
       exact ⟨by exact_mod_cast (show 0<a i by omega),by exact_mod_cast hh.2⟩
     have hcardS : S.card≤9 := by
       rw [hc]
-      simpa using Finset.card_le_univ s
+      exact le_trans (by simpa using Finset.card_le_univ s) hm
     have heq : neighbors (N:ℤ) z S = s.biUnion t := by
       ext b
       simp only [neighbors,Finset.mem_filter,Finset.mem_biUnion]
@@ -606,12 +624,12 @@ theorem nine_matching (N : ℕ) (A : Finset ℕ)
   obtain ⟨g,hg,hgt⟩ :=
     (Finset.all_card_le_biUnion_card_iff_exists_injective t).mp hhall
   have hz : (1:ℤ)≤z := Int.le_floor.mpr (by exact_mod_cast hx)
-  have hinfo (i : Fin 9) := Finset.mem_filter.mp (hgt i)
-  have hnonneg (i : Fin 9) : 0≤g i := by
+  have hinfo (i : Fin m) := Finset.mem_filter.mp (hgt i)
+  have hnonneg (i : Fin m) : 0≤g i := by
     have h := (Finset.mem_Ioo.mp (hinfo i).1).1
     omega
-  let b (i : Fin 9) := (g i).toNat
-  have hbcast (i : Fin 9) : (b i:ℤ)=g i := Int.toNat_of_nonneg (hnonneg i)
+  let b (i : Fin m) := (g i).toNat
+  have hbcast (i : Fin m) : (b i:ℤ)=g i := Int.toNat_of_nonneg (hnonneg i)
   refine ⟨a,b,ha,?_,ham,?_,?_⟩
   · intro i j h
     apply hg
@@ -631,28 +649,45 @@ theorem nine_matching (N : ℕ) (A : Finset ℕ)
     rw [hbcast i]
     exact (hinfo i).2
 
-theorem f3_nine : f3 9 = 9 := by
-  let S : Set ℕ := {r : ℕ | ∀ N : ℕ, ∀ A ⊆ Finset.Icc 1 N, A.card=9 →
+theorem nine_matching (N : ℕ) (A : Finset ℕ)
+    (hA : A ⊆ Finset.Icc 1 N) (hcard : A.card=9)
+    (x : ℝ) (hx : 1≤x) :
+    ∃ a b : Fin 9 → ℕ, Function.Injective a ∧ Function.Injective b ∧
+      (∀ i, a i ∈ A) ∧
+      (∀ i, (b i : ℝ) ∈ Set.Ioo x (x+3*(N:ℝ))) ∧
+      (∀ i, a i ∣ b i) :=
+  matching_of_card_le_nine 9 N (by decide) A hA hcard x hx
+
+/-- End-to-end assembly: `f₃(m) = m` for every `m ≤ 9`, for the open
+interval `(x, x + 3N)`, `x ≥ 1`, `A ⊆ {1, …, N}`, `|A| = m`. -/
+theorem f3_eq_of_le_nine (m : ℕ) (hm : m ≤ 9) : f3 m = m := by
+  let S : Set ℕ := {r : ℕ | ∀ N : ℕ, ∀ A ⊆ Finset.Icc 1 N, A.card=m →
     ∀ x : ℝ, 1≤x →
     ∃ a b : Fin r → ℕ, Function.Injective a ∧ Function.Injective b ∧
       (∀ i, a i ∈ A) ∧
       (∀ i, (b i : ℝ) ∈ Set.Ioo x (x+3*(N:ℝ))) ∧
       (∀ i, a i ∣ b i)}
-  have h9 : 9∈S := nine_matching
-  have hb : ∀ r∈S,r≤9 := by
+  have h9 : m∈S := fun N A hA hcard x hx =>
+    matching_of_card_le_nine m N hm A hA hcard x hx
+  have hb : ∀ r∈S,r≤m := by
     intro r hr
     obtain ⟨a,b,ha,hbi,ham,hbm,hd⟩ :=
-      hr 9 (Finset.Icc 1 9) (fun _ h=>h) (by decide) 1 (by simp)
-    have hh : (Finset.univ.image a) ⊆ Finset.Icc 1 9 := by
+      hr m (Finset.Icc 1 m) (fun _ h=>h) (by simp) 1 (by simp)
+    have hh : (Finset.univ.image a) ⊆ Finset.Icc 1 m := by
       intro v hv
       obtain ⟨i,hi,rfl⟩ := Finset.mem_image.mp hv
       exact ham i
     have h := Finset.card_le_card hh
     rw [Finset.card_image_of_injective _ ha,Finset.card_univ,Fintype.card_fin] at h
-    exact h.trans_eq (by decide)
-  change sSup S = 9
-  exact le_antisymm (csSup_le ⟨9,h9⟩ hb) (le_csSup ⟨9,hb⟩ h9)
+    refine h.trans_eq ?_
+    simp
+  change sSup S = m
+  exact le_antisymm (csSup_le ⟨m,h9⟩ hb) (le_csSup ⟨m,hb⟩ h9)
 
+theorem f3_nine : f3 9 = 9 := f3_eq_of_le_nine 9 (by decide)
+
+#print axioms matching_of_card_le_nine
 #print axioms nine_matching
+#print axioms f3_eq_of_le_nine
 #print axioms f3_nine
 end Erdos650
