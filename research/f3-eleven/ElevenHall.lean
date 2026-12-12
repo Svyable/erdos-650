@@ -71,7 +71,6 @@ theorem eleven_window_card (S : Finset ℕ) (N k : ℕ) (G : Finset ℕ)
   have hten : (S.erase a₀).card ≤ G.card := by
     apply ten_card_le_window (S.erase a₀) N k G
     · rw [Finset.card_erase_of_mem ha₀, hs]
-      omega
     · intro a h
       exact ha a (Finset.mem_of_mem_erase h)
     · intro a h z hz hz' hd

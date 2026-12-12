@@ -134,6 +134,64 @@ requireTrue(11 <= 3 * 4 && 11 <= 4 * 3 && 3 + 4 + 3 < 11,
 requireTrue(![...closureFalsifier.L, ...closureFalsifier.M,
   ...closureFalsifier.R].includes(2 * 7 - 1), 'missing successor fixture');
 
+// The regular inequality is false in the smallest exceptional actual window.
+const singletonFalsifier = { N: 1, k: 1, S: [1] };
+const singletonG = [];
+for (let b = 2; b < 4; b++) {
+  if (singletonFalsifier.S.some(a => b % a === 0)) singletonG.push(b);
+}
+const singletonL = singletonG.filter(b => b <= 2).length;
+const singletonM = singletonG.filter(b => 2 < b && b <= 3).length;
+const singletonR = singletonG.filter(b => 3 < b).length;
+requireTrue(singletonG.join(',') === '2,3', 'singleton strict neighborhood');
+requireTrue(2 * singletonFalsifier.S.length >
+  singletonM * (singletonL + singletonR - 1) + 1,
+  'regular inequality requires its endpoint hypothesis');
+
+// Generic boundary-capacity hypothesis deletion controls. Both retain the
+// ordered partition, the top-column restriction, and the sharp count 7.
+function boundaryEdges(L, M, p, q) {
+  return L.filter(x => x !== p).flatMap(x =>
+    M.filter(y => y !== q).map(y => [x, y]))
+    .concat(M.map(y => [p, y]));
+}
+function checkBoundaryFrame(L, M, p, q, E) {
+  requireTrue(Math.max(...L) === p && Math.max(...M) === q &&
+    p < Math.min(...M), 'boundary control order');
+  requireTrue(E.every(([x, y]) => L.includes(x) && M.includes(y) &&
+    (y !== q || x === p)), 'boundary control incidence and top column');
+  requireTrue(new Set(E.map(([x, y]) => `${x},${y}`)).size === E.length,
+    'boundary control distinct edges');
+  requireTrue(E.length === (L.length - 1) * (M.length - 1) + L.length,
+    'boundary control sharp capacity');
+}
+const gapDeletion = { L: [7, 8, 10], M: [12, 13, 20], p: 10, q: 20 };
+const gapEdges = boundaryEdges(gapDeletion.L, gapDeletion.M,
+  gapDeletion.p, gapDeletion.q);
+checkBoundaryFrame(gapDeletion.L, gapDeletion.M,
+  gapDeletion.p, gapDeletion.q, gapEdges);
+requireTrue(gapEdges.filter(([x, y]) => x === gapDeletion.p && y !== gapDeletion.q)
+  .every(([, y]) => gapDeletion.L.includes(2 * gapDeletion.p - y)),
+  'gap deletion retains predecessor closure');
+requireTrue(new Set(gapEdges.map(([x, y]) => y - x)).size < gapEdges.length,
+  'gap uniqueness deletion must be detected');
+requireTrue(12 - 7 === 13 - 8, 'crossed repeated gap fixture');
+
+const predecessorDeletion = {
+  L: [0, 1, 10], M: [11, 14, 19], p: 10, q: 19,
+};
+const predecessorEdges = boundaryEdges(predecessorDeletion.L,
+  predecessorDeletion.M, predecessorDeletion.p, predecessorDeletion.q);
+checkBoundaryFrame(predecessorDeletion.L, predecessorDeletion.M,
+  predecessorDeletion.p, predecessorDeletion.q, predecessorEdges);
+requireTrue(new Set(predecessorEdges.map(([x, y]) => y - x)).size ===
+  predecessorEdges.length, 'predecessor deletion retains unique gaps');
+requireTrue(predecessorEdges.filter(([x, y]) =>
+  x === predecessorDeletion.p && y !== predecessorDeletion.q)
+  .some(([, y]) => !predecessorDeletion.L.includes(2 * predecessorDeletion.p - y)),
+  'predecessor closure deletion must be detected');
+
 requireTrue(hash.toString(16) === '47c50a36', 'deterministic replay checksum');
 console.log(JSON.stringify({ status: 'PASS', stats,
-  checksum: hash.toString(16), endpointFalsifier, closureFalsifier }));
+  checksum: hash.toString(16), endpointFalsifier, closureFalsifier,
+  singletonFalsifier, gapDeletion, predecessorDeletion }));

@@ -161,3 +161,9 @@ Primary context:
 AI-assisted proof search and formalization; independent agents reviewed
 the endpoint cases and ran a separate arithmetic oracle. These reviews
 do not constitute an external referee report.
+
+Additional hypothesis-deletion controls retain the generic boundary frame
+while separately deleting gap uniqueness or predecessor closure. The actual
+singleton N=1,k=1,A={1} also falsifies the regular inequality without its
+endpoint restriction. All are checked independently; no fixture is an
+obstruction to the proved eleven-element theorem.
