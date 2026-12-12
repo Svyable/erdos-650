@@ -58,11 +58,12 @@ theorem admissible_eq (m : ℕ) :
     have hshift : (1 : ℝ) ≤ x + (k * L : ℕ) := by
       have h1 : (k : ℝ) ≤ ((k * L : ℕ) : ℝ) := by
         exact_mod_cast Nat.le_mul_of_pos_right k hLpos
+      push_cast at h1
       push_cast
       linarith
     have hAsub : A ⊆ Finset.Icc 1 (A.sup id) := by
       intro a ha
-      exact Finset.mem_Icc.mpr ⟨hApos a ha, Finset.le_sup ha⟩
+      exact Finset.mem_Icc.mpr ⟨hApos a ha, Finset.le_sup (f := id) ha⟩
     obtain ⟨a, b, ha_inj, hb_inj, haA, hbI, hab⟩ :=
       hr (A.sup id) A hAsub hAcard (x + (k * L : ℕ)) hshift
     refine ⟨a, fun i => (b i : ℤ) - (k * L : ℕ), ha_inj, ?_, haA, ?_, ?_⟩
@@ -84,14 +85,14 @@ theorem admissible_eq (m : ℕ) :
           push_cast at h1
           linarith
         exact_mod_cast h3
-      · have h1 : ((b i : ℤ) - (k * L : ℕ) : ℝ) < x + 2 * (A.sup id : ℝ) := by
+      · have h1 : ((b i : ℤ) - (k * L : ℕ) : ℝ) < x + 2 * ((A.sup id : ℕ) : ℝ) := by
           push_cast
           push_cast at hhi
           linarith
-        have h2 : x + 2 * (A.sup id : ℝ) ≤ ⌈x + 2 * (A.sup id : ℝ)⌉ :=
+        have h2 : x + 2 * ((A.sup id : ℕ) : ℝ) ≤ ⌈x + 2 * ((A.sup id : ℕ) : ℝ)⌉ :=
           Int.le_ceil _
         have h3 : (((b i : ℤ) - (k * L : ℕ) : ℤ) : ℝ)
-            < (⌈x + 2 * (A.sup id : ℝ)⌉ : ℝ) := by
+            < (⌈x + 2 * ((A.sup id : ℕ) : ℝ)⌉ : ℝ) := by
           push_cast
           push_cast at h1
           linarith
@@ -129,7 +130,6 @@ theorem admissible_eq (m : ℕ) :
       have hmem := Finset.mem_Ioo.mp (hbI i)
       have hcast : (((b i).toNat : ℕ) : ℝ) = (b i : ℝ) := by
         rw [← Int.cast_natCast, Int.toNat_of_nonneg (hbpos i).le]
-        norm_num
       rw [hcast, Set.mem_Ioo]
       constructor
       · have h2 : (⌊x⌋ : ℝ) + 1 ≤ (b i : ℝ) := by
@@ -137,20 +137,20 @@ theorem admissible_eq (m : ℕ) :
           exact_mod_cast this
         have h3 : x < ⌊x⌋ + 1 := Int.lt_floor_add_one x
         linarith
-      · have h2 : (b i : ℝ) < x + 2 * (A.sup id : ℝ) := by
-          have hle : b i + 1 ≤ ⌈x + 2 * (A.sup id : ℝ)⌉ := hmem.2
-          have hceil : (⌈x + 2 * (A.sup id : ℝ)⌉ : ℝ) < x + 2 * (A.sup id : ℝ) + 1 :=
+      · have h2 : (b i : ℝ) < x + 2 * ((A.sup id : ℕ) : ℝ) := by
+          have hle : b i + 1 ≤ ⌈x + 2 * ((A.sup id : ℕ) : ℝ)⌉ := hmem.2
+          have hceil : (⌈x + 2 * ((A.sup id : ℕ) : ℝ)⌉ : ℝ) < x + 2 * ((A.sup id : ℕ) : ℝ) + 1 :=
             Int.ceil_lt_add_one _
-          have hcast2 : ((b i + 1 : ℤ) : ℝ) ≤ (⌈x + 2 * (A.sup id : ℝ)⌉ : ℝ) := by
+          have hcast2 : ((b i + 1 : ℤ) : ℝ) ≤ (⌈x + 2 * ((A.sup id : ℕ) : ℝ)⌉ : ℝ) := by
             exact_mod_cast hle
           push_cast at hcast2
           linarith
-        have hsupR : (A.sup id : ℝ) ≤ (N : ℝ) := by exact_mod_cast hsup
+        have hsupR : ((A.sup id : ℕ) : ℝ) ≤ (N : ℝ) := by exact_mod_cast hsup
         linarith
     · intro i
       have h1 : (a i : ℤ) ∣ ((b i).toNat : ℤ) := by
         rwa [Int.toNat_of_nonneg (hbpos i).le]
-      exact_mod_cast h1
+      exact Int.natCast_dvd_natCast.mp h1
 
 /-- The fc function `f` is the ported `erdos_f`. -/
 theorem f_eq_erdos_f (m : ℕ) : f m = erdos_f m := by
@@ -180,7 +180,7 @@ theorem erdos_650.parts.ii : ¬ ∀ m : ℕ, (f m : ℝ) ≤ Real.sqrt m := by
   have hceil : ⌈2 * Real.sqrt (2 : ℕ)⌉₊ = 3 := by
     rw [Nat.ceil_eq_iff (by positivity)]
     constructor
-    · have : Real.sqrt (2 : ℝ) > 1 := by
+    · have : (1 : ℝ) < Real.sqrt 2 := by
         rw [Real.lt_sqrt (by norm_num)]; norm_num
       push_cast
       linarith
