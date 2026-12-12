@@ -212,3 +212,161 @@ end Erdos650
 #print axioms Erdos650.erdos_650.parts.i
 #print axioms Erdos650.erdos_650.parts.ii
 #print axioms Erdos650.erdos_650.variants.erdos_selfridge
+
+
+namespace Erdos650
+
+def Good3 (m r : ℕ) : Prop :=
+  ∀ N : ℕ, ∀ A ⊆ Finset.Icc 1 N, A.card = m → ∀ x : ℝ, 1 ≤ x →
+    ∃ a b : Fin r → ℕ, Function.Injective a ∧ Function.Injective b ∧
+      (∀ i, a i ∈ A) ∧
+      (∀ i, (b i : ℝ) ∈ Set.Ioo x (x + 3 * (N : ℝ))) ∧
+      (∀ i, a i ∣ b i)
+
+noncomputable def f3 (m : ℕ) : ℕ := sSup {r : ℕ | Good3 m r}
+
+theorem good3_le {m r : ℕ} (h : Good3 m r) : r ≤ m := by
+  classical
+  obtain ⟨a,b,ha,hb,haA,hbI,hd⟩ :=
+    h m (Finset.Icc 1 m) (by simp) (by simp) 1 (by norm_num)
+  have hi : (Finset.univ.image a : Finset ℕ) ⊆ Finset.Icc 1 m :=
+    Finset.image_subset_iff.mpr (fun i _ => haA i)
+  have hc := Finset.card_le_card hi
+  simpa [Finset.card_image_of_injective _ ha] using hc
+
+theorem f3_le (m : ℕ) : f3 m ≤ m := by
+  unfold f3
+  apply csSup_le'
+  intro r hr
+  exact good3_le hr
+
+theorem f3_eq_of_good3 {m : ℕ} (h : Good3 m m) : f3 m = m := by
+  apply le_antisymm (f3_le m)
+  unfold f3
+  exact le_csSup (show BddAbove {r : ℕ | Good3 m r} from
+    ⟨m, fun r hr => good3_le hr⟩) h
+
+noncomputable def interval3 (N : ℕ) (x : ℝ) : Finset ℕ := by
+  classical
+  exact (Finset.range ⌈x + 3 * (N : ℝ)⌉₊).filter
+    (fun b => x < (b : ℝ) ∧ (b : ℝ) < x + 3 * (N : ℝ))
+
+noncomputable def nbr3 (N : ℕ) (x : ℝ) (a : ℕ) : Finset ℕ :=
+  (interval3 N x).filter (fun b => a ∣ b)
+
+noncomputable def gamma3 (N : ℕ) (x : ℝ) (S : Finset ℕ) : Finset ℕ :=
+  S.biUnion (nbr3 N x)
+
+theorem mem_interval3 {N b : ℕ} {x : ℝ} (h : b ∈ interval3 N x) :
+    (b : ℝ) ∈ Set.Ioo x (x + 3 * (N : ℝ)) := by
+  classical
+  unfold interval3 at h
+  exact (Finset.mem_filter.mp h).2
+
+theorem good3_of_hall {m : ℕ}
+    (hall : ∀ N : ℕ, ∀ S ⊆ Finset.Icc 1 N, S.card ≤ m → ∀ x : ℝ,
+      1 ≤ x → S.card ≤ (gamma3 N x S).card) : Good3 m m := by
+  classical
+  intro N A hA hc x hx
+  let t : A → Finset ℕ := fun a => nbr3 N x a.1
+  have hHall : ∀ S : Finset A, S.card ≤ (S.biUnion t).card := by
+    intro S
+    let U := S.image (fun a : A => a.1)
+    have hU : U.card = S.card :=
+      Finset.card_image_of_injOn (fun a _ b _ h => Subtype.ext h)
+    have hsub : U ⊆ Finset.Icc 1 N := by
+      intro u hu
+      obtain ⟨a,ha,rfl⟩ := Finset.mem_image.mp hu
+      exact hA a.2
+    have hle : U.card ≤ m := by
+      rw [hU, ← hc]
+      simpa using Finset.card_le_univ S
+    have he : gamma3 N x U = S.biUnion t := by
+      ext b
+      simp [gamma3, U, t, Finset.mem_biUnion]
+    rw [← hU, ← he]
+    exact hall N U hsub hle x hx
+  obtain ⟨g,hg,hmem⟩ :=
+    (Finset.all_card_le_biUnion_card_iff_exists_injective t).mp hHall
+  let e : Fin m ≃ A := Fintype.equivOfCardEq (by simpa using hc.symm)
+  refine ⟨fun i => (e i).1, fun i => g (e i), ?_, hg.comp e.injective,
+    fun i => (e i).2, ?_, ?_⟩
+  · intro i j hij
+    exact e.injective (Subtype.ext hij)
+  · intro i
+    exact mem_interval3 (Finset.mem_filter.mp (hmem (e i))).1
+  · intro i
+    exact (Finset.mem_filter.mp (hmem (e i))).2
+
+theorem nine_hall_arithmetic {s g : ℕ} (hs : s ≤ 9)
+    (hpair : 6*s ≤ g*(g-1)+4) (hno : ¬ (s = 9 ∧ g = 8)) : s ≤ g := by
+  by_contra h
+  have hg : g ≤ 8 := by omega
+  interval_cases g <;> norm_num at hpair hno <;> omega
+
+theorem f3_nine_of_pair_and_exclusion
+    (pair_bound : ∀ N : ℕ, ∀ S ⊆ Finset.Icc 1 N, S.card ≤ 9 →
+      ∀ x : ℝ, 1 ≤ x →
+      6*S.card ≤ (gamma3 N x S).card*((gamma3 N x S).card-1)+4)
+    (exclude_eight : ∀ N : ℕ, ∀ S ⊆ Finset.Icc 1 N, S.card = 9 →
+      ∀ x : ℝ, 1 ≤ x → (gamma3 N x S).card ≠ 8) :
+    f3 9 = 9 := by
+  apply f3_eq_of_good3
+  apply good3_of_hall
+  intro N S hS hs x hx
+  apply nine_hall_arithmetic hs (pair_bound N S hS hs x hx)
+  rintro ⟨h9,h8⟩
+  exact exclude_eight N S hS h9 x hx h8
+
+theorem good_triple_thirds {N a b x : ℝ}
+    (ha : a < N) (hfirst : x < b) (hfirst' : b ≤ x+a)
+    (hthird : b+2*a < x+3*N) (hfourth : x+3*N ≤ b+3*a) :
+    x < b ∧ b < x+N ∧
+    x+N < b+a ∧ b+a < x+2*N ∧
+    x+2*N < b+2*a ∧ b+2*a < x+3*N := by
+  constructor
+  · exact hfirst
+  constructor
+  · linarith
+  constructor
+  · linarith
+  constructor
+  · linarith
+  constructor
+  · linarith
+  · exact hthird
+
+theorem thirds_card_pattern {l m r : ℕ} (h : l+m+r = 8)
+    (hlm : 6 ≤ l*m) (hmr : 6 ≤ m*r) (hlr : 6 ≤ l*r) :
+    (l=2 ∧ m=3 ∧ r=3) ∨ (l=3 ∧ m=2 ∧ r=3) ∨
+    (l=3 ∧ m=3 ∧ r=2) := by
+  have hl : l ≤ 8 := by omega
+  have hm : m ≤ 8 := by omega
+  interval_cases l <;> interval_cases m <;>
+    norm_num at hlm hmr hlr h ⊢ <;> omega
+
+/-
+BLOCKED exact missing lemmas (not declarations):
+  pair_bound :
+    ∀ N : ℕ, ∀ S ⊆ Finset.Icc 1 N, S.card ≤ 9 →
+      ∀ x : ℝ, 1 ≤ x →
+        6*S.card ≤ (gamma3 N x S).card*((gamma3 N x S).card-1)+4
+  exclude_eight :
+    ∀ N : ℕ, ∀ S ⊆ Finset.Icc 1 N, S.card = 9 →
+      ∀ x : ℝ, 1 ≤ x → (gamma3 N x S).card ≠ 8
+The latter requires turning the selected-pair excess into six good
+divisors, and the saturated pair projections into a four-point
+contradiction using the existing F3NineCore collapse lemmas.
+-/
+
+end Erdos650
+
+#print axioms Erdos650.good3_le
+#print axioms Erdos650.f3_le
+#print axioms Erdos650.f3_eq_of_good3
+#print axioms Erdos650.mem_interval3
+#print axioms Erdos650.good3_of_hall
+#print axioms Erdos650.nine_hall_arithmetic
+#print axioms Erdos650.f3_nine_of_pair_and_exclusion
+#print axioms Erdos650.good_triple_thirds
+#print axioms Erdos650.thirds_card_pattern
