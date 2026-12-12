@@ -1,0 +1,71 @@
+name: F3 ten endpoint exclusion
+on:
+  pull_request:
+    paths:
+      - 'research/f3-ten/**'
+      - 'research/f3-ten-gap/DistinctGap.lean'
+      - 'research/f3-triangles/F3Nine.lean'
+      - '.github/workflows/f3-ten.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'research/f3-ten/**'
+      - 'research/f3-ten-gap/DistinctGap.lean'
+      - 'research/f3-triangles/F3Nine.lean'
+      - '.github/workflows/f3-ten.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-ten:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Record and verify tested commit
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse HEAD
+      - name: Obtain pinned Mathlib workspace
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/f3-ten-mathlib"
+          git -C "$RUNNER_TEMP/f3-ten-mathlib" remote add origin https://github.com/leanprover-community/mathlib4.git
+          git -C "$RUNNER_TEMP/f3-ten-mathlib" fetch --depth 1 origin 065356127b1dc0016f66b7283ce0ce2c4055aa55
+          git -C "$RUNNER_TEMP/f3-ten-mathlib" checkout --detach FETCH_HEAD
+          test "$(cat "$RUNNER_TEMP/f3-ten-mathlib/lean-toolchain")" = "leanprover/lean4:v4.35.0-rc2"
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          lake-package-directory: ${{ runner.temp }}/f3-ten-mathlib
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: true
+      - name: Compile dependencies and exact theorem
+        run: |
+          set -euo pipefail
+          cp research/f3-ten-gap/DistinctGap.lean "$RUNNER_TEMP/f3-ten-mathlib/DistinctGap.lean"
+          cp research/f3-triangles/F3Nine.lean "$RUNNER_TEMP/f3-ten-mathlib/F3Nine.lean"
+          cp research/f3-ten/Endpoint.lean "$RUNNER_TEMP/f3-ten-mathlib/Endpoint.lean"
+          cp research/f3-ten/F3Ten.lean "$RUNNER_TEMP/f3-ten-mathlib/F3Ten.lean"
+          cd "$RUNNER_TEMP/f3-ten-mathlib"
+          ! grep -nE '\b(sorry|admit|native_decide)\b|^axiom ' DistinctGap.lean F3Nine.lean Endpoint.lean F3Ten.lean
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/DistinctGap.olean DistinctGap.lean | tee distinct-gap.audit.log
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/F3Nine.olean F3Nine.lean | tee nine.audit.log
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/Endpoint.olean Endpoint.lean | tee endpoint.audit.log
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/F3Ten.olean F3Ten.lean | tee ten.audit.log
+      - name: Audit named declarations
+        run: |
+          python3 research/f3-ten/audit.py "$RUNNER_TEMP/f3-ten-mathlib"
+      - name: Independent exact replay
+        run: |
+          python3 research/f3-ten/check_ten.py
+          python3 -O research/f3-ten/check_ten.py
