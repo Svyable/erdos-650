@@ -80,7 +80,10 @@ If 7a<3N, a seventh multiple is available; one of two consecutive
 gap-5a pairs fails the modulo-5 divisibility condition.
 
 MissingPairs.lean constructs an actual set of exactly six absent pairs
-inside the same G. It handles both sides of the 3N=7a boundary, without
+inside the same G. The strict threshold cannot be weakened: N=2, x=1, S={1} has only
+three universally illegal pairs. At N=7, x=12, a=3 the seventh multiple
+is exactly the excluded right endpoint, so the six-multiple branch is
+necessary. It handles both sides of the 3N=7a boundary, without
 averaging and without numerical-size restrictions.
 
 ### Five mutually selected points are impossible for large divisors
@@ -119,7 +122,7 @@ the existing upper bound f3(m)<=m.
 The dedicated exact-head workflow is f3-eleven-pairs.yml. It checks out
 and asserts the submitted commit; pins Lean 4.35.0-rc2 and Mathlib
 065356127b1dc0016f66b7283ce0ce2c4055aa55; recompiles all four parent
-modules and all four new modules with warnings fatal; checks 31 named
+modules and all four new modules with warnings fatal; checks 32 named
 new transitive axiom reports; and rejects source admissions, native
 shortcuts, and reachable nonstandard axioms. Permitted axioms are
 propext, Classical.choice and Quot.sound.

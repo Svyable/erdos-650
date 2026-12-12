@@ -4,6 +4,7 @@ import re, sys
 from pathlib import Path
 expected = {
   "DistinctGapTen": [
+    "Erdos650.ten_point_gap_falsifier",
     "Erdos650.ten_point_seven_control",
     "Erdos650.ten_two_hits_repeat",
     "Erdos650.ten_full_ap_rows_impossible",

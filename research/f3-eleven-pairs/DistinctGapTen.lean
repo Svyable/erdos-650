@@ -77,7 +77,7 @@ theorem ten_affine_rectangle_impossible (A B C : Finset ℤ)
 /-- The arithmetic step behind the ten-point bound. It uses no equal
 spacing assumption and no ordering of the three middle coordinates. -/
 theorem ten_two_hits_repeat {a b y0 y1 y2 u v : ℤ}
-    (hab : a ≠ b) (huv : u ≠ v)
+    (_hab : a ≠ b) (huv : u ≠ v)
     (hu : u = y0 ∨ u = y1 ∨ u = y2)
     (hv : v = y0 ∨ v = y1 ∨ v = y2)
     (hU : 2*u-b = 2*y0-a ∨ 2*u-b = 2*y1-a ∨ 2*u-b = 2*y2-a)
@@ -283,7 +283,10 @@ theorem ten_ap_three_four_three (X Y Z : Finset ℤ)
     intro q hq r hr he
     obtain ⟨p,hp,rfl⟩ := Finset.mem_image.mp hq
     obtain ⟨u,hu,rfl⟩ := Finset.mem_image.mp hr
-    have hpq : p=u := hgap hp hu (by dsimp [f] at he; omega)
+    have hpq : p=u := hgap hp hu (by
+      change p.2-p.1=u.2-u.1
+      dsimp [f] at he
+      omega)
     exact congrArg f hpq
   have ht := ten_sumdiff_three_three_four X Z (Y.image (fun y=>2*y))
     hx hz (Finset.card_image_le.trans hy) Q hQsub hQsum hQdiff
@@ -398,7 +401,10 @@ theorem distinct_gap_ten_points (X Y Z : Finset ℤ)
       intro q hq r hr he
       obtain ⟨p,hp,rfl⟩ := Finset.mem_image.mp hq
       obtain ⟨u,hu,rfl⟩ := Finset.mem_image.mp hr
-      have hpq : p=u := hgap hp hu (by dsimp [k] at he; omega)
+      have hpq : p=u := hgap hp hu (by
+        change p.2-p.1=u.2-u.1
+        dsimp [k] at he
+        omega)
       exact congrArg k hpq
     have ht := ten_ap_three_three_four Z Y X h.2.2 h.2.1 (by omega) Q hQs hQa hQg
     have hcard : Q.card=P.card := Finset.card_image_of_injective _ hk
@@ -416,6 +422,21 @@ theorem ten_point_seven_control :
       (∀ p∈P,∀ q∈P,p.2-p.1=q.2-q.1 → p=q) := by
   decide
 
+/-- If distinctness of the common differences is dropped, eight APs
+already fit into ten coordinate points. -/
+theorem ten_point_gap_falsifier :
+    let X : Finset ℤ := {0,2,4}
+    let Y : Finset ℤ := {0,1,2,3}
+    let Z : Finset ℤ := {0,2,4}
+    let P : Finset (ℤ × ℤ) :=
+      {(0,0),(0,1),(0,2),(2,1),(2,2),(2,3),(4,2),(4,3)}
+    X.card+Y.card+Z.card=10 ∧ P.card=8 ∧
+      P ⊆ X ×ˢ Y ∧ (∀ p∈P,2*p.2-p.1∈Z) ∧
+      (0,0)∈P ∧ (2,2)∈P ∧
+      ((0,0) : ℤ × ℤ)≠(2,2) ∧ (0 : ℤ)-0=2-2 := by
+  decide
+
+#print axioms ten_point_gap_falsifier
 #print axioms ten_point_seven_control
 #print axioms ten_two_hits_repeat
 #print axioms ten_full_ap_rows_impossible

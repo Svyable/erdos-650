@@ -158,6 +158,12 @@ def check_boundaries():
     require(not matching_exists(short_labels, short), "short-window matching falsifier")
     require(matching_exists([], {}), "empty boundary")
     require(legal(4, 4, 8) and not legal(4, 6, 10), "half-label five-clique obstruction")
+    half_points = multiples(2, 1, 1)
+    half_missing = {(u,v) for i,u in enumerate(half_points) for v in half_points[i+1:]
+                    if not legal(2,u,v)}
+    require(half_missing == {(2,5),(3,5),(3,6)}, "strict small-divisor hypothesis")
+    require(multiples(7,12,3) == [15,18,21,24,27,30], "seventh equals excluded endpoint")
+    require(multiples(8,12,3) == [15,18,21,24,27,30,33], "seventh lies inside")
     return {"sevenAPSharp": True, "alignedAndUnaligned": True, "strictHalfThreshold": True,
             "shortWindowFalsifier": True, "emptySet": True, "halfLabelClique": True}
 

@@ -140,7 +140,7 @@ theorem six_missing_pairs (S : Finset ℤ) (N x a : ℤ)
       rcases hh.2 with h | h | h <;> exact ⟨by omega,by omega,by omega⟩
   have hcoord (i : ℕ) (hi : i≤6) (hi6 : i=6 → 7*a<3*N) :
       a*(q+(i:ℤ))∈Erdos650TenEndpoint.neighbors N x S := by
-    have hi0 : (0:ℤ)≤i := by exact_mod_cast Nat.zero_le i
+    have hi0 : (0 : ℤ) ≤ (i : ℤ) := by exact_mod_cast Nat.zero_le i
     have hmul0 := mul_nonneg (le_of_lt hap) hi0
     have hlo : x<a*(q+(i:ℤ)) := by nlinarith [hc.1]
     have hhi : a*(q+(i:ℤ))<x+3*N := by
