@@ -1,0 +1,19 @@
+# Order-rank sum colors: sharp eleven-coordinate capacity
+
+Status: unconditional finite theorem, not a resolution of f3(12).
+Parent PR #17 at a3caf0bb76ec4dba8813a83286700ab7b1ec87bf. The prior AP-to-endpoint transform is credited to #17, which proves capacity nine. The new proof retains actual integer coordinates and injective differences, but ranks the sum alphabet and certifies a finite over-approximation. No bounded-coordinate assumption.
+
+## Result
+If A,B,D are finite integer sets with |A|+|B|+|D|≤11 and P⊆A×B, every sum x+y of a selected pair lies in D, and differences x−y are injective on P, then |P|≤8. This is sharp for the coordinate relaxation. The same statement holds for restricted three-term APs with pairwise distinct gaps by the endpoint transform (l,m) ↦ (l,2m−l). The sum becomes 2m and the difference becomes −2(m−l).
+
+For nine selected pairs the three coordinate projections (x,y), (x,x+y), (y,x+y) are injective. Thus the three pairwise cardinality products are ≥9. With total ≤11, there are exactly ten possible dimension triples. Encode each selected pair by its row-major position and the rank of its sum in D. Strictly increasing coordinate functions force strictly increasing colors for comparable distinct positions. If two selected cells have equal sum colors, their two crossed cells cannot both be selected, since those differences would coincide.
+
+RankColors.gen_complete proves the enumeration contains every actual nine-cell encoding. The finite classifier uses kernel decide, not native evaluation or an external solver. Nine dimension triples have no surviving patterns; (4,4,3) has precisely two. Those two rank patterns are not necessarily arithmetically realizable; exact integer linear equalities force repeated differences. The separate realization argument excludes both. GridBridge encodes actual arbitrary finite integer sets using increasing order embeddings, proves exact cardinality, and transfers the theorem.
+
+The eight-cell sharp model is A={0,1,2}, B={0,1,4,5}, D={1,2,5,6}, and P={(0,1),(0,5),(1,0),(1,1),(1,4),(1,5),(2,0),(2,4)}. Its differences are -5,-4,-3,-2,-1,0,1,2. The corresponding strict-third AP example scales the endpoints and shifts the right endpoint set by 20: L=2A, M=D+10, R=2B+20. This proves sharpness of the coordinate model, not that eight good labels occur in a genuine 11-neighbor multiples instance.
+
+## Actual Hall wall
+ActualBridge uses the unchanged parent's good_model, sum_cost, and aligned-anchor nine-coordinate capacity. In an actual 12-label obstruction with ≤11 neighbors, regular good-label count drops from ≤9 to ≤8. With pair slot count P and half-label count h≤1, P+2t+h=60 implies P≥43. In the aligned case the existing t≤6, exceptional count r≤1 gives P+2t+4r+h=60 and also P≥43. Both branches now have the same wall; prove P≤42 for actual 12-label obstructions to finish the Hall contradiction. This has not been proved. No claim of mathematical priority beyond the repository comparison.
+
+## Repro
+Isolated module toolchain Lean 4.36.0, Mathlib fc4f59e577feb1a4956671bc04ac18aaaf8cd842. The repository root pin is unchanged; the inherited parent had used 4.35.0-rc2 in its isolated replay. The new proof uses 4.36.0 for all modules in the fresh replay. Use a Mathlib workspace or a pinned compatible cached project root with the stated Mathlib revision, set F3_RANK_MATHLIB_ROOT, and run bash research/f3-rank-colors/check.sh. The independent replay enumerates nine-cell subsets in a different order than Lean, verifies the two survivor contradictions by exact rational row reduction, checks sharp grid/AP models and a negative control. Both modes use explicit checks, not Python assert. No admissions/custom axioms; named #print axioms audited against the standard set. Dedicated CI checks the actual PR head SHA.
