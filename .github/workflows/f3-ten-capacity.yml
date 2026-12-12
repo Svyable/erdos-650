@@ -1,0 +1,68 @@
+name: F3 ten pair-capacity audit
+on:
+  push:
+    paths:
+      - 'research/f3-ten/**'
+      - 'research/f3/F3Nine.lean'
+      - '.github/workflows/f3-ten-capacity.yml'
+  pull_request:
+    paths:
+      - 'research/f3-ten/**'
+      - 'research/f3/F3Nine.lean'
+      - '.github/workflows/f3-ten-capacity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capacity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned Lean and Mathlib
+        run: |
+          set -euo pipefail
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          git clone --depth 1 --branch v4.36.0 https://github.com/leanprover-community/mathlib4.git "$RUNNER_TEMP/mathlib"
+          test "$(git -C "$RUNNER_TEMP/mathlib" rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          cd "$RUNNER_TEMP/mathlib"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.36.0
+          "$HOME/.elan/bin/lake" exe cache get
+      - name: Compile exact donor modules and capacity theorem
+        run: |
+          set -euo pipefail
+          cp research/f3/F3Nine.lean "$RUNNER_TEMP/mathlib/F3Nine.lean"
+          cp research/f3-ten/DistinctGap.lean "$RUNNER_TEMP/mathlib/DistinctGap.lean"
+          cp research/f3-ten/Capacity.lean "$RUNNER_TEMP/mathlib/Capacity.lean"
+          cd "$RUNNER_TEMP/mathlib"
+          export LEAN_PATH="$RUNNER_TEMP/mathlib"
+          lake env lean -DwarningAsError=true -o F3Nine.olean F3Nine.lean
+          lake env lean -DwarningAsError=true -o DistinctGap.olean DistinctGap.lean
+          lake env lean -DwarningAsError=true -o Capacity.olean Capacity.lean | tee capacity-audit.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          expected = {
+              'Erdos650.F3Ten.selectedPairs_card',
+              'Erdos650.F3Ten.selectedPairs_valid',
+              'Erdos650.F3Ten.ordered_pair_budget',
+              'Erdos650.F3Ten.selected_pair_capacity_with_missing',
+              'Erdos650.F3Ten.three_short_pairs',
+              'Erdos650.F3Ten.good_triples_nine',
+          }
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          seen = set()
+          for line in Path('capacity-audit.log').read_text().splitlines():
+              m = re.fullmatch(r"'([^']+)' depends on axioms: \[([^\]]*)\]", line)
+              if not m:
+                  raise SystemExit(line)
+              if not set(m[2].split(', ')) <= allowed:
+                  raise SystemExit(line)
+              seen.add(m[1])
+          if seen != expected:
+              raise SystemExit(f'axiom audit mismatch: {seen}')
+          print('PASS: six exact capacity declarations, standard axioms only')
+          PY
