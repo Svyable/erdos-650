@@ -36,7 +36,9 @@ theorem selectedPairs_valid (N x : ℤ) (S : Finset ℤ)
   intro p hp
   obtain ⟨⟨a,i⟩,hai,rfl⟩ := Finset.mem_image.mp hp
   obtain ⟨ha,hi⟩ := Finset.mem_sigma.mp hai
-  obtain ⟨hlo,hlh,hhi⟩ := slot_bounds hi (hS a ha).1 (hS a ha).2
+  have hb : x < low x a i ∧ low x a i < high x a i ∧ high x a i < x+3*N :=
+    slot_bounds hi (hS a ha).1 (hS a ha).2
+  obtain ⟨hlo,hlh,hhi⟩ := hb
   have hd := slot_dvd x a i
   dsimp only [slotPair]
   exact ⟨Finset.mem_filter.mpr ⟨Finset.mem_Ioo.mpr ⟨hlo,by omega⟩,a,ha,hd.1⟩,
@@ -116,7 +118,7 @@ theorem three_short_pairs (G : Finset ℤ) (N x : ℤ) (hN : 0 < N)
     dsimp [gap]
     omega
   have htel : (∑ i : Fin 8, gap i) = f 8 - f 0 := by
-    norm_num [Fin.sum_univ_succ, gap] <;> ring
+    norm_num [Fin.sum_univ_succ, gap]; ring
   have hspan : f 8 - f 0 < 3*N := by
     have h0 := hG (f 0) (G.orderEmbOfFin_mem hg 0)
     have h8 := hG (f 8) (G.orderEmbOfFin_mem hg 8)
