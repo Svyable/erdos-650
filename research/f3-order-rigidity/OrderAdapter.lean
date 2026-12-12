@@ -5,7 +5,7 @@ set_option autoImplicit false
 set_option maxHeartbeats 4000000
 
 namespace Erdos650OrderRigidity
-open Finset Erdos650CrossedRow
+open Finset Erdos650CrossedRow Erdos650TenEndpoint
 open scoped BigOperators
 
 private def row (B : Finset ℤ) (P : Finset (ℤ × ℤ)) (a : ℤ) : Finset ℤ :=
@@ -75,11 +75,11 @@ private theorem rect_from_missing (B : Finset ℤ) (P : Finset (ℤ × ℤ))
   rcases p with ⟨x,y⟩
   obtain ⟨hx,hy⟩ := Finset.mem_product.mp hp
   simp only [Finset.mem_insert,Finset.mem_singleton] at hx hy
-  rcases hx with rfl|rfl <;> rcases hy with rfl|rfl
-  · exact (hu t ht).mpr htu
-  · exact (hu w hw).mpr hwu
-  · exact (hv t ht).mpr htv
-  · exact (hv w hw).mpr hwv
+  rcases hx with hx|hx <;> rcases hy with hy|hy
+  · rw [hx,hy]; exact (hu t ht).mpr htu
+  · rw [hx,hy]; exact (hu w hw).mpr hwu
+  · rw [hx,hy]; exact (hv t ht).mpr htv
+  · rw [hx,hy]; exact (hv w hw).mpr hwv
 
 theorem grid_three_four_four_eight (A B C : Finset ℤ) (P : Finset (ℤ × ℤ))
     (hA : A.card=3) (hB : B.card=4) (hC : C.card=4)
@@ -126,7 +126,7 @@ theorem grid_three_four_four_eight (A B C : Finset ℤ) (P : Finset (ℤ × ℤ)
     hsum hdiff
 
 private theorem two_cells_with_missing (B C : Finset ℤ) (P : Finset (ℤ × ℤ))
-    (a b t : ℤ) (hab : a≠b) (htB : t∈B) (hC : C.card=3)
+    (a b t : ℤ) (hab : a≠b) (_htB : t∈B) (hC : C.card=3)
     (hb : (row B P b).card=2) (ht : ∀ y∈B, ((a,y)∈P ↔ y≠t))
     (hsum : ∀ p∈P,p.1+p.2∈C)
     (hdiff : Set.InjOn (fun p : ℤ × ℤ => p.1-p.2) (P : Set (ℤ × ℤ))) :
@@ -220,7 +220,7 @@ theorem grid_four_four_three_eight (A B C : Finset ℤ) (P : Finset (ℤ × ℤ)
   have huw := star_columns_distinct B C P b d t u w hbd hut hC hu hw hsum hdiff
   have hvw := star_columns_distinct B C P c d t v w hcd hvt hC hv hw hsum hdiff
   exact cross_star_impossible C P a b c d u v w t hab hac had hbc hbd hcd huv huw hvw
-    hC hau hav haw hbt hct hdt hbu hcv hdw hsum hdiff
+    hC.le hau hav haw hbt hct hdt hbu hcv hdw hsum hdiff
 
 private theorem full_left_mid_impossible (X Y Z : Finset ℤ) (P : Finset (ℤ × ℤ))
     (hx : X.card=3) (hy : Y.card=3) (hz : Z.card≤5) (hp : 9≤P.card)
@@ -322,7 +322,10 @@ theorem ap_eleven_capacity_eight (X Y Z : Finset ℤ) (P : Finset (ℤ × ℤ))
       intro q hq u hu he
       obtain ⟨p,hp,rfl⟩ := Finset.mem_image.mp hq
       obtain ⟨v,hv,rfl⟩ := Finset.mem_image.mp hu
-      exact congrArg g (hgap hp hv (by dsimp [g] at he; omega))
+      exact congrArg g (hgap hp hv (by
+        change p.2-p.1=v.2-v.1
+        dsimp [g] at he
+        omega))
     exact full_left_mid_impossible Z Y X R h.2.1 h.1 h.2.2 (by omega) hRs hrAP hrgap
   · have hh := grid_three_four_four_eight X Z C Q h.1 h.2.2 (by omega) hQs hsum hdiff
     omega
@@ -353,7 +356,6 @@ theorem ap_eleven_capacity_eight (X Y Z : Finset ℤ) (P : Finset (ℤ × ℤ))
     have hh := grid_three_four_four_eight Z X C T h.2.2 h.1 (by omega) hTs htSum htDiff
     omega
 
-open Erdos650TenEndpoint in
 theorem actual_good_le_eight (S : Finset ℤ) (N x : ℤ)
     (hS : ∀ a∈S,0<a ∧ a≤N) (hg : (neighbors N x S).card≤11) :
     (S.filter (Good N x)).card≤8 := by
@@ -364,7 +366,6 @@ theorem actual_good_le_eight (S : Finset ℤ) (N x : ℤ)
   exact ap_eleven_capacity_eight L M R P (by omega) hsub hAP hgap
 
 /-- Both arithmetic cases now have the same pair wall 43. -/
-open Erdos650TenEndpoint in
 theorem actual_twelve_uniform_pair_wall (S : Finset ℤ) (N x : ℤ)
     (hS : ∀ a∈S,0<a ∧ a≤N) (hs : S.card=12)
     (hg : (neighbors N x S).card≤11) :
