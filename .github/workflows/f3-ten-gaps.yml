@@ -1,0 +1,50 @@
+name: F3 ten arithmetic gap audit
+on:
+  push:
+    paths:
+      - 'research/f3-ten/GapObstructions.lean'
+      - '.github/workflows/f3-ten-gaps.yml'
+  pull_request:
+    paths:
+      - 'research/f3-ten/GapObstructions.lean'
+      - '.github/workflows/f3-ten-gaps.yml'
+permissions:
+  contents: read
+jobs:
+  gap-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Lean
+        run: |
+          curl -fsSL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --no-modify-path --default-toolchain leanprover/lean4:v4.36.0
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Compile exact arithmetic module and audit axioms
+        run: |
+          set -euo pipefail
+          if rg -n '\b(sorry|admit|native_decide|axiom)\b' research/f3-ten/GapObstructions.lean; then
+            exit 1
+          fi
+          lean +leanprover/lean4:v4.36.0 -DwarningAsError=true research/f3-ten/GapObstructions.lean | tee /tmp/f3-ten-gaps.log
+          python3 - <<'PY'
+          import re
+          text = open('/tmp/f3-ten-gaps.log').read()
+          names = {
+              'potential_index', 'three_gap_forbidden', 'four_gap_forbidden',
+              'five_gap_forbidden', 'beyond_twoN_forbidden',
+              'two_nonzero_mod_three', 'one_nonzero_mod_two',
+              'one_nonzero_mod_five', 'one_nonzero_mod_three',
+              'six_window', 'seven_window', 'half_window',
+          }
+          audited = {}
+          for name, axioms in re.findall(r"'Erdos650\.F3Ten\.(\w+)' depends on axioms: \[([^\]]*)\]", text):
+              audited[name] = set(axioms.split(', ')) if axioms else set()
+          for name in re.findall(r"'Erdos650\.F3Ten\.(\w+)' does not depend on any axioms", text):
+              audited[name] = set()
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          if set(audited) != names:
+              raise RuntimeError(f"Wrong audited declarations: {set(audited)}")
+          if any(not axioms <= allowed for axioms in audited.values()):
+              raise RuntimeError(f"Nonstandard axioms: {audited}")
+          print('PASS: all 12 exact declarations use only standard axioms')
+          PY
