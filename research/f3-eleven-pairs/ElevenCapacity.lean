@@ -104,6 +104,8 @@ theorem selectedPairs_spec {S : Finset ℤ} {N x : ℤ}
       ActualLegal S N z.1 z.2 := by
   obtain ⟨⟨a,i⟩,hv,rfl⟩ := Finset.mem_image.mp hz
   obtain ⟨haS,hi⟩ := Finset.mem_sigma.mp hv
+  change a ∈ S at haS
+  change i ∈ Erdos650TenEndpoint.slots N x a at hi
   have ha := hS a haS
   obtain ⟨hlo,hlh,hhi⟩ := Erdos650TenEndpoint.slot_bounds hi ha.1 ha.2
   obtain ⟨hdL,hdH⟩ := Erdos650TenEndpoint.slot_dvd x a i
@@ -141,7 +143,7 @@ theorem actualLegal_gap_eq_endpoint {S : Finset ℤ} {N u v : ℤ}
 then require N to divide two consecutive half-N-separated points. -/
 theorem five_high_points_impossible {S : Finset ℤ} {N a b c d e : ℤ}
     (hhalf : ∀ t ∈ S, N ≤ 2*t)
-    (hab : a<b) (hbc : b<c) (hcd : c<d) (hde : d<e)
+    (_hab : a<b) (_hbc : b<c) (hcd : c<d) (_hde : d<e)
     (h01 : ActualLegal S N a b) (h12 : ActualLegal S N b c)
     (h23 : ActualLegal S N c d) (h34 : ActualLegal S N d e)
     (h04 : ActualLegal S N a e) (h02 : ActualLegal S N a c)
