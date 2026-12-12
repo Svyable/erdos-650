@@ -31,7 +31,8 @@ theorem three_kinds_impossible {L R : Finset ℤ} {c N x y z : ℤ}
   have hleft := h0.2.1 _ h1.2
   have hright := h0.2.2 _ h2.2
   have hzy : y≤z := by omega
-  have hcoef : 0<2*(L.card:ℤ)-1 := by exact_mod_cast (show 0<2*L.card-1 by omega)
+  have hpos : (0:ℤ)<(L.card:ℤ) := by exact_mod_cast hl
+  have hcoef : 0<2*(L.card:ℤ)-1 := by omega
   have hm := mul_le_mul_of_nonneg_left hzy hcoef.le
   have hfirst := h1.1
   have hsecond := h2.1
@@ -52,7 +53,8 @@ theorem two_kind_capacity (L R M : Finset ℤ) (c N : ℤ)
     intro x hx y hy
     have hx' := (Finset.mem_filter.mp hx).2.1
     have hy' := (Finset.mem_filter.mp hy).2.1
-    exact cancel_pos (by positivity : 0<2*(L.card:ℤ)) (by omega)
+    have hpos : (0:ℤ)<(L.card:ℤ) := by exact_mod_cast hl
+    exact cancel_pos (by omega : 0<2*(L.card:ℤ)) (by omega)
   have hcoef : 0<2*(L.card:ℤ)-1 := by
     have hh : (0:ℤ)<L.card := by exact_mod_cast hl
     omega
@@ -347,6 +349,18 @@ theorem aligned_thirteen_narrow {S G : Finset ℤ} {k N : ℤ}
     omega
   · exact ⟨h1,h2,h3,by omega⟩
 
+/-- Sharpness in the saturated abstract slot model, not an actual
+Hall-deficient integer window. Both clean middle marks are used. -/
+theorem two_clean_fixture :
+    let T : Finset ℤ := {4,6}
+    let L : Finset ℤ := {0}
+    let M : Finset ℤ := {4,6}
+    let R : Finset ℤ := {12}
+    T.image (pairAt 1 7)=L ×ˢ M ∧
+    T.image (pairAt 8 7)=M ×ˢ R ∧
+    (T.filter fun a => 2*a<7).card=0 ∧ M.card=2 := by decide
+
+#print axioms two_clean_fixture
 #print axioms three_kinds_impossible
 #print axioms two_kind_capacity
 #print axioms clean_row_kind
