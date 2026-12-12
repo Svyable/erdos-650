@@ -370,3 +370,173 @@ end Erdos650
 #print axioms Erdos650.f3_nine_of_pair_and_exclusion
 #print axioms Erdos650.good_triple_thirds
 #print axioms Erdos650.thirds_card_pattern
+
+
+namespace Erdos650
+
+private theorem four_in_finset {W : Finset ℤ} {a b c d : ℤ}
+    (ha : a ∈ W) (hb : b ∈ W) (hc : c ∈ W) (hd : d ∈ W)
+    (hab : a < b) (hbc : b < c) (hcd : c < d) : 4 ≤ W.card := by
+  have hsub : ({a,b,c,d} : Finset ℤ) ⊆ W := by
+    intro w hw
+    simp only [Finset.mem_insert, Finset.mem_singleton] at hw
+    rcases hw with rfl | rfl | rfl | rfl <;> assumption
+  have hcard : ({a,b,c,d} : Finset ℤ).card = 4 := by
+    have hac : a < c := hab.trans hbc
+    have had : a < d := hac.trans hcd
+    have hbd : b < d := hbc.trans hcd
+    simp [ne_of_lt hab, ne_of_lt hac, ne_of_lt had,
+      ne_of_lt hbc, ne_of_lt hbd, ne_of_lt hcd]
+  rw [← hcard]
+  exact Finset.card_le_card hsub
+
+theorem affine_grid_23 {X Y Z : Finset ℤ} (hX : X.card = 2) (hY : Y.card = 3)
+    (h : ∀ x ∈ X, ∀ y ∈ Y, 2*y-x ∈ Z) : 4 ≤ Z.card := by
+  let e := X.orderEmbOfFin hX
+  let f := Y.orderEmbOfFin hY
+  have he (i : Fin 2) : e i ∈ X := X.orderEmbOfFin_mem hX i
+  have hf (i : Fin 3) : f i ∈ Y := Y.orderEmbOfFin_mem hY i
+  have hx : e 0 < e 1 := e.strictMono (by decide)
+  have hy1 : f 0 < f 1 := f.strictMono (by decide)
+  have hy2 : f 1 < f 2 := f.strictMono (by decide)
+  exact four_in_finset (h _ (he 1) _ (hf 0)) (h _ (he 0) _ (hf 0))
+    (h _ (he 0) _ (hf 1)) (h _ (he 0) _ (hf 2))
+    (by omega) (by omega) (by omega)
+
+theorem affine_grid_32 {X Y Z : Finset ℤ} (hX : X.card = 3) (hY : Y.card = 2)
+    (h : ∀ x ∈ X, ∀ y ∈ Y, 2*y-x ∈ Z) : 4 ≤ Z.card := by
+  let e := X.orderEmbOfFin hX
+  let f := Y.orderEmbOfFin hY
+  have he (i : Fin 3) : e i ∈ X := X.orderEmbOfFin_mem hX i
+  have hf (i : Fin 2) : f i ∈ Y := Y.orderEmbOfFin_mem hY i
+  have hx1 : e 0 < e 1 := e.strictMono (by decide)
+  have hx2 : e 1 < e 2 := e.strictMono (by decide)
+  have hy : f 0 < f 1 := f.strictMono (by decide)
+  exact four_in_finset (h _ (he 2) _ (hf 0)) (h _ (he 1) _ (hf 0))
+    (h _ (he 0) _ (hf 0)) (h _ (he 0) _ (hf 1))
+    (by omega) (by omega) (by omega)
+
+private theorem pair_projection_bound {S : Finset ℕ} {U V : Finset ℤ}
+    {u v : ℕ → ℤ}
+    (hm : ∀ a ∈ S, u a ∈ U ∧ v a ∈ V)
+    (hi : Set.InjOn (fun a => (u a,v a)) (↑S : Set ℕ)) :
+    S.card ≤ U.card * V.card := by
+  have hsub : S.image (fun a => (u a,v a)) ⊆ U.product V := by
+    intro z hz
+    obtain ⟨a,ha,rfl⟩ := Finset.mem_image.mp hz
+    exact Finset.mem_product.mpr (hm a ha)
+  have hc := Finset.card_le_card hsub
+  rwa [Finset.card_image_of_injOn hi, Finset.card_product] at hc
+
+private theorem pair_projection_full {S : Finset ℕ} {U V : Finset ℤ}
+    {u v : ℕ → ℤ}
+    (hm : ∀ a ∈ S, u a ∈ U ∧ v a ∈ V)
+    (hi : Set.InjOn (fun a => (u a,v a)) (↑S : Set ℕ))
+    (hc : U.card * V.card ≤ S.card) :
+    ∀ x ∈ U, ∀ y ∈ V, ∃ a ∈ S, u a = x ∧ v a = y := by
+  have hsub : S.image (fun a => (u a,v a)) ⊆ U.product V := by
+    intro z hz
+    obtain ⟨a,ha,rfl⟩ := Finset.mem_image.mp hz
+    exact Finset.mem_product.mpr (hm a ha)
+  have he : S.image (fun a => (u a,v a)) = U.product V := by
+    apply Finset.eq_of_subset_of_card_le hsub
+    rw [Finset.card_product,Finset.card_image_of_injOn hi]
+    exact hc
+  intro x hx y hy
+  have hmem : (x,y) ∈ S.image (fun a => (u a,v a)) := by
+    rw [he]
+    exact Finset.mem_product.mpr ⟨hx,hy⟩
+  obtain ⟨a,ha,heq⟩ := Finset.mem_image.mp hmem
+  exact ⟨a,ha,congrArg Prod.fst heq,congrArg Prod.snd heq⟩
+
+private theorem thirds_card_pattern_le {l m r : ℕ} (h : l+m+r ≤ 8)
+    (hlm : 6 ≤ l*m) (hmr : 6 ≤ m*r) (hlr : 6 ≤ l*r) :
+    (l=2 ∧ m=3 ∧ r=3) ∨ (l=3 ∧ m=2 ∧ r=3) ∨
+    (l=3 ∧ m=3 ∧ r=2) := by
+  have hl : l ≤ 8 := by omega
+  have hm : m ≤ 8 := by omega
+  interval_cases l <;> interval_cases m <;>
+    norm_num at hlm hmr hlr h ⊢ <;> omega
+
+/-- Six distinct-step arithmetic progressions cannot have one point in each
+of three disjoint blocks whose combined cardinality is at most eight. -/
+theorem six_good_triples_impossible
+    (S : Finset ℕ) (L M R : Finset ℤ) (x y z : ℕ → ℤ)
+    (hS : 6 ≤ S.card) (hcard : L.card + M.card + R.card ≤ 8)
+    (hm : ∀ a ∈ S, x a ∈ L ∧ y a ∈ M ∧ z a ∈ R)
+    (hg : ∀ a ∈ S, y a - x a = (a : ℤ) ∧ z a - y a = (a : ℤ)) :
+    False := by
+  have hLM : ∀ a ∈ S, x a ∈ L ∧ y a ∈ M := fun a ha =>
+    ⟨(hm a ha).1,(hm a ha).2.1⟩
+  have hMR : ∀ a ∈ S, y a ∈ M ∧ z a ∈ R := fun a ha =>
+    (hm a ha).2
+  have hLR : ∀ a ∈ S, x a ∈ L ∧ z a ∈ R := fun a ha =>
+    ⟨(hm a ha).1,(hm a ha).2.2⟩
+  have hiLM : Set.InjOn (fun a => (x a,y a)) (↑S : Set ℕ) := by
+    intro a ha b hb he
+    have h1 := congrArg Prod.fst he
+    have h2 := congrArg Prod.snd he
+    have e1 := (hg a ha).1
+    have e2 := (hg b hb).1
+    exact_mod_cast (show (a : ℤ) = (b : ℤ) by
+      change x a = x b at h1
+      change y a = y b at h2
+      omega)
+  have hiMR : Set.InjOn (fun a => (y a,z a)) (↑S : Set ℕ) := by
+    intro a ha b hb he
+    have h1 := congrArg Prod.fst he
+    have h2 := congrArg Prod.snd he
+    have e1 := (hg a ha).2
+    have e2 := (hg b hb).2
+    exact_mod_cast (show (a : ℤ) = (b : ℤ) by
+      change y a = y b at h1
+      change z a = z b at h2
+      omega)
+  have hiLR : Set.InjOn (fun a => (x a,z a)) (↑S : Set ℕ) := by
+    intro a ha b hb he
+    have h1 := congrArg Prod.fst he
+    have h2 := congrArg Prod.snd he
+    have hga := hg a ha
+    have hgb := hg b hb
+    exact_mod_cast (show (a : ℤ) = (b : ℤ) by
+      change x a = x b at h1
+      change z a = z b at h2
+      omega)
+  have hlm := pair_projection_bound hLM hiLM
+  have hmr := pair_projection_bound hMR hiMR
+  have hlr := pair_projection_bound hLR hiLR
+  rcases thirds_card_pattern_le hcard (hS.trans hlm) (hS.trans hmr)
+    (hS.trans hlr) with ⟨hl,hm',hr⟩ | ⟨hl,hm',hr⟩ | ⟨hl,hm',hr⟩
+  · have hfull := pair_projection_full hLM hiLM
+      (show L.card * M.card ≤ S.card by rw [hl,hm']; norm_num; exact hS)
+    have hc : 4 ≤ R.card := affine_grid_23 hl hm' (by
+      intro u hu v hv
+      obtain ⟨a,ha,hx,hy⟩ := hfull u hu v hv
+      have eq : 2*v-u = z a := by have := hg a ha; omega
+      rw [eq]
+      exact (hm a ha).2.2)
+    omega
+  · have hfull := pair_projection_full hLM hiLM
+      (show L.card * M.card ≤ S.card by rw [hl,hm']; norm_num; exact hS)
+    have hc : 4 ≤ R.card := affine_grid_32 hl hm' (by
+      intro u hu v hv
+      obtain ⟨a,ha,hx,hy⟩ := hfull u hu v hv
+      have eq : 2*v-u = z a := by have := hg a ha; omega
+      rw [eq]
+      exact (hm a ha).2.2)
+    omega
+  · have hfull := pair_projection_full hMR hiMR
+      (show M.card * R.card ≤ S.card by rw [hm',hr]; norm_num; exact hS)
+    have hc : 4 ≤ L.card := affine_grid_23 hr hm' (by
+      intro u hu v hv
+      obtain ⟨a,ha,hy,hz⟩ := hfull v hv u hu
+      have eq : 2*v-u = x a := by have := hg a ha; omega
+      rw [eq]
+      exact (hm a ha).1)
+    omega
+
+end Erdos650
+
+#print axioms Erdos650.affine_grid_23
+#print axioms Erdos650.affine_grid_32
+#print axioms Erdos650.six_good_triples_impossible
