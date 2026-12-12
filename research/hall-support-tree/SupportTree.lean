@@ -152,7 +152,8 @@ theorem all_reachable {S G : Finset ℕ} {t : ℕ → Finset ℕ}
     have hpIm : p∈G.image child := by rw [hc]; exact mem_erase.mpr ⟨hpr,hpS⟩
     obtain ⟨z',hz',he'⟩ := mem_image.mp hpIm
     exact mem_image.mpr ⟨z',mem_filter.mpr ⟨hz',fun hh => hpn (he' ▸ hh)⟩,he'⟩
-  have hcard := (card_le_card hsub).trans (card_image_le (s:=U) (f:=child))
+  have hcap : (U.image child).card ≤ U.card := card_image_le
+  have hcard := (card_le_card hsub).trans hcap
   omega
 
 /-- Construct a rooted support tree using shortest alternating paths.

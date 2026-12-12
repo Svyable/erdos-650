@@ -47,3 +47,9 @@ Reproduce: dedicated CI or lake env lean -DwarningAsError=true
 SupportTree.lean in the pinned Mathlib checkout; python check.py normally
 and optimized. The independent replay exhausts all abstract incidence
 graphs through four rows and all roots, not all arithmetic windows.
+
+## Provenance and independent exact replay
+
+The equivalence is an instance of the classical Lovász hyperforest-trimming criterion, surveyed in “How to see the forest despite the trees”, https://doi.org/10.1112/jlms.70668, section 3.1. The contribution here is the rank-oriented, actual-divisibility formulation and Hall/alternating-path proof plan, not discovery of the abstract equivalence. No outside proof source was copied.
+
+Independent V8 replay exhausted 4,165 labeled incidence graphs through four rows, 16,585 root tests, and 1,024 strict-expansion graphs. Each root test compared strict subset expansion against an independently constructed child bijection and reachability tree. No failures. This is not a proof of arbitrary graph size. The committed Python checker and Lean audit remain pending.
