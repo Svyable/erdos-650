@@ -540,3 +540,301 @@ end Erdos650
 #print axioms Erdos650.affine_grid_23
 #print axioms Erdos650.affine_grid_32
 #print axioms Erdos650.six_good_triples_impossible
+
+
+namespace Erdos650
+
+noncomputable def first3 (x : ℝ) (a : ℕ) : ℕ :=
+  (⌊x⌋₊ / a + 1)*a
+
+theorem first3_spec {x : ℝ} {a : ℕ} (hx : 1 ≤ x) (ha : 0 < a) :
+    a ∣ first3 x a ∧ x < (first3 x a : ℝ) ∧
+    (first3 x a : ℝ) ≤ x+(a : ℝ) := by
+  have hf := Nat.floor_le (show 0 ≤ x by linarith)
+  have hf' := Nat.lt_floor_add_one x
+  have hmod := Nat.mod_lt ⌊x⌋₊ ha
+  have hdiv := Nat.mod_add_div ⌊x⌋₊ a
+  have he : first3 x a = a*(⌊x⌋₊/a)+a := by
+    unfold first3
+    ring
+  have h1 : ⌊x⌋₊+1 ≤ first3 x a := by rw [he]; omega
+  have h2 : first3 x a ≤ ⌊x⌋₊+a := by rw [he]; omega
+  have h1r : (⌊x⌋₊ : ℝ)+1 ≤ (first3 x a : ℝ) := by exact_mod_cast h1
+  have h2r : (first3 x a : ℝ) ≤ (⌊x⌋₊ : ℝ)+(a : ℝ) := by exact_mod_cast h2
+  refine ⟨?_,by linarith,by linarith⟩
+  exact ⟨⌊x⌋₊/a+1,by unfold first3; ring⟩
+
+theorem multiple_mem_gamma3 {N a k : ℕ} {S : Finset ℕ} {x : ℝ}
+    (haS : a ∈ S) (ha : 0 < a) (hx : 1 ≤ x)
+    (hu : ((first3 x a + k*a : ℕ) : ℝ) < x+3*(N : ℝ)) :
+    first3 x a + k*a ∈ gamma3 N x S := by
+  classical
+  have hf := first3_spec hx ha
+  have hl : x < ((first3 x a+k*a : ℕ) : ℝ) := by
+    push_cast
+    have hn : 0 ≤ (k : ℝ)*(a : ℝ) := by positivity
+    linarith [hf.2.1]
+  unfold gamma3
+  apply Finset.mem_biUnion.mpr
+  refine ⟨a,haS,?_⟩
+  unfold nbr3
+  apply Finset.mem_filter.mpr
+  constructor
+  · unfold interval3
+    exact Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (Nat.lt_ceil.mpr hu),hl,hu⟩
+  · exact dvd_add hf.1 (dvd_mul_left _ _)
+
+def GoodDiv3 (N : ℕ) (x : ℝ) (a : ℕ) : Prop :=
+  N < 2*a ∧ a < N ∧ x+3*(N : ℝ) ≤ ((first3 x a+3*a : ℕ) : ℝ)
+
+noncomputable def cost3 (N : ℕ) (x : ℝ) (a : ℕ) : ℕ := by
+  classical
+  exact if a=N then 1 else if 2*a<N then 5 else if 2*a=N then 4
+    else if GoodDiv3 N x a then 3 else 5
+
+def pairIndices3 (N a i : ℕ) : ℕ × ℕ :=
+  if 2*a≤N then (i,i+1) else
+    match i with
+    | 0 => (0,1)
+    | 1 => (1,2)
+    | 2 => (0,2)
+    | 3 => (2,3)
+    | _ => (1,3)
+
+noncomputable def edge3 (N : ℕ) (x : ℝ) (a i : ℕ) : ℕ × ℕ :=
+  (first3 x a+(pairIndices3 N a i).1*a,
+   first3 x a+(pairIndices3 N a i).2*a)
+
+private theorem cost3_le_five (N : ℕ) (x : ℝ) (a : ℕ) : cost3 N x a ≤ 5 := by
+  classical
+  unfold cost3
+  split_ifs <;> omega
+
+private theorem pairIndices3_bounds {N a i : ℕ} {x : ℝ}
+    (ha : 0 < a) (haN : a ≤ N) (hi : i < cost3 N x a) :
+    let I := pairIndices3 N a i
+    I.1 < I.2 ∧ I.2 ≤ 5 ∧ (a=N → I.2≤1) ∧
+    (2*a=N → I.2≤4) ∧ (N<2*a → I.2≤3) ∧
+    (GoodDiv3 N x a → I.2≤2) := by
+  classical
+  dsimp only
+  unfold cost3 at hi
+  split_ifs at hi <;> interval_cases i <;>
+    unfold pairIndices3 <;> split_ifs <;>
+    simp_all [GoodDiv3] <;> omega
+
+private theorem point3_upper_of_index {N a i k : ℕ} {x : ℝ}
+    (hx : 1 ≤ x) (ha : 0 < a) (haN : a ≤ N)
+    (hi : i < cost3 N x a) (hk : k ≤ (pairIndices3 N a i).2) :
+    ((first3 x a+k*a : ℕ) : ℝ) < x+3*(N : ℝ) := by
+  classical
+  have hf := (first3_spec hx ha).2.2
+  have hb := pairIndices3_bounds ha haN hi
+  dsimp only at hb
+  obtain ⟨hlt,h5,h1,h4,h3,h2⟩ := hb
+  have hmul (B : ℕ) (hB : k ≤ B) :
+      (k : ℝ)*(a : ℝ) ≤ (B : ℝ)*(a : ℝ) := by
+    exact_mod_cast Nat.mul_le_mul_right a hB
+  push_cast
+  by_cases he : a=N
+  · have hk' := hmul 1 (hk.trans (h1 he))
+    have hpos : (0 : ℝ) < N := by exact_mod_cast (show 0 < N by omega)
+    rw [he] at hf hk'
+    linarith
+  · by_cases hs : 2*a<N
+    · have hk' := hmul 5 (hk.trans h5)
+      have hs' : (2 : ℝ)*(a : ℝ) < N := by exact_mod_cast hs
+      linarith
+    · by_cases hhalf : 2*a=N
+      · have hk' := hmul 4 (hk.trans (h4 hhalf))
+        have he' : (2 : ℝ)*(a : ℝ) = N := by exact_mod_cast hhalf
+        have hpos : (0 : ℝ) < a := by exact_mod_cast ha
+        linarith
+      · have hwide : N<2*a := by omega
+        have hltN : a<N := by omega
+        by_cases hg : GoodDiv3 N x a
+        · have hk' := hmul 2 (hk.trans (h2 hg))
+          have hlt' : (a : ℝ) < N := by exact_mod_cast hltN
+          linarith
+        · have hk' := hmul 3 (hk.trans (h3 hwide))
+          have hfourth : ((first3 x a+3*a : ℕ) : ℝ) < x+3*(N : ℝ) := by
+            by_contra hno
+            exact hg ⟨hwide,hltN,le_of_not_gt hno⟩
+          push_cast at hfourth
+          linarith
+
+private theorem edge3_valid {N a i : ℕ} {S : Finset ℕ} {x : ℝ}
+    (hx : 1 ≤ x) (haS : a ∈ S) (ha : 0 < a) (haN : a ≤ N)
+    (hi : i < cost3 N x a) :
+    (edge3 N x a i).1 ∈ gamma3 N x S ∧
+    (edge3 N x a i).2 ∈ gamma3 N x S ∧
+    (edge3 N x a i).1 < (edge3 N x a i).2 := by
+  have hb := pairIndices3_bounds ha haN hi
+  dsimp only at hb
+  unfold edge3
+  refine ⟨multiple_mem_gamma3 haS ha hx (point3_upper_of_index hx ha haN hi hb.1.le),
+    multiple_mem_gamma3 haS ha hx (point3_upper_of_index hx ha haN hi le_rfl),?_⟩
+  exact Nat.add_lt_add_left (Nat.mul_lt_mul_of_pos_right hb.1 ha) _
+
+private theorem edge3_injective {N a c i j : ℕ} {x : ℝ}
+    (ha : 0 < a) (hc : 0 < c) (haN : a ≤ N) (hcN : c ≤ N)
+    (hi : i < cost3 N x a) (hj : j < cost3 N x c)
+    (he : edge3 N x a i = edge3 N x c j) : a=c ∧ i=j := by
+  have hi5 := hi.trans_le (cost3_le_five N x a)
+  have hj5 := hj.trans_le (cost3_le_five N x c)
+  have h1 := congrArg Prod.fst he
+  have h2 := congrArg Prod.snd he
+  have hac : a=c := by
+    by_cases hA : 2*a≤N <;> by_cases hC : 2*c≤N <;>
+      interval_cases i <;> interval_cases j <;>
+      simp [edge3,pairIndices3,hA,hC] at h1 h2 <;> omega
+  subst c
+  refine ⟨rfl,?_⟩
+  by_cases hA : 2*a≤N <;> interval_cases i <;> interval_cases j <;>
+    simp [edge3,pairIndices3,hA] at h1 h2 ⊢ <;> omega
+
+open scoped BigOperators
+
+private theorem ordered_pair_capacity {P : Finset (ℕ × ℕ)} {V : Finset ℕ}
+    (h : ∀ z ∈ P, z.1 ∈ V ∧ z.2 ∈ V ∧ z.1 < z.2) :
+    2*P.card ≤ V.card*(V.card-1) := by
+  classical
+  let Q := P.image Prod.swap
+  let D := V.image (fun a => (a,a))
+  have hinj : Function.Injective (Prod.swap : ℕ×ℕ → ℕ×ℕ) := by
+    intro a b he
+    simpa using congrArg Prod.swap he
+  have hQcard : Q.card = P.card := Finset.card_image_of_injective _ hinj
+  have hDisj : Disjoint P Q := by
+    apply Finset.disjoint_left.mpr
+    intro z hz hq
+    obtain ⟨v,hv,he⟩ := Finset.mem_image.mp hq
+    have hlt := (h z hz).2.2
+    have hlt' := (h v hv).2.2
+    rw [← he] at hlt
+    change v.2 < v.1 at hlt
+    omega
+  have hDsub : D ⊆ V.product V := by
+    intro z hz
+    obtain ⟨v,hv,rfl⟩ := Finset.mem_image.mp hz
+    exact Finset.mem_product.mpr ⟨hv,hv⟩
+  have hDcard : D.card = V.card := by
+    apply Finset.card_image_of_injective
+    intro a b he
+    exact congrArg Prod.fst he
+  have hmem {z : ℕ×ℕ} (h1 : z.1 ∈ V) (h2 : z.2 ∈ V) (hne : z.1 ≠ z.2) :
+      z ∈ V.product V \ D := by
+    apply Finset.mem_sdiff.mpr
+    refine ⟨Finset.mem_product.mpr ⟨h1,h2⟩,?_⟩
+    intro hd
+    obtain ⟨v,hv,he⟩ := Finset.mem_image.mp hd
+    exact hne ((congrArg Prod.fst he).symm.trans (congrArg Prod.snd he))
+  have hsub : P ∪ Q ⊆ V.product V \ D := by
+    intro z hz
+    rcases Finset.mem_union.mp hz with hp | hq
+    · have hv := h z hp
+      exact hmem hv.1 hv.2.1 (ne_of_lt hv.2.2)
+    · obtain ⟨v,hv,rfl⟩ := Finset.mem_image.mp hq
+      have hh := h v hv
+      exact hmem hh.2.1 hh.1 (ne_of_gt hh.2.2)
+  have hc := Finset.card_le_card hsub
+  rw [Finset.card_union_of_disjoint hDisj,hQcard,
+    Finset.card_sdiff_of_subset hDsub,Finset.card_product,hDcard] at hc
+  rw [Nat.mul_sub_left_distrib, Nat.mul_one]
+  omega
+
+theorem selected_pair_capacity3 (N : ℕ) (S : Finset ℕ)
+    (hS : S ⊆ Finset.Icc 1 N) (x : ℝ) (hx : 1 ≤ x) :
+    2*(∑ a ∈ S, cost3 N x a) ≤
+      (gamma3 N x S).card*((gamma3 N x S).card-1) := by
+  classical
+  let T := S.sigma (fun a => Finset.range (cost3 N x a))
+  let E := T.image (fun p : Σ _ : ℕ, ℕ => edge3 N x p.1 p.2)
+  have ht : T.card = ∑ a ∈ S, cost3 N x a := by
+    simp [T, Finset.card_sigma]
+  have hi : Set.InjOn (fun p : Σ _ : ℕ, ℕ => edge3 N x p.1 p.2)
+      (↑T : Set (Σ _ : ℕ, ℕ)) := by
+    rintro ⟨a,i⟩ hp ⟨b,j⟩ hq he
+    have hpa := Finset.mem_sigma.mp hp
+    have hpb := Finset.mem_sigma.mp hq
+    have hA := Finset.mem_Icc.mp (hS hpa.1)
+    have hB := Finset.mem_Icc.mp (hS hpb.1)
+    obtain ⟨hab,hij⟩ := edge3_injective (by omega : 0<a) (by omega : 0<b)
+      hA.2 hB.2 (Finset.mem_range.mp hpa.2) (Finset.mem_range.mp hpb.2) he
+    subst b
+    subst j
+    rfl
+  have hc : E.card = T.card := Finset.card_image_of_injOn hi
+  have hE : ∀ z ∈ E, z.1 ∈ gamma3 N x S ∧ z.2 ∈ gamma3 N x S ∧ z.1 < z.2 := by
+    intro z hz
+    obtain ⟨⟨a,i⟩,ha,rfl⟩ := Finset.mem_image.mp hz
+    have hh := Finset.mem_sigma.mp ha
+    have hA := Finset.mem_Icc.mp (hS hh.1)
+    exact edge3_valid hx hh.1 (by omega) hA.2 (Finset.mem_range.mp hh.2)
+  have hb := ordered_pair_capacity hE
+  rw [hc,ht] at hb
+  exact hb
+
+private theorem indicator_card (S : Finset ℕ) (p : ℕ → Prop) [DecidablePred p] :
+    (∑ a ∈ S, (if p a then 1 else 0 : ℕ)) = (S.filter p).card := by
+  rw [← Finset.sum_filter]
+  simp
+
+private theorem eq_filter_card_le_one (S : Finset ℕ) (N : ℕ) :
+    (S.filter (fun a => a=N)).card ≤ 1 := by
+  apply Finset.card_le_one_iff.mpr
+  intro a b ha hb
+  exact (Finset.mem_filter.mp ha).2.trans (Finset.mem_filter.mp hb).2.symm
+
+private theorem half_filter_card_le_one (S : Finset ℕ) (N : ℕ) :
+    (S.filter (fun a => 2*a=N)).card ≤ 1 := by
+  apply Finset.card_le_one_iff.mpr
+  intro a b ha hb
+  have h1 := (Finset.mem_filter.mp ha).2
+  have h2 := (Finset.mem_filter.mp hb).2
+  omega
+
+theorem threeN_pair_bound (N : ℕ) (S : Finset ℕ)
+    (hS : S ⊆ Finset.Icc 1 N) (x : ℝ) (hx : 1 ≤ x) :
+    6*S.card ≤ (gamma3 N x S).card*((gamma3 N x S).card-1)+4 := by
+  classical
+  have h1 : ∑ a ∈ S, (3 : ℕ) ≤
+      ∑ a ∈ S, (cost3 N x a+2*(if a=N then 1 else 0)) := by
+    apply Finset.sum_le_sum
+    intro a ha
+    unfold cost3
+    split_ifs <;> omega
+  simp only [Finset.sum_const, nsmul_eq_mul, Finset.sum_add_distrib,
+    ← Finset.mul_sum, indicator_card] at h1
+  have h2 := eq_filter_card_le_one S N
+  have h3 := selected_pair_capacity3 N S hS x hx
+  omega
+
+theorem six_good_of_eight (N : ℕ) (S : Finset ℕ)
+    (hS : S ⊆ Finset.Icc 1 N) (x : ℝ) (hx : 1 ≤ x)
+    (hs : S.card = 9) (hg : (gamma3 N x S).card = 8) :
+    6 ≤ (S.filter (GoodDiv3 N x)).card := by
+  classical
+  have h1 : ∑ a ∈ S, (5 : ℕ) ≤
+      ∑ a ∈ S, (cost3 N x a+2*(if GoodDiv3 N x a then 1 else 0)+
+        4*(if a=N then 1 else 0)+(if 2*a=N then 1 else 0)) := by
+    apply Finset.sum_le_sum
+    intro a ha
+    unfold cost3
+    split_ifs <;> omega
+  simp only [Finset.sum_const, nsmul_eq_mul, Finset.sum_add_distrib,
+    ← Finset.mul_sum, indicator_card] at h1
+  have h2 := eq_filter_card_le_one S N
+  have h3 := half_filter_card_le_one S N
+  have h4 := selected_pair_capacity3 N S hS x hx
+  rw [hg] at h4
+  norm_num at h4
+  omega
+
+end Erdos650
+
+#print axioms Erdos650.first3_spec
+#print axioms Erdos650.multiple_mem_gamma3
+#print axioms Erdos650.selected_pair_capacity3
+#print axioms Erdos650.threeN_pair_bound
+#print axioms Erdos650.six_good_of_eight
