@@ -169,6 +169,110 @@ theorem saturated_window_impossible (N k : ℕ) (G L M R : Finset ℕ)
   exact Erdos650Ten.saturated_impossible l₁ l₂ m₁ m₂ m₃ m₄ m₅ r₁ r₂
     h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ htop ha hb hc hd he
 
+/-- Every actual neighborhood of at least two divisors has squared size
+at least eight times the divisor count. No upper bound on the count is used. -/
+theorem integer_neighborhood_square (A : Finset ℕ) (N k : ℕ)
+    (ha : ∀ a ∈ A, 1 ≤ a ∧ a ≤ N)
+    (s : Finset (↑A : Set ℕ)) (hs : 2 ≤ s.card) :
+    8 * s.card ≤
+      (s.biUnion (fun a => (Finset.Ioo k (k+3*N)).filter
+        (fun b => a.val ∣ b))).card *
+      (s.biUnion (fun a => (Finset.Ioo k (k+3*N)).filter
+        (fun b => a.val ∣ b))).card := by
+  classical
+  let t (a : (↑A : Set ℕ)) : Finset ℕ :=
+    (Finset.Ioo k (k+3*N)).filter (fun b => a.val ∣ b)
+  let G := s.biUnion t
+  let L := G.filter (fun b => b ≤ k+N)
+  let M := G.filter (fun b => k+N < b ∧ b ≤ k+2*N)
+  let R := G.filter (fun b => k+2*N < b)
+  have hLM : Disjoint L M := by
+    refine Finset.disjoint_left.mpr ?_
+    intro b hb hc
+    simp only [L, M, Finset.mem_filter] at hb hc
+    omega
+  have hMR : Disjoint (L ∪ M) R := by
+    refine Finset.disjoint_left.mpr ?_
+    intro b hb hc
+    simp only [Finset.mem_union, L, M, R, Finset.mem_filter] at hb hc
+    rcases hb with h | h <;> omega
+  have heq : L ∪ M ∪ R = G := by
+    ext b
+    by_cases hb : b ∈ G
+    · (simp [L, M, R, hb]; omega)
+    · simp [L, M, R, hb]
+  have hG : L.card + M.card + R.card = G.card := by
+    rw [← Finset.card_union_of_disjoint hLM, ← Finset.card_union_of_disjoint hMR, heq]
+  have hN (a : (↑A : Set ℕ)) : 1 ≤ a.val ∧ a.val ≤ N := ha a.val a.property
+  have memG {a : (↑A : Set ℕ)} {b : ℕ} (hs : a ∈ s) (hb : k < b)
+      (hb' : b < k+3*N) (hd : a.val ∣ b) : b ∈ G := by
+    exact Finset.mem_biUnion.mpr ⟨a, hs,
+      Finset.mem_filter.mpr ⟨Finset.mem_Ioo.mpr ⟨hb,hb'⟩,hd⟩⟩
+  let pair (c : ℕ) (a : (↑A : Set ℕ)) : ℕ × ℕ :=
+    (lastMultiple c a.val, lastMultiple c a.val + a.val)
+  have pairinj (c : ℕ) : Function.Injective (pair c) := by
+    intro a b h
+    have h1 := congrArg Prod.fst h
+    have h2 := congrArg Prod.snd h
+    simp only [pair] at h1 h2
+    apply Subtype.ext
+    omega
+  have pair_mem (a : (↑A : Set ℕ)) (hsa : a ∈ s) : pair (k+N) a ∈ L ×ˢ M := by
+    change a ∈ s at hsa
+    have ⟨ha0, han⟩ := hN a
+    have ⟨hl, hr⟩ := lastMultiple_bounds (k+N) a.val (by omega)
+    have hd := lastMultiple_dvd (k+N) a.val
+    change pair (k+N) a ∈ L ×ˢ M
+    rw [Finset.mem_product]
+    dsimp only [pair]
+    exact ⟨Finset.mem_filter.mpr ⟨memG hsa (by omega) (by omega) hd, hl⟩,
+      Finset.mem_filter.mpr ⟨memG hsa (by omega) (by omega) (dvd_add hd (dvd_refl _)),
+         hr, by omega⟩⟩
+  have h₁ : s.card ≤ L.card*M.card := by
+    rw [← Finset.card_product]
+    exact Finset.card_le_card_of_injOn (pair (k+N)) pair_mem (pairinj _).injOn
+  let s' := s.filter (fun a => a.val < N)
+  have hdropped : s.card ≤ s'.card + 1 := by
+    by_cases h : ∃ a ∈ s, a.val = N
+    · obtain ⟨a, hsa, haN⟩ := h
+      have he : s' = s.erase a := by
+        ext b
+        simp only [s', Finset.mem_filter, Finset.mem_erase]
+        constructor
+        · rintro ⟨hb, hlt⟩
+          refine ⟨fun eq => ?_, hb⟩
+          subst b
+          omega
+        · rintro ⟨hne, hb⟩
+          refine ⟨hb, lt_of_le_of_ne (hN b).2 ?_⟩
+          intro hval
+          exact hne (Subtype.ext (hval.trans haN.symm))
+      rw [he, Finset.card_erase_add_one hsa]
+    · have he : s' = s := by
+        ext b
+        simp only [s', Finset.mem_filter]
+        exact ⟨And.left, fun hb => ⟨hb,
+          lt_of_le_of_ne (hN b).2 (fun eq => h ⟨b,hb,eq⟩)⟩⟩
+      rw [he]
+      omega
+  have h₂ : s'.card ≤ M.card*R.card := by
+    rw [← Finset.card_product]
+    refine Finset.card_le_card_of_injOn (pair (k+2*N)) ?_ (pairinj _).injOn
+    intro a hsa
+    change a ∈ s' at hsa
+    obtain ⟨has, han⟩ := Finset.mem_filter.mp hsa
+    have ⟨ha0, _⟩ := hN a
+    have ⟨hl, hr⟩ := lastMultiple_bounds (k+2*N) a.val (by omega)
+    have hd := lastMultiple_dvd (k+2*N) a.val
+    change pair (k+2*N) a ∈ M ×ˢ R
+    rw [Finset.mem_product]
+    dsimp only [pair]
+    exact ⟨Finset.mem_filter.mpr ⟨memG has (by omega) (by omega) hd, by omega, hl⟩,
+      Finset.mem_filter.mpr ⟨memG has (by omega) (by omega) (dvd_add hd (dvd_refl _)), hr⟩⟩
+  have hcap := two_cut_capacity s.card L.card M.card R.card hs h₁ (by omega)
+  rw [hG] at hcap
+  exact hcap
+
 /-- Hall's condition from actual multiples; all arithmetic transport is proved. -/
 theorem integer_matching (A : Finset ℕ) (N k : ℕ) (hA : A.card ≤ 10)
     (ha : ∀ a ∈ A, 1 ≤ a ∧ a ≤ N) :

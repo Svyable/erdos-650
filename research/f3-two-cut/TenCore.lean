@@ -7,6 +7,48 @@ set_option maxHeartbeats 1000000
 
 namespace Erdos650Ten
 
+private theorem four_mul_le_square (a b : Nat) :
+    4 * (a * b) ≤ (a + b) * (a + b) := by
+  rcases Nat.le_total a b with h | h
+  · obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le h
+    simp only [Nat.add_mul, Nat.mul_add, Nat.mul_comm d a]
+    omega
+  · obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le h
+    simp only [Nat.add_mul, Nat.mul_add, Nat.mul_comm d b]
+    omega
+
+theorem two_cut_capacity (s l m r : Nat) (hs : 2 ≤ s)
+    (hl : s ≤ l * m) (hr : s ≤ m * r + 1) :
+    8 * s ≤ (l + m + r) * (l + m + r) := by
+  by_cases hm0 : m = 0
+  · subst m
+    simp only [Nat.mul_zero] at hl
+    omega
+  by_cases hm1 : m = 1
+  · subst m
+    simp only [Nat.mul_one, Nat.one_mul] at hl hr
+    have hsg : 2 * s ≤ l + 1 + r := by omega
+    have hg : 4 ≤ l + 1 + r := by omega
+    have hmul := Nat.mul_le_mul_right (l + 1 + r) hg
+    omega
+  have hm : 2 ≤ m := by omega
+  have hl' : s ≤ m * l := by simpa only [Nat.mul_comm l m] using hl
+  have hhalf : 2 * s ≤ m * (l + r) := by
+    by_cases h : l ≤ r
+    · have hmul := Nat.mul_le_mul_left m h
+      have hexp : m * (l + r) = m * l + m * r := Nat.mul_add _ _ _
+      omega
+    · have hlr : r + 1 ≤ l := by omega
+      have hmul := Nat.mul_le_mul_left m hlr
+      have hexp : m * (r + 1) = m * r + m := by
+        simp only [Nat.mul_add, Nat.mul_one]
+      have hexp' : m * (l + r) = m * l + m * r := Nat.mul_add _ _ _
+      omega
+  have hfour := four_mul_le_square m (l + r)
+  have hsame : m + (l + r) = l + m + r := by omega
+  rw [hsame] at hfour
+  omega
+
 /-- Separate two-cut capacities leave just one deficient profile. -/
 theorem unique_deficiency (s m l r : Nat)
     (hs : s ≤ 10) (hd : m+l+r < s)
@@ -59,6 +101,7 @@ theorem pooled_count_falsifier : 2*10 ≤ 4*5+1 ∧
 
 theorem capacity_boundary : 10 ≤ 5*2 ∧ 10 ≤ 5*2+1 ∧ 5+2+2<10 := by decide
 
+#print axioms two_cut_capacity
 #print axioms unique_deficiency
 #print axioms saturated_impossible
 #print axioms closure_falsifier

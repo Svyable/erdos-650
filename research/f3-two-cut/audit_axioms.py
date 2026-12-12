@@ -7,6 +7,7 @@ rows = re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]", text)
 empty = re.findall(r"'([^']+)' does not depend on any axioms", text)
 names = {name for name, _ in rows} | set(empty)
 expected = {
+    "Erdos650Ten.two_cut_capacity", "Erdos650Ten.integer_neighborhood_square",
     "Erdos650Ten.unique_deficiency", "Erdos650Ten.saturated_impossible",
     "Erdos650Ten.closure_falsifier", "Erdos650Ten.pooled_count_falsifier",
     "Erdos650Ten.capacity_boundary", "Erdos650Ten.saturated_window_impossible",

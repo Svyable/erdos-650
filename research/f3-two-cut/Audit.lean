@@ -2,6 +2,8 @@ module
 
 import CanonicalBridge
 
+#print axioms Erdos650Ten.two_cut_capacity
+#print axioms Erdos650Ten.integer_neighborhood_square
 #print axioms Erdos650Ten.unique_deficiency
 #print axioms Erdos650Ten.saturated_impossible
 #print axioms Erdos650Ten.closure_falsifier

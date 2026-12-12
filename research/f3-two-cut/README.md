@@ -8,6 +8,24 @@ The source is a complete proof candidate. Kernel certification belongs only to s
 
 This is a finite three-window variant. The original two-window problem has separate known results. General three-window matching, historical novelty, and Palomar registration are not asserted.
 
+## General neighborhood bound
+
+For every N,k and every finite set S of at least two distinct positive divisors a<=N,
+let G be the union of their multiples in the strict integer window (k,k+3N).
+The additional theorem integer_neighborhood_square proves 8|S|<=|G|^2, with
+no upper restriction on |S|. The numeric theorem two_cut_capacity isolates
+the exact arithmetic mechanism: s>=2, s<=lm, s<=mr+1 imply
+8s<=(l+m+r)^2.
+
+For m>=2, integrality makes 2s<=m(l+r): if l<=r use the first capacity;
+if r<l, the one lost endpoint is absorbed by the at least one extra left
+point. Then 4m(l+r)<=(m+l+r)^2. For m=1 the capacities give 2s<=g and
+s>=2 gives g>=4. The case m=0 is impossible. The singleton condition is
+essential: a=N=1 in (1,4) has two neighbors, so 8>2^2.
+
+This is a neighborhood-cardinality theorem; a general matching lower bound
+requires a separate Hall-deficiency argument and is not claimed here.
+
 ## Proof: separate cuts, saturation, backwards doubling
 
 Let S be any subset of A and G the union of its multiples in the integer open interval (k,k+3N). Partition G into L=(k,k+N], M=(k+N,k+2N], and R=(k+2N,k+3N). Write s,l,m,r for their sizes. Suppose Hall fails: l+m+r<s<=10.
@@ -28,7 +46,7 @@ Hall now supplies an assignment for the full A. For real x, take k=floor(x). Eve
 - TenHall.lean: actual divisibility neighborhoods, injective cut maps, strict endpoint handling, saturation, Hall, and real-window transport.
 - PinnedDefinitions.lean: unchanged Good/f3 statement snapshot.
 - CanonicalBridge.lean: exact definition equivalence and Erdos650Three.f3_ten.
-- Audit.lean: 14 named transitive axiom reports. The checker permits only propext, Classical.choice, Quot.sound.
+- Audit.lean: 16 named transitive axiom reports. The checker permits only propext, Classical.choice, Quot.sound.
 - check.py: independent exact-rational bipartite matching, strict-boundary perturbations, pooled-count and missing-multiple falsifiers.
 
 ## Replay

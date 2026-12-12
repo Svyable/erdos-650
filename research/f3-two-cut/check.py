@@ -10,6 +10,11 @@ def neighbors(a, n, x, scale=3):
     return [b for b in range(1, int(x + scale*n) + 1)
             if x < b < x + scale*n and b % a == 0]
 
+def check_capacity(A, n, x):
+    if len(A) >= 2:
+        G = set().union(*(neighbors(a, n, x) for a in A))
+        require(8*len(A) <= len(G)**2, ("neighborhood square", A, n, x, G))
+
 def match(A, n, x, scale=3):
     owner = {}
     def augment(a, seen):
@@ -44,6 +49,7 @@ def main():
             for frac in (Fraction(0), Fraction(1, 3), Fraction(1, 2), Fraction(2, 3)):
                 x = k+frac
                 require(match(A, n, x) == len(A), (A, n, x))
+                check_capacity(A, n, x)
                 exhaustive += 1
     rng = Random(65010)
     random_cases = 0
@@ -52,6 +58,7 @@ def main():
             A = tuple(sorted(rng.sample(range(1, n+1), 10)))
             x = Fraction(rng.randint(3, 3000), 3)
             require(match(A, n, x) == 10, (A, n, x))
+            check_capacity(A, n, x)
             random_cases += 1
     boundary_cases = 0
     for n in range(1, 31):
@@ -62,9 +69,14 @@ def main():
         require(neighbors(n, n, x, 1) == [], "length-N falsifier")
         boundary_cases += 1
     require(match((), 0, Fraction(1)) == 0, "empty set at N=0")
+    require(8 > len(neighbors(1, 1, Fraction(1)))**2,
+            "singleton falsifier for unrestricted square bound")
+    for n in (11, 20, 50, 100):
+        check_capacity(tuple(range(1, n+1)), n, Fraction(3*n+1, 2))
     print(f"PASS: {exhaustive} small-universe windows, "
           f"{random_cases} large ten-element sets, {boundary_cases} strict endpoint pairs; "
-          "unique deficient profile; closure and pooled-count falsifiers")
+          "unique deficient profile; neighborhood square bound; "
+          "closure, pooled-count and singleton falsifiers")
 
 if __name__ == "__main__":
     main()
