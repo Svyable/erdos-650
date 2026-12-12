@@ -1,0 +1,50 @@
+from itertools import combinations, product
+
+def check(b, message):
+    if not b:
+        raise AssertionError(message)
+
+def slot(c,N,a):
+    r=c%a
+    if r: return r,a-r
+    if 2*a>=N: return a,a
+    return (2*a,a) if c%(3*a)==a else (a,2*a)
+
+def pair(c,N,a):
+    u,v=slot(c,N,a)
+    return c-u,c+v
+
+nslots=0
+for N in range(2,51):
+    for c in range(-2*N,2*N+1):
+        for a in range(1,N):
+            u,v=slot(c,N,a)
+            x,y=pair(c,N,a)
+            check(0<u<N and 0<v<N and x%a==0 and y%a==0,(c,N,a,'slot'))
+            check(y<=pair(c+N,N,a)[0],(c,N,a,'monotone'))
+            nslots+=1
+check(slot(6,6,2)==slot(12,6,2)==(2,4),'orientation boundary')
+check(4+4>6,'unoriented reverse')
+nsat=0; maxclean=0; witness=None; kinds=[0,0,0]
+for N in range(2,10):
+    for c in range(-N,2*N+1):
+        for t in range(1,N):
+            for T in combinations(range(1,N),t):
+                P={pair(c,N,a) for a in T}; Q={pair(c+N,N,a) for a in T}
+                check(len(P)==len(T)==len(Q),'inj')
+                L={x for x,y in P}; M={y for x,y in P}; M2={y for y,z in Q}; R={z for y,z in Q}
+                if M!=M2 or len(L)!=len(R) or P!=set(product(L,M)) or Q!=set(product(M,R)): continue
+                nsat+=1
+                check(all(pair(c,N,a)[1]==pair(c+N,N,a)[0] for a in T),'transport')
+                bad={pair(c,N,a)[1] for a in T if 2*a<N}
+                clean=M-bad
+                C=sum(L)+sum(R); u=len(L)
+                for y in clean:
+                    neutral=C==2*u*y and all(y-N<=x for x in L) and all(z<=y+N for z in R)
+                    first=C==(2*u-1)*y+c and 2*c-y in L
+                    second=C==(2*u-1)*y+c+N and 2*(c+N)-y in R
+                    check(neutral or first or second,(c,N,T,y,'kind'))
+                    for i,b in enumerate((neutral,first,second)): kinds[i]+=b
+                check(len(clean)<=2 and len(M)<=2+sum(2*a<N for a in T),(c,N,T,'capacity'))
+                if len(clean)>maxclean: maxclean=len(clean); witness=(c,N,T,sorted(L),sorted(M),sorted(R))
+print('PASS',nslots,'strict-slot checks;',nsat,'saturated products; row-kind counts',kinds,'max clean',maxclean,'witness',witness)
