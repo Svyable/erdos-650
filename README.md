@@ -56,3 +56,8 @@ solution path (`Challenge.lean` carries the comparator `sorry`s by design).
 
 Submission to Palomar and any upstream formal-conjectures PR are Sven's
 per-action decisions; nothing here has been submitted.
+
+Bridge naming: `Erdos650.max_element_equiv` is the named form of
+`admissible_eq` (fc `N`-interval formulation = ported `2 * max A`
+formulation). No new claim; classical port label and the source
+license flag above are unchanged.

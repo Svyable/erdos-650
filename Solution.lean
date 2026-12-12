@@ -207,8 +207,22 @@ theorem erdos_650.variants.erdos_selfridge (m : ℕ) : f (m ^ 2) ≤ 2 * m := by
   have : (2 : ℝ) * m = ((2 * m : ℕ) : ℝ) := by push_cast; ring
   rw [this, Nat.ceil_natCast]
 
+
+/-- Named max-element equivalence: the fc admissible set (`A ⊆ [1,N]`,
+intervals of length `2N`) equals the ported admissible set (positive `A`,
+intervals of length `2 * max A`). This is exactly `admissible_eq`, named
+for the bridge; no new mathematical claim. -/
+theorem max_element_equiv (m : ℕ) :
+    {r : ℕ | ∀ N : ℕ, ∀ A ⊆ Finset.Icc 1 N, A.card = m → ∀ x : ℝ, 1 ≤ x →
+      ∃ a b : Fin r → ℕ, (Function.Injective a) ∧ (Function.Injective b) ∧
+        (∀ i, a i ∈ A) ∧ (∀ i, (b i : ℝ) ∈ Set.Ioo x (x + 2 * (N : ℝ))) ∧ (∀ i, a i ∣ b i)}
+    = {r : ℕ | ∀ (A : Finset ℕ), (∀ a ∈ A, 0 < a) → A.card = m →
+        ∀ (x : ℝ), HasDivMatching A (Finset.Ioo ⌊x⌋ ⌈x + 2 * ↑(A.sup id)⌉) r} :=
+  admissible_eq m
+
 end Erdos650
 
 #print axioms Erdos650.erdos_650.parts.i
 #print axioms Erdos650.erdos_650.parts.ii
 #print axioms Erdos650.erdos_650.variants.erdos_selfridge
+#print axioms Erdos650.max_element_equiv
