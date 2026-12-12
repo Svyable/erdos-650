@@ -145,6 +145,56 @@ theorem aligned_three_reflection_impossible (E : Finset Edge) (U V : Finset ℤ)
   rw [hU] at h
   omega
 
+/-- Saturated anchor rows force the reflection identity, rather than
+requiring it as an independent geometric assumption. Both sets have
+the same size; the row fills V and its reflected image fills U. -/
+theorem reflection_identity_of_saturated_row (E : Finset Edge)
+    (U V : Finset ℤ) (p : ℤ) (hcard : U.card=V.card)
+    (hsat : (row E p V).card=V.card)
+    (hpred : ∀ t ∈ row E p V, 2*p-t ∈ U) :
+    V=U.image (fun x => 2*p-x) := by
+  have hrow : row E p V = V :=
+    Finset.eq_of_subset_of_card_le (Finset.filter_subset _ _) (by omega)
+  have hsub : V.image (fun x => 2*p-x) ⊆ U := by
+    intro x hx
+    obtain ⟨t,ht,rfl⟩ := Finset.mem_image.mp hx
+    exact hpred t (hrow.symm ▸ ht)
+  have hi : Function.Injective (fun x : ℤ => 2*p-x) := by
+    intro x y h
+    change 2*p-x=2*p-y at h
+    omega
+  have heq : V.image (fun x => 2*p-x)=U := by
+    apply Finset.eq_of_subset_of_card_le hsub
+    rw [Finset.card_image_of_injective _ hi]
+    exact hcard.le
+  ext t
+  constructor
+  · intro ht
+    apply Finset.mem_image.mpr
+    refine ⟨2*p-t,?_,by omega⟩
+    rw [← heq]
+    exact Finset.mem_image.mpr ⟨t,ht,rfl⟩
+  · intro ht
+    obtain ⟨x,hx,hxt⟩ := Finset.mem_image.mp ht
+    rw [← heq] at hx
+    obtain ⟨y,hy,hyx⟩ := Finset.mem_image.mp hx
+    have hyt : y=t := by omega
+    exact hyt ▸ hy
+
+/-- Direct aligned residual adapter: three anchor edges fill the
+three available middle coordinates; their distinct reflections fit
+the three predecessor coordinates. The actual off-anchor rectangle
+cannot supply eight further gap-distinct edges. -/
+theorem aligned_saturated_row_impossible (E : Finset Edge) (U V : Finset ℤ)
+    (p : ℤ) (hU : U.card=3) (hV : V.card=3)
+    (hsat : (row E p V).card=3)
+    (hpred : ∀ t ∈ row E p V, 2*p-t ∈ U)
+    (hgap : ∀ e ∈ E, ∀ f ∈ E, e.2-e.1=f.2-f.1 → e=f)
+    (hdemand : 8 ≤ (E ∩ (U ×ˢ V)).card) : False :=
+  aligned_three_reflection_impossible E U V p hU
+    (reflection_identity_of_saturated_row E U V p (by omega) (by omega) hpred)
+    hgap hdemand
+
 /-- Dropping unique gaps admits the entire 3-by-3 rectangle. -/
 theorem full_reflection_falsifier :
     let U : Finset ℤ := {0,1,2}
@@ -156,6 +206,8 @@ theorem full_reflection_falsifier :
 #print axioms reflectionGraph_double_capacity
 #print axioms reflected_rectangle_capacity
 #print axioms aligned_three_reflection_impossible
+#print axioms reflection_identity_of_saturated_row
+#print axioms aligned_saturated_row_impossible
 #print axioms full_reflection_falsifier
 
 end Erdos650Twelve
