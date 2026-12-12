@@ -12,11 +12,11 @@ def NeutralRow (L R : Finset ℤ) (N y : ℤ) : Prop :=
   (∑ x∈L,x)+(∑ z∈R,z)=2*(L.card:ℤ)*y ∧
   (∀ x∈L,y-N≤x) ∧ ∀ z∈R,z≤y+N
 
-def FirstRow (L R : Finset ℤ) (c y : ℤ) : Prop :=
-  (∑ x∈L,x)+(∑ z∈R,z)=(2*(L.card:ℤ)-1)*y+c ∧ 2*c-y∈L
+def FirstRow (L R : Finset ℤ) (c N y : ℤ) : Prop :=
+  (∑ x∈L,x)+(∑ z∈R,z)=(2*(L.card:ℤ)-1)*y+c ∧ 2*c-y∈L ∧ N≤2*(y-c)
 
 def SecondRow (L R : Finset ℤ) (c N y : ℤ) : Prop :=
-  (∑ x∈L,x)+(∑ z∈R,z)=(2*(L.card:ℤ)-1)*y+c+N ∧ 2*(c+N)-y∈R
+  (∑ x∈L,x)+(∑ z∈R,z)=(2*(L.card:ℤ)-1)*y+c+N ∧ 2*(c+N)-y∈R ∧ N≤2*(c+N-y)
 
 private theorem cancel_pos {m x y : ℤ} (hm : 0<m) (he : m*x=m*y) : x=y := by
   have h : m*(x-y)=0 := by rw [mul_sub,he,sub_self]
@@ -26,10 +26,10 @@ private theorem cancel_pos {m x y : ℤ} (hm : 0<m) (he : m*x=m*y) : x=y := by
 distance limits exclude simultaneous extreme anchor rows. -/
 theorem three_kinds_impossible {L R : Finset ℤ} {c N x y z : ℤ}
     (hl : 0<L.card) (hn : 0<N)
-    (h0 : NeutralRow L R N x) (h1 : FirstRow L R c y)
+    (h0 : NeutralRow L R N x) (h1 : FirstRow L R c N y)
     (h2 : SecondRow L R c N z) : False := by
-  have hleft := h0.2.1 _ h1.2
-  have hright := h0.2.2 _ h2.2
+  have hleft := h0.2.1 _ h1.2.1
+  have hright := h0.2.2 _ h2.2.1
   have hzy : y≤z := by omega
   have hpos : (0:ℤ)<(L.card:ℤ) := by exact_mod_cast hl
   have hcoef : 0<2*(L.card:ℤ)-1 := by omega
@@ -42,11 +42,11 @@ theorem three_kinds_impossible {L R : Finset ℤ} {c N x y z : ℤ}
 bounds. This is a finite real-order obstruction, not a grid search. -/
 theorem two_kind_capacity (L R M : Finset ℤ) (c N : ℤ)
     (hl : 0<L.card) (hn : 0<N)
-    (h : ∀ y∈M,NeutralRow L R N y ∨ FirstRow L R c y ∨ SecondRow L R c N y) :
+    (h : ∀ y∈M,NeutralRow L R N y ∨ FirstRow L R c N y ∨ SecondRow L R c N y) :
     M.card≤2 := by
   classical
   let A := M.filter (NeutralRow L R N)
-  let B := M.filter (FirstRow L R c)
+  let B := M.filter (FirstRow L R c N)
   let C := M.filter (SecondRow L R c N)
   have hA : A.card≤1 := by
     apply Finset.card_le_one.mpr
@@ -130,7 +130,7 @@ theorem clean_row_kind {T L M R : Finset ℤ} {c N y : ℤ}
     (hmid : ∀ a∈T,(pairAt c N a).2=(pairAt (c+N) N a).1)
     (hy : y∈M)
     (hbig : ∀ a∈T,(pairAt c N a).2=y → N≤2*a) :
-    NeutralRow L R N y ∨ FirstRow L R c y ∨ SecondRow L R c N y := by
+    NeutralRow L R N y ∨ FirstRow L R c N y ∨ SecondRow L R c N y := by
   classical
   let F := T.filter fun a => (pairAt c N a).2=y
   let f : ℤ → ℤ := fun a => (pairAt c N a).1
@@ -240,7 +240,7 @@ theorem clean_row_kind {T L M R : Finset ℤ} {c N y : ℤ}
       · rw [hs1,hs2,add_zero,sub_zero] at hsum
         exact hsum
     · right; right
-      refine ⟨?_,?_⟩
+      refine ⟨?_,?_,hba _ ha2⟩
       · rw [hs1,hs2,sub_zero] at hsum
         calc
           _ = _ := hsum
@@ -252,7 +252,7 @@ theorem clean_row_kind {T L M R : Finset ℤ} {c N y : ℤ}
         convert hm using 1 <;> ring
   · rcases sum_unique_or_zero F (fun a => (c+N)%a=0) (c+N-y) h2 with ⟨hn2,hs2⟩|⟨ha2,hz2,hs2⟩
     · right; left
-      refine ⟨?_,?_⟩
+      refine ⟨?_,?_,hba _ ha1⟩
       · rw [hs1,hs2,add_zero] at hsum
         calc
           _ = _ := hsum
