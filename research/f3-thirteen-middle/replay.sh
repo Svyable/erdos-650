@@ -18,14 +18,14 @@ grep -Fq '819816b2e0a3bf405af45ae5c7af2491d8f5bee6' version
 export LEAN_PATH="$tmp:$math/.lake/build/lib/lean"
 for l in "$math"/.lake/packages/*/.lake/build/lib/lean; do export LEAN_PATH="$LEAN_PATH:$l"; done
 if grep -En '\b(sorry|admit|native_decide|axiom|constant|unsafe)\b' -- *.lean; then exit 1; fi
-for m in Imports F3Nine Extremal Regular StrictCut AllWindows F3Twelve MiddleTransport RowKinds; do
+for m in Imports F3Nine Extremal Regular StrictCut AllWindows F3Twelve MiddleTransport RowKinds AlignedClosure; do
   echo "Checking $m"
   lean -o "$m.olean" "$m.lean" 2>&1 | tee "$m.log"
 done
 python3 - <<'PY'
 import pathlib,re
 allowed={"propext","Classical.choice","Quot.sound"}
-counts=dict(Imports=0,F3Nine=9,Extremal=17,Regular=8,StrictCut=5,AllWindows=4,F3Twelve=4,MiddleTransport=14,RowKinds=6)
+counts=dict(Imports=0,F3Nine=9,Extremal=17,Regular=8,StrictCut=5,AllWindows=4,F3Twelve=4,MiddleTransport=14,RowKinds=6,AlignedClosure=3)
 for m,count in counts.items():
     s=pathlib.Path(m+".log").read_text()
     rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",s)
