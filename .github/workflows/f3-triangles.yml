@@ -1,0 +1,44 @@
+name: F3 triangle packing proof
+on:
+  pull_request:
+    paths:
+      - 'research/f3-triangles/**'
+      - '.github/workflows/f3-triangles.yml'
+  push:
+    paths:
+      - 'research/f3-triangles/**'
+      - '.github/workflows/f3-triangles.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-triangle-packing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Lean and Mathlib
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          git clone --filter=blob:none https://github.com/leanprover-community/mathlib4.git "$RUNNER_TEMP/mathlib"
+          git -C "$RUNNER_TEMP/mathlib" checkout 065356127b1dc0016f66b7283ce0ce2c4055aa55
+          cd "$RUNNER_TEMP/mathlib"
+          "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+          "$HOME/.elan/bin/lake" exe cache get
+      - name: Replay exact theorem and axioms
+        run: |
+          set -o pipefail
+          cp research/f3-triangles/F3Nine.lean "$RUNNER_TEMP/mathlib/F3Nine.lean"
+          cd "$RUNNER_TEMP/mathlib"
+          lake env lean -DwarningAsError=true F3Nine.lean | tee audit.log
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          lines=Path('audit.log').read_text().splitlines()
+          assert len(lines)==9, lines
+          for line in lines:
+              match=re.fullmatch(r"'[^']+' depends on axioms: \[([^\]]*)\]",line)
+              assert match and set(match[1].split(', ')) <= {'propext','Classical.choice','Quot.sound'}, line
+          assert any('Erdos650Three.f3_nine' in line for line in lines)
+          PY
