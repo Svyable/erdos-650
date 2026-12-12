@@ -1,0 +1,65 @@
+name: F3 ten forbidden neighbor witnesses
+on:
+  push:
+    paths:
+      - 'research/f3-ten/GapObstructions.lean'
+      - 'research/f3-ten/GapWitnesses.lean'
+      - 'research/f3/F3Nine.lean'
+      - '.github/workflows/f3-ten-witnesses.yml'
+  pull_request:
+    paths:
+      - 'research/f3-ten/GapObstructions.lean'
+      - 'research/f3-ten/GapWitnesses.lean'
+      - 'research/f3/F3Nine.lean'
+      - '.github/workflows/f3-ten-witnesses.yml'
+permissions:
+  contents: read
+jobs:
+  witnesses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Lean
+        run: |
+          curl -fsSL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --no-modify-path --default-toolchain leanprover/lean4:v4.36.0
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Fetch pinned Mathlib and cache
+        run: |
+          set -euo pipefail
+          replay="$RUNNER_TEMP/f3-ten-replay"
+          git init "$replay"
+          git -C "$replay" remote add origin https://github.com/leanprover-community/mathlib4.git
+          git -C "$replay" fetch --depth 1 origin fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          git -C "$replay" checkout --detach FETCH_HEAD
+          cd "$replay"
+          lake exe cache get
+      - name: Compile exact modules with fatal warnings
+        run: |
+          set -euo pipefail
+          replay="$RUNNER_TEMP/f3-ten-replay"
+          cp research/f3/F3Nine.lean "$replay/F3Nine.lean"
+          cp research/f3-ten/GapObstructions.lean "$replay/GapObstructions.lean"
+          cp research/f3-ten/GapWitnesses.lean "$replay/GapWitnesses.lean"
+          cd "$replay"
+          export LEAN_PATH=".:$(lake env printenv LEAN_PATH)"
+          lake env lean -DwarningAsError=true -o F3Nine.olean F3Nine.lean
+          lake env lean -DwarningAsError=true -o GapObstructions.olean GapObstructions.lean
+          lake env lean -DwarningAsError=true -o GapWitnesses.olean GapWitnesses.lean | tee /tmp/f3-ten-witnesses.log
+      - name: Audit exact witness declarations
+        run: |
+          set -euo pipefail
+          if rg -n '\b(sorry|admit|native_decide|axiom)\b' research/f3-ten/GapObstructions.lean research/f3-ten/GapWitnesses.lean; then
+            exit 1
+          fi
+          python3 - <<'PY'
+          import re
+          text = open('/tmp/f3-ten-witnesses.log').read()
+          expected = {'slot_potential', 'four_missing_small', 'missing_half'}
+          matches = re.findall(r"'Erdos650\.F3Ten\.(\w+)' depends on axioms: \[([^\]]*)\]", text)
+          audited = {n: set(a.split(', ')) if a else set() for n,a in matches}
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          if set(audited) != expected or any(not a<=allowed for a in audited.values()):
+              raise RuntimeError(f'Incorrect transitive axioms: {audited}')
+          print('PASS: three exact witness declarations, standard axioms only')
+          PY
