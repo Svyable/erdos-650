@@ -60,3 +60,20 @@ jobs:
           if seen != expected or len(lines) != 2:
               raise SystemExit(str(lines))
           PY
+      - name: Check ten-divisor distinct-gap obstruction
+        run: |
+          set -o pipefail
+          lake env lean -DwarningAsError=true research/f3-ten-gap/DistinctGap.lean | tee f3-ten-gap-axioms.txt
+          python3 - <<'PY'
+          import re, pathlib
+          lines = pathlib.Path('f3-ten-gap-axioms.txt').read_text().splitlines()
+          expected = {'Erdos650.ten_budget_endpoint_forced', 'Erdos650.distinct_gap_nine_points', 'Erdos650.ten_no_endpoint_budget_impossible', 'Erdos650.full_row_two_hits', 'Erdos650.distinct_gap_three_by_three'}
+          seen = set()
+          for line in lines:
+              m = re.fullmatch(r"'([^']+)' depends on axioms: \[([^\]]*)\]", line)
+              if not m or not set(m[2].split(', ')) <= {'propext','Classical.choice','Quot.sound'}:
+                  raise SystemExit(line)
+              seen.add(m[1])
+          if seen != expected or len(lines) != len(expected):
+              raise SystemExit(str(lines))
+          PY
