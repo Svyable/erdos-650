@@ -1,4 +1,6 @@
 import AllWindows
+import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
+import Mathlib.Algebra.BigOperators.Ring.Finset
 
 set_option autoImplicit false
 set_option maxHeartbeats 3000000
@@ -80,6 +82,7 @@ theorem pairAt_mem {S G : Finset ℤ} {k N c a : ℤ} (h : Window S G k N)
   have ha' := h.labels a haS
   obtain ⟨hs,hd,he⟩ := slot_valid (c:=c) (by omega : 0<a ∧ a<N)
   have hm := h.multiples a haS
+  unfold pairAt
   exact Finset.mem_product.mpr
     ⟨Finset.mem_filter.mpr ⟨hm _ (by omega) (by omega) hd,by omega,by omega⟩,
      Finset.mem_filter.mpr ⟨hm _ (by omega) (by omega) he,by omega,by omega⟩⟩
@@ -235,6 +238,7 @@ theorem aligned_thirteen_transport {S G : Finset ℤ} {k N : ℤ}
   have hsat₂ := pairAt_saturated h (c:=k+2*N) (by omega)
     (by rw [hm']; exact hMR)
   change (S.erase N).image (pairAt (k+N) N)=L ×ˢ M at hsat₁
+  rw [hm'] at hsat₂
   change (S.erase N).image (pairAt (k+2*N) N)=M ×ˢ R at hsat₂
   have hshift : k+N+N=k+2*N := by ring
   have ht : ∀ a∈S.erase N,0<a ∧ a<N := by
