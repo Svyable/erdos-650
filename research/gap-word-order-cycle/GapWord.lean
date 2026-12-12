@@ -32,6 +32,7 @@ theorem coord_le (coord : Nat → Int)
     {i j : Nat} (hij : i ≤ j) : coord i ≤ coord j := by
   rcases Nat.eq_or_lt_of_le hij with he | hl
   · rw [he]
+    exact Int.le_refl _
   · exact Int.le_of_lt (h i j hl)
 
 theorem strict_contains_step {slots : List Slot} {coord step : Nat → Int}
@@ -158,6 +159,7 @@ example : Realizes positiveSlots (fun i => Int.ofNat i)
     (fun a => if a = 0 then 2 else 1) := by
   constructor
   · intro i j h
+    change (i : Int) < (j : Int)
     omega
   · intro s h
     simp [positiveSlots] at h
