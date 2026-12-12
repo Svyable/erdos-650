@@ -47,6 +47,10 @@ python3 -O check.py
 
 The dedicated workflow checks out the actual pull-request head, records its full SHA, runs the isolated build and audit, and uploads the logs. Passing CI for a different project or an ancestor does not certify these declarations.
 
+## Independent certificates
+
+Concurrent PR #13 proves the same finite conclusion by endpoint deletion. This branch preserves the independently reviewed two-cut saturation argument and makes no priority claim. Its isolated directory is research/f3-two-cut so the two certificates can be reviewed separately.
+
 ## Provenance and remaining questions
 
 This completes Svyable's earlier two-cut saturation working proof, including the interval-to-finite transport that its core alone did not certify. An untracked local TenHall working file and earlier development log were recovered, read, and independently reviewed; their build status is not transferred to this revision. The source is AI-assisted. Mathlib is an imported dependency; no outside paper's proof text was copied.

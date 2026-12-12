@@ -1,8 +1,12 @@
-import TenHall
-import PinnedDefinitions
+module
+
+public import TenHall
+public import PinnedDefinitions
 
 set_option warningAsError true
 set_option autoImplicit false
+
+@[expose] public section
 
 namespace Erdos650Three
 

@@ -1,15 +1,15 @@
-name: Three-window ten-divisor proof
+name: Three-window two-cut proof
 on:
   push:
     paths:
-      - 'research/f3-ten/**'
+      - 'research/f3-two-cut/**'
       - 'research/f3-triangles/F3Nine.lean'
-      - '.github/workflows/f3-ten.yml'
+      - '.github/workflows/f3-two-cut.yml'
   pull_request:
     paths:
-      - 'research/f3-ten/**'
+      - 'research/f3-two-cut/**'
       - 'research/f3-triangles/F3Nine.lean'
-      - '.github/workflows/f3-ten.yml'
+      - '.github/workflows/f3-two-cut.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: research/f3-ten
+        working-directory: research/f3-two-cut
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,7 +33,7 @@ jobs:
           fi
       - uses: leanprover/lean-action@v1
         with:
-          lake-package-directory: research/f3-ten
+          lake-package-directory: research/f3-two-cut
           build: true
           test: false
           lint: false
@@ -50,8 +50,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: f3-ten-proof-evidence
+          name: f3-two-cut-proof-evidence
           path: |
-            research/f3-ten/head-sha.txt
-            research/f3-ten/audit.log
-            research/f3-ten/replay.log
+            research/f3-two-cut/head-sha.txt
+            research/f3-two-cut/audit.log
+            research/f3-two-cut/replay.log

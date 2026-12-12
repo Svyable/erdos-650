@@ -1,15 +1,20 @@
-import Mathlib.Combinatorics.Hall.Basic
-import Mathlib.Algebra.Order.Archimedean.Real.Basic
-import Mathlib.Data.Finset.Interval
-import Mathlib.Data.Fintype.EquivFin
-import Mathlib.Tactic.Linarith
-import Mathlib.Data.Finset.Sort
-import Mathlib.Tactic.FinCases
-import TenCore
+module
+
+public import Mathlib.Combinatorics.Hall.Basic
+public import Mathlib.Algebra.Order.Archimedean.Real.Basic
+public import Mathlib.Data.Finset.Interval
+public import Mathlib.Order.Lattice.Nat
+public import Mathlib.Data.Fintype.EquivFin
+public import Mathlib.Tactic.Linarith
+public import Mathlib.Data.Finset.Sort
+public import Mathlib.Tactic.FinCases
+public import TenCore
 
 set_option warningAsError true
 set_option autoImplicit false
 set_option maxHeartbeats 1000000
+
+@[expose] public section
 
 namespace Erdos650Ten
 
@@ -269,6 +274,7 @@ theorem integer_matching (A : Finset ℕ) (N k : ℕ) (hA : A.card ≤ 10)
     refine Finset.card_le_card_of_injOn Subtype.val (fun a _ => a.property) ?_
     exact Subtype.val_injective.injOn
   by_contra! hbad
+  change G.card < s.card at hbad
   have hprofile := Erdos650Ten.unique_deficiency s.card M.card L.card R.card
     (hcard.trans hA) (by omega) (by simpa [Nat.mul_comm] using h₁) (by omega)
   obtain ⟨hs10,hm5,hl2,hr2⟩ := hprofile
@@ -283,11 +289,11 @@ theorem integer_matching (A : Finset ℕ) (N k : ℕ) (hA : A.card ≤ 10)
     obtain ⟨a,_,hz⟩ := Finset.mem_biUnion.mp hz
     exact Finset.mem_Ioo.mp (Finset.mem_filter.mp hz).1
   · intro z
-    rfl
+    simp only [L, Finset.mem_filter]
   · intro z
-    rfl
+    simp only [M, Finset.mem_filter]
   · intro z
-    rfl
+    simp only [R, Finset.mem_filter]
   · exact hl2
   · exact hm5
   · exact hr2

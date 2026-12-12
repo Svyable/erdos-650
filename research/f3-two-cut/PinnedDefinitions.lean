@@ -1,5 +1,8 @@
-import Mathlib.Algebra.Order.Archimedean.Real.Basic
-import Mathlib.Data.Finset.Interval
+module
+
+public import Mathlib.Algebra.Order.Archimedean.Real.Basic
+public import Mathlib.Data.Finset.Interval
+public import Mathlib.Order.Lattice.Nat
 
 /-!
 Verbatim statement definitions from Svyable/erdos-650 main at
@@ -8,6 +11,8 @@ research/f3-triangles/F3Nine.lean, namespace Erdos650Three.
 check_definitions.py verifies these blocks against that repository source.
 No proof from the old module is imported.
 -/
+@[expose] public section
+
 namespace Erdos650Three
 
 def Good (m r : ℕ) : Prop :=

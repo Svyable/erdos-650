@@ -1,6 +1,10 @@
-import Lean
+module
+
+public import Lean
 set_option warningAsError true
 set_option maxHeartbeats 1000000
+@[expose] public section
+
 namespace Erdos650Ten
 
 /-- Separate two-cut capacities leave just one deficient profile. -/
