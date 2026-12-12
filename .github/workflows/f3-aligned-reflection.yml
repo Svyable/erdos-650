@@ -47,7 +47,7 @@ jobs:
           import pathlib,re
           s=pathlib.Path('reflection-audit.log').read_text()
           groups=re.findall(r'depends on axioms: \[(.*?)\]',s,flags=re.S)
-          assert len(groups)==5,s
+          assert len(groups)==7,s
           for g in groups:
               assert set(x.strip() for x in g.split(',') if x.strip()) <= {'propext','Classical.choice','Quot.sound'},g
           PY
