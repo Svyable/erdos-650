@@ -43,3 +43,20 @@ jobs:
               assert set(x.strip() for x in group.split(',') if x.strip()) <= {'propext', 'Classical.choice', 'Quot.sound'}, group
           print("axioms OK:", groups)
           PY
+      - name: Check finite AP projection collapse
+        run: |
+          set -o pipefail
+          lake env lean -DwarningAsError=true research/ap-collapse/TripleCollapse.lean | tee ap-collapse-axioms.txt
+          python3 - <<'PY'
+          import re, pathlib
+          lines = pathlib.Path('ap-collapse-axioms.txt').read_text().splitlines()
+          expected = {'Erdos650.ap_completion_card','Erdos650.ap_triples_lt_six'}
+          seen = set()
+          for line in lines:
+              m = re.fullmatch(r"'([^']+)' depends on axioms: \[([^\]]*)\]", line)
+              if not m or not set(m[2].split(', ')) <= {'propext','Classical.choice','Quot.sound'}:
+                  raise SystemExit(line)
+              seen.add(m[1])
+          if seen != expected or len(lines) != 2:
+              raise SystemExit(str(lines))
+          PY
