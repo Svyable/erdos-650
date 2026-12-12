@@ -149,7 +149,8 @@ theorem admissible_eq (m : ℕ) :
         linarith
     · intro i
       have h1 : (a i : ℤ) ∣ ((b i).toNat : ℤ) := by
-        rwa [Int.toNat_of_nonneg (hbpos i).le]
+        rw [Int.toNat_of_nonneg (hbpos i).le]
+        exact hab i
       exact Int.natCast_dvd_natCast.mp h1
 
 /-- The fc function `f` is the ported `erdos_f`. -/
