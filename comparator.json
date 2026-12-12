@@ -1,0 +1,18 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Erdos650.erdos_650.parts.i",
+    "Erdos650.erdos_650.parts.ii",
+    "Erdos650.erdos_650.variants.erdos_selfridge"
+  ],
+  "definition_names": [
+    "Erdos650.f"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}
