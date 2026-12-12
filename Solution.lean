@@ -345,19 +345,7 @@ theorem thirds_card_pattern {l m r : ℕ} (h : l+m+r = 8)
   interval_cases l <;> interval_cases m <;>
     norm_num at hlm hmr hlr h ⊢ <;> omega
 
-/-
-BLOCKED exact missing lemmas (not declarations):
-  pair_bound :
-    ∀ N : ℕ, ∀ S ⊆ Finset.Icc 1 N, S.card ≤ 9 →
-      ∀ x : ℝ, 1 ≤ x →
-        6*S.card ≤ (gamma3 N x S).card*((gamma3 N x S).card-1)+4
-  exclude_eight :
-    ∀ N : ℕ, ∀ S ⊆ Finset.Icc 1 N, S.card = 9 →
-      ∀ x : ℝ, 1 ≤ x → (gamma3 N x S).card ≠ 8
-The latter requires turning the selected-pair excess into six good
-divisors, and the saturated pair projections into a four-point
-contradiction using the existing F3NineCore collapse lemmas.
--/
+/- The two interval lemmas are addressed by the candidate closure below; exact-head Lean CI is required. -/
 
 end Erdos650
 
@@ -508,7 +496,7 @@ theorem six_good_triples_impossible
   rcases thirds_card_pattern_le hcard (hS.trans hlm) (hS.trans hmr)
     (hS.trans hlr) with ⟨hl,hm',hr⟩ | ⟨hl,hm',hr⟩ | ⟨hl,hm',hr⟩
   · have hfull := pair_projection_full hLM hiLM
-      (show L.card * M.card ≤ S.card by rw [hl,hm']; norm_num; exact hS)
+      (show L.card * M.card ≤ S.card by rw [hl,hm']; omega)
     have hc : 4 ≤ R.card := affine_grid_23 hl hm' (by
       intro u hu v hv
       obtain ⟨a,ha,hx,hy⟩ := hfull u hu v hv
@@ -517,7 +505,7 @@ theorem six_good_triples_impossible
       exact (hm a ha).2.2)
     omega
   · have hfull := pair_projection_full hLM hiLM
-      (show L.card * M.card ≤ S.card by rw [hl,hm']; norm_num; exact hS)
+      (show L.card * M.card ≤ S.card by rw [hl,hm']; omega)
     have hc : 4 ≤ R.card := affine_grid_32 hl hm' (by
       intro u hu v hv
       obtain ⟨a,ha,hx,hy⟩ := hfull u hu v hv
@@ -526,7 +514,7 @@ theorem six_good_triples_impossible
       exact (hm a ha).2.2)
     omega
   · have hfull := pair_projection_full hMR hiMR
-      (show M.card * R.card ≤ S.card by rw [hm',hr]; norm_num; exact hS)
+      (show M.card * R.card ≤ S.card by rw [hm',hr]; omega)
     have hc : 4 ≤ L.card := affine_grid_23 hr hm' (by
       intro u hu v hv
       obtain ⟨a,ha,hy,hz⟩ := hfull v hv u hu
@@ -639,7 +627,7 @@ private theorem point3_upper_of_index {N a i k : ℕ} {x : ℝ}
   by_cases he : a=N
   · have hk' := hmul 1 (hk.trans (h1 he))
     have hpos : (0 : ℝ) < N := by exact_mod_cast (show 0 < N by omega)
-    rw [he] at hf hk'
+    rw [he] at hf hk' ⊢
     linarith
   · by_cases hs : 2*a<N
     · have hk' := hmul 5 (hk.trans h5)
@@ -838,3 +826,125 @@ end Erdos650
 #print axioms Erdos650.selected_pair_capacity3
 #print axioms Erdos650.threeN_pair_bound
 #print axioms Erdos650.six_good_of_eight
+
+
+namespace Erdos650
+
+theorem threeN_exclude_eight (N : ℕ) (S : Finset ℕ)
+    (hS : S ⊆ Finset.Icc 1 N) (hs : S.card = 9)
+    (x : ℝ) (hx : 1 ≤ x) : (gamma3 N x S).card ≠ 8 := by
+  classical
+  intro hg
+  let G := S.filter (GoodDiv3 N x)
+  let u : ℕ → ℤ := fun a => (first3 x a : ℤ)
+  let v : ℕ → ℤ := fun a => ((first3 x a+a : ℕ) : ℤ)
+  let w : ℕ → ℤ := fun a => ((first3 x a+2*a : ℕ) : ℤ)
+  let L := G.image u
+  let M := G.image v
+  let R := G.image w
+  let Z := (gamma3 N x S).image (fun b : ℕ => (b : ℤ))
+  have hG : 6 ≤ G.card := six_good_of_eight N S hS x hx hs hg
+  have hdata (a : ℕ) (ha : a ∈ G) : a ∈ S ∧ 0 < a ∧
+      a<N ∧ x+3*(N : ℝ) ≤ ((first3 x a+3*a : ℕ) : ℝ) := by
+    have hh := Finset.mem_filter.mp ha
+    have hA := Finset.mem_Icc.mp (hS hh.1)
+    exact ⟨hh.1,by omega,hh.2.2.1,hh.2.2.2⟩
+  have hpoint (a : ℕ) (ha : a ∈ G) (k : ℕ) (hk : k≤2) :
+      first3 x a+k*a ∈ gamma3 N x S := by
+    obtain ⟨haS,hpos,hlt,hfourth⟩ := hdata a ha
+    have hf := (first3_spec hx hpos).2.2
+    have hm : (k : ℝ)*(a : ℝ) ≤ 2*(a : ℝ) := by
+      exact_mod_cast Nat.mul_le_mul_right a hk
+    have hlt' : (a : ℝ) < N := by exact_mod_cast hlt
+    apply multiple_mem_gamma3 haS hpos hx
+    push_cast
+    linarith
+  have hthirds (a : ℕ) (ha : a ∈ G) :
+      (u a : ℝ) < x+(N : ℝ) ∧
+      x+(N : ℝ) < (v a : ℝ) ∧
+      (v a : ℝ) < x+2*(N : ℝ) ∧
+      x+2*(N : ℝ) < (w a : ℝ) := by
+    obtain ⟨haS,hpos,hlt,hfourth⟩ := hdata a ha
+    have hf := first3_spec hx hpos
+    have hlt' : (a : ℝ) < N := by exact_mod_cast hlt
+    push_cast at hfourth
+    have hthird : (first3 x a : ℝ)+2*(a : ℝ) < x+3*(N : ℝ) := by
+      linarith [hf.2.2]
+    have hh := good_triple_thirds hlt' hf.2.1 hf.2.2 hthird hfourth
+    dsimp [u,v,w]
+    push_cast
+    exact ⟨hh.2.1,hh.2.2.1,hh.2.2.2.1,hh.2.2.2.2.1⟩
+  have hL : L ⊆ Z := by
+    intro t ht
+    obtain ⟨a,ha,rfl⟩ := Finset.mem_image.mp ht
+    exact Finset.mem_image.mpr ⟨first3 x a,by simpa using hpoint a ha 0 (by omega),rfl⟩
+  have hM : M ⊆ Z := by
+    intro t ht
+    obtain ⟨a,ha,rfl⟩ := Finset.mem_image.mp ht
+    exact Finset.mem_image.mpr ⟨first3 x a+a,by simpa using hpoint a ha 1 (by omega),rfl⟩
+  have hR : R ⊆ Z := by
+    intro t ht
+    obtain ⟨a,ha,rfl⟩ := Finset.mem_image.mp ht
+    exact Finset.mem_image.mpr ⟨first3 x a+2*a,hpoint a ha 2 (by omega),rfl⟩
+  have hLM : Disjoint L M := by
+    apply Finset.disjoint_left.mpr
+    intro t htL htM
+    obtain ⟨a,ha,he⟩ := Finset.mem_image.mp htL
+    obtain ⟨b,hb,he'⟩ := Finset.mem_image.mp htM
+    have eq : u a = v b := he.trans he'.symm
+    have hl := (hthirds a ha).1
+    rw [eq] at hl
+    linarith [(hthirds b hb).2.1]
+  have hLR : Disjoint L R := by
+    apply Finset.disjoint_left.mpr
+    intro t htL htR
+    obtain ⟨a,ha,he⟩ := Finset.mem_image.mp htL
+    obtain ⟨b,hb,he'⟩ := Finset.mem_image.mp htR
+    have eq : u a = w b := he.trans he'.symm
+    have hl := (hthirds a ha).1
+    rw [eq] at hl
+    linarith [(hthirds b hb).2.2.2,Nat.cast_nonneg (α := ℝ) N]
+  have hMR : Disjoint M R := by
+    apply Finset.disjoint_left.mpr
+    intro t htM htR
+    obtain ⟨a,ha,he⟩ := Finset.mem_image.mp htM
+    obtain ⟨b,hb,he'⟩ := Finset.mem_image.mp htR
+    have eq : v a = w b := he.trans he'.symm
+    have hl := (hthirds a ha).2.2.1
+    rw [eq] at hl
+    linarith [(hthirds b hb).2.2.2]
+  have hUnion : Disjoint (L ∪ M) R := by
+    apply Finset.disjoint_left.mpr
+    intro t ht htR
+    rcases Finset.mem_union.mp ht with htL | htM
+    · exact Finset.disjoint_left.mp hLR htL htR
+    · exact Finset.disjoint_left.mp hMR htM htR
+  have hZ : Z.card = 8 := by
+    have hc : Z.card = (gamma3 N x S).card := by
+      apply Finset.card_image_of_injective
+      intro a b he
+      exact_mod_cast he
+    exact hc.trans hg
+  have hcard : L.card+M.card+R.card ≤ 8 := by
+    have hb := Finset.card_le_card (Finset.union_subset (Finset.union_subset hL hM) hR)
+    rwa [Finset.card_union_of_disjoint hUnion,Finset.card_union_of_disjoint hLM,hZ] at hb
+  apply six_good_triples_impossible G L M R u v w hG hcard
+  · intro a ha
+    exact ⟨Finset.mem_image_of_mem _ ha,Finset.mem_image_of_mem _ ha,
+      Finset.mem_image_of_mem _ ha⟩
+  · intro a ha
+    dsimp [u,v,w]
+    push_cast
+    constructor <;> ring
+
+theorem f3_nine : f3 9 = 9 := by
+  apply f3_nine_of_pair_and_exclusion
+  · intro N S hS _ x hx
+    exact threeN_pair_bound N S hS x hx
+  · intro N S hS hs x hx
+    exact threeN_exclude_eight N S hS hs x hx
+
+end Erdos650
+
+#print axioms Erdos650.threeN_exclude_eight
+#print axioms Erdos650.f3_nine
