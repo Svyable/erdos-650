@@ -73,12 +73,12 @@ theorem one_nonzero_mod_three (k : Int) :
 
 /-- Six consecutive multiples fit strictly inside the open 3N window
 when a is strictly below N/2. No endpoint rounding is omitted. -/
-theorem six_window {N x a c : Int} (ha : 0<a) (hsmall : 2*a<N)
+theorem six_window {N x a c : Int} (_ha : 0<a) (hsmall : 2*a<N)
     (hc : x<c ∧ c≤x+a) : x<c ∧ c+5*a<x+3*N := by omega
 
 /-- If the fifth-step pair is not longer than 2N, the seventh
 multiple is available. This supplies a second fifth-step pair. -/
-theorem seven_window {N x a c : Int} (ha : 0<a) (hfive : 5*a≤2*N)
+theorem seven_window {N x a c : Int} (_ha : 0<a) (hfive : 5*a≤2*N)
     (hc : x<c ∧ c≤x+a) : x<c ∧ c+6*a<x+3*N := by omega
 
 theorem half_window {N x a c : Int} (ha : 0<a) (hhalf : 2*a=N)
@@ -92,7 +92,7 @@ can have a legal width-two label even when the start is forbidden. -/
 example : 3*(2:Int)=2*3 ∧ ¬Potential 4 2 8 := by
   constructor
   · omega
-  · exact three_gap_forbidden (by omega : (2:Int)≠0) (by omega)
+  · exact three_gap_forbidden (N:=4) (a:=2) (k:=1) (by omega) (by omega)
 
 /-- Positive control: an index divisible by 3 can support the same gap. -/
 example : Potential 4 6 12 := by

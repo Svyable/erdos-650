@@ -22,7 +22,7 @@ jobs:
       - name: Compile exact arithmetic module and audit axioms
         run: |
           set -euo pipefail
-          if rg -n '\b(sorry|admit|native_decide|axiom)\b' research/f3-ten/GapObstructions.lean; then
+          if grep -En '\b(sorry|admit|native_decide|axiom)\b' research/f3-ten/GapObstructions.lean; then
             exit 1
           fi
           lean +leanprover/lean4:v4.36.0 -DwarningAsError=true research/f3-ten/GapObstructions.lean | tee /tmp/f3-ten-gaps.log

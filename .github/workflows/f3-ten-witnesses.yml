@@ -49,7 +49,7 @@ jobs:
       - name: Audit exact witness declarations
         run: |
           set -euo pipefail
-          if rg -n '\b(sorry|admit|native_decide|axiom)\b' research/f3-ten/GapObstructions.lean research/f3-ten/GapWitnesses.lean; then
+          if grep -En '\b(sorry|admit|native_decide|axiom)\b' research/f3-ten/GapObstructions.lean research/f3-ten/GapWitnesses.lean; then
             exit 1
           fi
           python3 - <<'PY'
