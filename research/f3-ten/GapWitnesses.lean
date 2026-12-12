@@ -10,7 +10,7 @@ namespace Erdos650.F3Ten
 open Finset
 
 theorem slot_potential {N x a : ℤ} {i : ℤ × ℤ}
-    (ha : 0<a) (haN : a≤N) (hi : i∈slots N x a) :
+    (ha : 0 < a) (haN : a ≤ N) (hi : i∈slots N x a) :
     Potential N (low x a i) (high x a i) := by
   refine ⟨a,ha,haN,(slot_dvd x a i).1,?_⟩
   obtain ⟨hw,ht⟩ := slot_width hi ha haN
@@ -28,7 +28,7 @@ theorem slot_potential {N x a : ℤ} {i : ℤ × ℤ}
 private def indexPairs (i j r : ℤ) : Finset (ℤ × ℤ) :=
   {(i,i+3),(j,j+3),(r,r+2),(r+2,r+4)}
 
-private theorem indexPairs_card {i j r : ℤ} (hij : i<j) :
+private theorem indexPairs_card {i j r : ℤ} (hij : i < j) :
     (indexPairs i j r).card = 4 := by
   have h01 : (i,i+3) ≠ (j,j+3) := by
     intro h
@@ -44,9 +44,17 @@ private theorem indexPairs_card {i j r : ℤ} (hij : i<j) :
   have h02 := neq i r 3 2 (by omega)
   have h12 := neq j r 3 2 (by omega)
   have h03 : (i,i+3) ≠ (r+2,r+4) := by
-    convert neq i (r+2) 3 2 (by omega) using 1 <;> congr 1 <;> omega
+    intro h
+    have h1 := congrArg Prod.fst h
+    have h2 := congrArg Prod.snd h
+    dsimp at h1 h2
+    omega
   have h13 : (j,j+3) ≠ (r+2,r+4) := by
-    convert neq j (r+2) 3 2 (by omega) using 1 <;> congr 1 <;> omega
+    intro h
+    have h1 := congrArg Prod.fst h
+    have h2 := congrArg Prod.snd h
+    dsimp at h1 h2
+    omega
   have h23 : (r,r+2) ≠ (r+2,r+4) := by
     intro h
     have h1 := congrArg Prod.fst h
@@ -58,10 +66,10 @@ private theorem indexPairs_card {i j r : ℤ} (hij : i<j) :
 distinct actual pairs of neighbors that cannot be selected: two gaps
 2a at odd indices and two gaps 3a at indices nonzero modulo three. -/
 theorem four_missing_small (N x : ℤ) (S : Finset ℤ) (a : ℤ)
-    (haS : a∈S) (ha : 0<a) (hsmall : 2*a<N) :
+    (haS : a∈S) (ha : 0 < a) (hsmall : 2*a < N) :
     ∃ W : Finset (ℤ × ℤ), W.card=4 ∧
       ∀ p∈W, p.1∈neighbors N x S ∧ p.2∈neighbors N x S ∧
-        p.1<p.2 ∧ ¬Potential N p.1 p.2 := by
+        p.1 < p.2 ∧ ¬Potential N p.1 p.2 := by
   let k := x/a+1
   let v (i : ℤ) := a*(k+i)
   have ha0 : a≠0 := by omega
@@ -73,11 +81,10 @@ theorem four_missing_small (N x : ℤ) (S : Finset ℤ) (a : ℤ)
   have hinj : Function.Injective v := by
     intro i j hij
     have hh := Int.eq_of_mul_eq_mul_left ha0 hij
-    dsimp [v] at hh
     omega
-  have hmem (i : ℤ) (hi0 : 0≤i) (hi5 : i≤5) : v i∈neighbors N x S := by
-    have hlo : 0≤i*a := mul_nonneg hi0 (le_of_lt ha)
-    have hhi : i*a≤5*a := mul_le_mul_of_nonneg_right hi5 (le_of_lt ha)
+  have hmem (i : ℤ) (hi0 : 0 ≤ i) (hi5 : i ≤ 5) : v i∈neighbors N x S := by
+    have hlo : 0 ≤ i*a := mul_nonneg hi0 (le_of_lt ha)
+    have hhi : i*a ≤ 5*a := mul_le_mul_of_nonneg_right hi5 (le_of_lt ha)
     apply Finset.mem_filter.mpr
     refine ⟨Finset.mem_Ioo.mpr ⟨?_,?_⟩,a,haS,?_⟩
     · rw [hv]
@@ -85,8 +92,8 @@ theorem four_missing_small (N x : ℤ) (S : Finset ℤ) (a : ℤ)
     · rw [hv]
       omega
     · exact ⟨k+i,rfl⟩
-  have hlt (i j : ℤ) (hij : i<j) : v i<v j := by
-    exact mul_lt_mul_of_pos_left (by omega : k+i<k+j) ha
+  have hlt (i j : ℤ) (hij : i < j) : v i < v j := by
+    exact mul_lt_mul_of_pos_left (by omega : k+i < k+j) ha
   obtain ⟨i,j,hi0,hij,hj2,himod,hjmod⟩ := two_nonzero_mod_three k
   obtain ⟨r,hr0,hr1,hrmod⟩ := one_nonzero_mod_two k
   have hi3 : ¬Potential N (v i) (v (i+3)) := by
@@ -121,9 +128,9 @@ theorem four_missing_small (N x : ℤ) (S : Finset ℤ) (a : ℤ)
 /-- The half-size divisor supplies a forbidden long pair. Its length
 3a=3N/2 keeps it distinct from all adjacent gaps shorter than N/2. -/
 theorem missing_half (N x : ℤ) (S : Finset ℤ) (a : ℤ)
-    (haS : a∈S) (ha : 0<a) (hhalf : 2*a=N) :
+    (haS : a∈S) (ha : 0 < a) (hhalf : 2*a=N) :
     ∃ u v : ℤ, u∈neighbors N x S ∧ v∈neighbors N x S ∧
-      u<v ∧ N<2*(v-u) ∧ ¬Potential N u v := by
+      u < v ∧ N < 2*(v-u) ∧ ¬Potential N u v := by
   let k := x/a+1
   let v (i : ℤ) := a*(k+i)
   have ha0 : a≠0 := by omega
@@ -132,9 +139,9 @@ theorem missing_half (N x : ℤ) (S : Finset ℤ) (a : ℤ)
     ring
   have hbounds := first_bounds x a ha
   have hwindow := (half_window ha hhalf hbounds).2
-  have hmem (i : ℤ) (hi0 : 0≤i) (hi4 : i≤4) : v i∈neighbors N x S := by
-    have hlo : 0≤i*a := mul_nonneg hi0 (le_of_lt ha)
-    have hhi : i*a≤4*a := mul_le_mul_of_nonneg_right hi4 (le_of_lt ha)
+  have hmem (i : ℤ) (hi0 : 0 ≤ i) (hi4 : i ≤ 4) : v i∈neighbors N x S := by
+    have hlo : 0 ≤ i*a := mul_nonneg hi0 (le_of_lt ha)
+    have hhi : i*a ≤ 4*a := mul_le_mul_of_nonneg_right hi4 (le_of_lt ha)
     apply Finset.mem_filter.mpr
     refine ⟨Finset.mem_Ioo.mpr ⟨?_,?_⟩,a,haS,?_⟩
     · rw [hv]
