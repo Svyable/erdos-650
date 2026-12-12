@@ -28,7 +28,7 @@ jobs:
         run: |
           set -o pipefail
           lake env lean Solution.lean | tee axioms.txt
-          if grep -q "declaration uses 'sorry'" axioms.txt; then
+          if grep -Eq "declaration uses .sorry.|sorryAx" axioms.txt; then
             echo "SORRY found in audited path"; exit 1
           fi
           if grep -rnE "^[[:space:]]*(sorry|admit)([[:space:]]|$)" Solution.lean Solution/Port.lean; then
@@ -37,9 +37,15 @@ jobs:
           python3 - <<'PY'
           import re, pathlib
           s = pathlib.Path('axioms.txt').read_text()
-          groups = re.findall(r'depends on axioms: \[(.*?)\]', s, flags=re.S)
-          assert len(groups) == 3, groups
-          for group in groups:
-              assert set(x.strip() for x in group.split(',') if x.strip()) <= {'propext', 'Classical.choice', 'Quot.sound'}, group
-          print("axioms OK:", groups)
+          names = ["Erdos650.erdos_650.parts.i","Erdos650.erdos_650.parts.ii","Erdos650.erdos_650.variants.erdos_selfridge","Erdos650.good3_le","Erdos650.f3_le","Erdos650.f3_eq_of_good3","Erdos650.mem_interval3","Erdos650.good3_of_hall","Erdos650.nine_hall_arithmetic","Erdos650.f3_nine_of_pair_and_exclusion","Erdos650.good_triple_thirds","Erdos650.thirds_card_pattern","Erdos650.affine_grid_23","Erdos650.affine_grid_32","Erdos650.six_good_triples_impossible","Erdos650.first3_spec","Erdos650.multiple_mem_gamma3","Erdos650.selected_pair_capacity3","Erdos650.threeN_pair_bound","Erdos650.six_good_of_eight","Erdos650.threeN_exclude_eight","Erdos650.f3_nine"]
+          for name in names:
+              m = re.search(re.escape("'" + name + "'") + r" depends on axioms: \[([^\]]*)\]", s)
+              if m:
+                  axioms = {x.strip() for x in m.group(1).split(',') if x.strip()}
+              elif "'" + name + "' does not depend on any axioms" in s:
+                  axioms = set()
+              else:
+                  raise SystemExit("Missing axiom report: " + name)
+              assert axioms <= {'propext', 'Classical.choice', 'Quot.sound'}, (name, axioms)
+              print(name, sorted(axioms))
           PY
