@@ -38,6 +38,7 @@ theorem selectedPairs_valid (N x : ℤ) (S : Finset ℤ)
   obtain ⟨ha,hi⟩ := Finset.mem_sigma.mp hai
   obtain ⟨hlo,hlh,hhi⟩ := slot_bounds hi (hS a ha).1 (hS a ha).2
   have hd := slot_dvd x a i
+  dsimp only [slotPair]
   exact ⟨Finset.mem_filter.mpr ⟨Finset.mem_Ioo.mpr ⟨hlo,by omega⟩,a,ha,hd.1⟩,
     Finset.mem_filter.mpr ⟨Finset.mem_Ioo.mpr ⟨by omega,hhi⟩,a,ha,hd.2⟩,hlh⟩
 
@@ -148,7 +149,8 @@ theorem three_short_pairs (G : Finset ℤ) (N x : ℤ) (hN : 0 < N)
   have hinj : Function.Injective pair := by
     intro i j he
     have h := f.injective (congrArg Prod.fst he)
-    exact Fin.ext (congrArg Fin.val h)
+    apply Fin.ext
+    exact congrArg (fun z : Fin 9 => z.val) h
   refine ⟨J.image pair, ?_, ?_⟩
   · rwa [Finset.card_image_of_injective _ hinj]
   · intro p hp
