@@ -2,17 +2,17 @@ name: F3 ten endpoint exclusion
 on:
   pull_request:
     paths:
-      - 'research/f3-ten/**'
+      - 'research/f3-ten-endpoint/**'
       - 'research/f3-ten-gap/DistinctGap.lean'
       - 'research/f3-triangles/F3Nine.lean'
-      - '.github/workflows/f3-ten.yml'
+      - '.github/workflows/f3-ten-endpoint.yml'
   push:
     branches: [main]
     paths:
-      - 'research/f3-ten/**'
+      - 'research/f3-ten-endpoint/**'
       - 'research/f3-ten-gap/DistinctGap.lean'
       - 'research/f3-triangles/F3Nine.lean'
-      - '.github/workflows/f3-ten.yml'
+      - '.github/workflows/f3-ten-endpoint.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -54,8 +54,8 @@ jobs:
           set -euo pipefail
           cp research/f3-ten-gap/DistinctGap.lean "$RUNNER_TEMP/f3-ten-mathlib/DistinctGap.lean"
           cp research/f3-triangles/F3Nine.lean "$RUNNER_TEMP/f3-ten-mathlib/F3Nine.lean"
-          cp research/f3-ten/Endpoint.lean "$RUNNER_TEMP/f3-ten-mathlib/Endpoint.lean"
-          cp research/f3-ten/F3Ten.lean "$RUNNER_TEMP/f3-ten-mathlib/F3Ten.lean"
+          cp research/f3-ten-endpoint/Endpoint.lean "$RUNNER_TEMP/f3-ten-mathlib/Endpoint.lean"
+          cp research/f3-ten-endpoint/F3Ten.lean "$RUNNER_TEMP/f3-ten-mathlib/F3Ten.lean"
           cd "$RUNNER_TEMP/f3-ten-mathlib"
           ! grep -nE '\b(sorry|admit|native_decide)\b|^axiom ' DistinctGap.lean F3Nine.lean Endpoint.lean F3Ten.lean
           lake env lean -DwarningAsError=true -o .lake/build/lib/lean/DistinctGap.olean DistinctGap.lean | tee distinct-gap.audit.log
@@ -64,8 +64,8 @@ jobs:
           lake env lean -DwarningAsError=true -o .lake/build/lib/lean/F3Ten.olean F3Ten.lean | tee ten.audit.log
       - name: Audit named declarations
         run: |
-          python3 research/f3-ten/audit.py "$RUNNER_TEMP/f3-ten-mathlib"
+          python3 research/f3-ten-endpoint/audit.py "$RUNNER_TEMP/f3-ten-mathlib"
       - name: Independent exact replay
         run: |
-          python3 research/f3-ten/check_ten.py
-          python3 -O research/f3-ten/check_ten.py
+          python3 research/f3-ten-endpoint/check_ten.py
+          python3 -O research/f3-ten-endpoint/check_ten.py

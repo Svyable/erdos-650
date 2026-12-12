@@ -91,3 +91,10 @@ native evaluation shortcuts in the proof path, and replays
 `check_ten.py` under both Python modes (normal and optimized).
 The final ten-case axiom audit covers every imported proof dependency.
 Only propext, Classical.choice, and Quot.sound are allowed.
+
+## Concurrent work
+
+PR #12 independently targets the same ten-element statement through separate
+cut capacities and saturated-multiple closure. This packet uses endpoint
+exclusion and lives in its own directory and workflow. Neither proposal
+establishes historical priority or transfers certification to the other.

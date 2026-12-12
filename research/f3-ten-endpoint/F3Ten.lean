@@ -336,7 +336,7 @@ theorem good_model (S : Finset ℤ) (N x : ℤ)
     obtain ⟨a,ha,rfl⟩ := Finset.mem_image.mp hp
     have h := (hcoords a ha).2.2
     change 2*(first x a+a)-first x a∈R
-    convert h using 1 <;> ring
+    convert h using 1; ring
   · intro p hp q hq he
     obtain ⟨a,ha,rfl⟩ := Finset.mem_image.mp hp
     obtain ⟨b,hb,rfl⟩ := Finset.mem_image.mp hq
@@ -359,14 +359,15 @@ theorem exceptional_anchors (S : Finset ℤ) (N x : ℤ)
     x+N∈neighbors N x S ∧ x+2*N∈neighbors N x S ∧ 0<N := by
   obtain ⟨a,ha⟩ := Finset.card_pos.mp he
   obtain ⟨haS,haE⟩ := Finset.mem_filter.mp ha
-  obtain ⟨rfl,hfirst⟩ := haE
+  obtain ⟨haN,hfirst⟩ := haE
+  subst a
   have hN := (hS N haS).1
   have hd : N ∣ x+N := hfirst ▸ first_dvd x N
   exact ⟨Finset.mem_filter.mpr
       ⟨Finset.mem_Ioo.mpr ⟨by omega,by omega⟩,N,haS,hd⟩,
     Finset.mem_filter.mpr
       ⟨Finset.mem_Ioo.mpr ⟨by omega,by omega⟩,N,haS,
-        by convert Int.dvd_add hd (Int.dvd_refl N) using 1 <;> ring⟩,hN⟩
+        by convert Int.dvd_add hd (Int.dvd_refl N) using 1; ring⟩,hN⟩
 
 theorem exceptional_good_count_le_four (S : Finset ℤ) (N x : ℤ)
     (hS : ∀ a∈S, 0<a ∧ a≤N) (hg : (neighbors N x S).card≤9)
@@ -446,7 +447,7 @@ theorem matching_of_card_le_ten (m N : ℕ) (A : Finset ℕ)
     have hcardS : S.card≤10 := by
       rw [hc]
       have hh := Finset.card_le_univ s
-      simp only [Finset.card_univ,Fintype.card_fin] at hh
+      simp only [Fintype.card_fin] at hh
       omega
     have heq : neighbors (N:ℤ) z S = s.biUnion t := by
       ext b
