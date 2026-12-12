@@ -28,11 +28,7 @@
   Classical formalization/port plus corollaries — not new mathematics,
   no novel resolution claimed.
 -/
-module
-
-public import Solution.Port
-
-@[expose] public section
+import Solution.Port
 
 namespace Erdos650
 

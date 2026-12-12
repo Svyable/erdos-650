@@ -22,6 +22,7 @@ jobs:
           build: false
       - name: Build
         run: |
+          lake update
           lake exe cache get
           lake build
       - name: Audit sorries and axioms

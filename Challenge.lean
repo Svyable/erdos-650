@@ -17,11 +17,7 @@
   `Solution.lean` proves the theorems; it does not import this file
   (Palomar convention: the comparator checks the two agree).
 -/
-module
-
-public import Mathlib
-
-@[expose] public section
+import Mathlib
 
 namespace Erdos650
 

@@ -9,7 +9,7 @@ every interval in `[1,∞)` of length `2N` contains `r` distinct integers,
 each divisible by a distinct element of `A` (definition and statements
 verbatim from google-deepmind/formal-conjectures
 `FormalConjectures/ErdosProblems/650.lean`, main `9c07ad10`, fetched
-2026-12-11). This package proves, in Lean 4 / Mathlib `v4.35.0-rc2`:
+2026-12-11). This package proves, in Lean 4 / Mathlib `v4.28.0` (pinned to the source formalization's toolchain; the port does not elaborate under v4.35.0-rc2 — see PORT-CHANGES.md):
 
 | Theorem | Statement | Source |
 |---|---|---|
