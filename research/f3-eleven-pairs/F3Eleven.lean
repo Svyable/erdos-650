@@ -218,8 +218,9 @@ theorem eight_points_five_pairs (L M R : Finset ℤ)
   let T := P.image f
   have hf : Function.Injective f := by
     intro p q h
-    exact Prod.ext (congrArg Prod.fst h)
-      (congrArg (fun t : ℤ × ℤ × ℤ => t.2.1) h)
+    have h1 : p.1=q.1 := congrArg (fun t : ℤ × ℤ × ℤ => t.1) h
+    have h2 : p.2=q.2 := congrArg (fun t : ℤ × ℤ × ℤ => t.2.1) h
+    exact Prod.ext h1 h2
   have hcard : T.card=P.card := Finset.card_image_of_injective _ hf
   have hT : ∀ t∈T, t.1∈L ∧ t.2.1∈M ∧ t.2.2∈R ∧
       t.1+t.2.2=2*t.2.1 := by
