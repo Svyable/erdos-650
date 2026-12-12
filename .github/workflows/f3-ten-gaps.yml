@@ -30,7 +30,7 @@ jobs:
           import re
           text = open('/tmp/f3-ten-gaps.log').read()
           names = {
-              'potential_index', 'three_gap_forbidden', 'four_gap_forbidden',
+              'potential_index', 'potential_short_index', 'two_gap_forbidden', 'three_gap_forbidden', 'four_gap_forbidden',
               'five_gap_forbidden', 'beyond_twoN_forbidden',
               'two_nonzero_mod_three', 'one_nonzero_mod_two',
               'one_nonzero_mod_five', 'one_nonzero_mod_three',
@@ -46,5 +46,5 @@ jobs:
               raise RuntimeError(f"Wrong audited declarations: {set(audited)}")
           if any(not axioms <= allowed for axioms in audited.values()):
               raise RuntimeError(f"Nonstandard axioms: {audited}")
-          print('PASS: all 12 exact declarations use only standard axioms')
+          print('PASS: all 14 exact declarations use only standard axioms')
           PY

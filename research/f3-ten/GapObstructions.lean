@@ -26,6 +26,26 @@ theorem potential_index {N a k d : Int} (ha : a ≠ 0)
     apply Int.eq_of_mul_eq_mul_left ha
     grind
 
+/-- At a gap at most N the width-two alternative is forbidden, so
+the full gap must divide the actual endpoint. -/
+theorem potential_short_index {N a k d : Int} (ha : a ≠ 0)
+    (hle : a*d≤N) (h : Potential N (a*k) (a*(k+d))) :
+    ∃ t : Int, d*t=k := by
+  obtain ⟨b, _, _, ⟨t,ht⟩, hg⟩ := h
+  rcases hg with hg | ⟨hg,hwide⟩
+  · refine ⟨t,?_⟩
+    apply Int.eq_of_mul_eq_mul_left ha
+    grind
+  · have hd : a*(k+d)-a*k=a*d := by grind
+    omega
+
+theorem two_gap_forbidden {N a k : Int} (ha : a ≠ 0)
+    (hsmall : 2*a≤N) (hk : k%2 ≠ 0) :
+    ¬Potential N (a*k) (a*(k+2)) := by
+  intro h
+  obtain ⟨t, ht⟩ := potential_short_index ha (by omega : a*2≤N) h
+  omega
+
 theorem three_gap_forbidden {N a k : Int} (ha : a ≠ 0)
     (hk : k%3 ≠ 0) : ¬Potential N (a*k) (a*(k+3)) := by
   intro h
@@ -98,6 +118,12 @@ example : 3*(2:Int)=2*3 ∧ ¬Potential 4 2 8 := by
 example : Potential 4 6 12 := by
   refine ⟨3,by omega,by omega,⟨2,by omega⟩,Or.inr ⟨by omega,by omega⟩⟩
 
+/-- Threshold falsifier: when 2a>N, an odd-index doubled gap may be selected. -/
+example : Potential 3 2 6 := by
+  refine ⟨2,by omega,by omega,⟨1,by omega⟩,Or.inr ⟨by omega,by omega⟩⟩
+
+#print axioms potential_short_index
+#print axioms two_gap_forbidden
 #print axioms potential_index
 #print axioms three_gap_forbidden
 #print axioms four_gap_forbidden
