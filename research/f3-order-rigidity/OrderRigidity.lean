@@ -293,12 +293,16 @@ theorem full_AP_three_three (C : Finset ℤ) (x₀ x₁ x₂ y₀ y₁ y₂ : �
     omega
   omega
 
-/-- An eight-cell example with four sum labels. Dropping one cell can
-restore feasibility; the three-rectangle obstruction is not a
-prohibition on all large restricted grids. -/
+/-- Eight cells really are possible in the abstract balanced grid.
+This is a finite positive control, not a Hall obstruction. -/
 theorem eight_grid_fixture :
-    let P : Finset (ℤ × ℤ) := {(0,1),(0,2),(0,3),(1,0),(1,3),(3,0),(3,1),(3,2)}
-    P.card=8 := by decide
+    let A : Finset ℤ := {0,1,2}
+    let B : Finset ℤ := {0,1,4,5}
+    let C : Finset ℤ := {1,2,5,6}
+    let P : Finset (ℤ × ℤ) := {(0,1),(0,5),(1,0),(1,1),(1,4),(1,5),(2,0),(2,4)}
+    P.card=8 ∧ P⊆A ×ˢ B ∧
+      (P.filter (fun p => p.1+p.2∈C)).card=P.card ∧
+      (P.image (fun p => p.1-p.2)).card=P.card := by decide
 
 #print axioms rect_mem
 #print axioms rect_extreme
