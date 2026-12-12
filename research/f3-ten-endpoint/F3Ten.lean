@@ -16,7 +16,7 @@ Erdos650Three.f3 from main's research/f3-triangles/F3Nine.lean.
 set_option autoImplicit false
 set_option warningAsError true
 
-namespace Erdos650Ten
+namespace Erdos650TenEndpoint
 open Finset
 open scoped BigOperators
 
@@ -512,4 +512,4 @@ theorem f3_ten : Erdos650Three.f3 10=10 :=
 #print axioms matching_of_card_le_ten
 #print axioms f3_eq_of_le_ten
 #print axioms f3_ten
-end Erdos650Ten
+end Erdos650TenEndpoint

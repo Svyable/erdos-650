@@ -5,7 +5,7 @@ import sys
 
 root = Path(sys.argv[1])
 groups = {
-    "ten.audit.log": ("Erdos650Ten", [
+    "ten.audit.log": ("Erdos650TenEndpoint", [
         "selected_pair_capacity", "sum_cost", "good_model", "good_count_le_six",
         "exceptional_anchors", "exceptional_good_count_le_four", "neighborhood_ge",
         "matching_of_card_le_ten", "f3_eq_of_le_ten", "f3_ten"]),

@@ -3,7 +3,7 @@
 ## Exact target and labels
 
 The contribution proves the unconditional statement
-`Erdos650Ten.f3_eq_of_le_ten (m : ℕ) (hm : m ≤ 10) :
+`Erdos650TenEndpoint.f3_eq_of_le_ten (m : ℕ) (hm : m ≤ 10) :
 Erdos650Three.f3 m = m`, with `f3` imported from
 `research/f3-triangles/F3Nine.lean` on this repository's main branch.
 
