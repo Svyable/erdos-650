@@ -11,7 +11,7 @@ def flip (G : Finset ℤ) (N : ℤ) := G.image (fun z => 3*N-z)
 def left (G : Finset ℤ) (N : ℤ) := G.filter (fun z => z≤N)
 def middle (G : Finset ℤ) (N : ℤ) := G.filter (fun z => N<z ∧ z≤2*N)
 def right (G : Finset ℤ) (N : ℤ) := G.filter (fun z => 2*N<z)
-def at (G : Finset ℤ) (c : ℤ) := G.filter (fun z => z=c)
+def boundaryMarks (G : Finset ℤ) (c : ℤ) := G.filter (fun z => z=c)
 
 private theorem flip_inj (N : ℤ) : Function.Injective (fun z : ℤ => 3*N-z) := by
   intro a b h
@@ -32,79 +32,79 @@ private theorem filter_flip (G : Finset ℤ) (N : ℤ) (p : ℤ → Prop)
     exact Finset.mem_filter.mpr ⟨Finset.mem_image_of_mem _ hz,hp⟩
 
 theorem reflected_left (G : Finset ℤ) (N : ℤ) :
-    (left (flip G N) N).card=(right G N).card+(at G (2*N)).card := by
+    (left (flip G N) N).card=(right G N).card+(boundaryMarks G (2*N)).card := by
   unfold left
   rw [filter_flip,Finset.card_image_of_injective _ (flip_inj N)]
-  have he : G.filter (fun z => 3*N-z≤N)=right G N∪at G (2*N) := by
+  have he : G.filter (fun z => 3*N-z≤N)=right G N∪boundaryMarks G (2*N) := by
     ext z
-    simp only [right,at,Finset.mem_filter,Finset.mem_union]
+    simp only [right,boundaryMarks,Finset.mem_filter,Finset.mem_union]
     constructor
     · rintro ⟨hz,h⟩
       by_cases he : z=2*N
       · exact Or.inr ⟨hz,he⟩
       · exact Or.inl ⟨hz,by omega⟩
     · rintro (⟨hz,h⟩|⟨hz,h⟩) <;> exact ⟨hz,by omega⟩
-  have hd : Disjoint (right G N) (at G (2*N)) := by
+  have hd : Disjoint (right G N) (boundaryMarks G (2*N)) := by
     apply Finset.disjoint_left.mpr
     intro z hz hz'
-    simp only [right,at,Finset.mem_filter] at hz hz'
+    simp only [right,boundaryMarks,Finset.mem_filter] at hz hz'
     omega
   rw [he,Finset.card_union_of_disjoint hd]
 
 theorem reflected_right (G : Finset ℤ) (N : ℤ) :
-    (right (flip G N) N).card+(at G N).card=(left G N).card := by
+    (right (flip G N) N).card+(boundaryMarks G N).card=(left G N).card := by
   unfold right
   rw [filter_flip,Finset.card_image_of_injective _ (flip_inj N)]
-  have he : (G.filter (fun z => 2*N<3*N-z))∪at G N=left G N := by
+  have he : (G.filter (fun z => 2*N<3*N-z))∪boundaryMarks G N=left G N := by
     ext z
-    simp only [left,at,Finset.mem_filter,Finset.mem_union]
+    simp only [left,boundaryMarks,Finset.mem_filter,Finset.mem_union]
     constructor
     · rintro (⟨hz,h⟩|⟨hz,h⟩) <;> exact ⟨hz,by omega⟩
     · rintro ⟨hz,h⟩
       by_cases he : z=N
       · exact Or.inr ⟨hz,he⟩
       · exact Or.inl ⟨hz,by omega⟩
-  have hd : Disjoint (G.filter (fun z => 2*N<3*N-z)) (at G N) := by
+  have hd : Disjoint (G.filter (fun z => 2*N<3*N-z)) (boundaryMarks G N) := by
     apply Finset.disjoint_left.mpr
     intro z hz hz'
-    simp only [at,Finset.mem_filter] at hz hz'
+    simp only [boundaryMarks,Finset.mem_filter] at hz hz'
     omega
   rw [←Finset.card_union_of_disjoint hd,he]
 
 theorem reflected_middle (G : Finset ℤ) {N : ℤ} (hN : 0<N) :
-    (middle (flip G N) N).card+(at G (2*N)).card=
-      (middle G N).card+(at G N).card := by
+    (middle (flip G N) N).card+(boundaryMarks G (2*N)).card=
+      (middle G N).card+(boundaryMarks G N).card := by
   unfold middle
   rw [filter_flip,Finset.card_image_of_injective _ (flip_inj N)]
   let I := G.filter (fun z => N<z ∧ z<2*N)
-  have h₁ : G.filter (fun z => N<3*N-z ∧ 3*N-z≤2*N)=I∪at G N := by
+  have h₁ : G.filter (fun z => N<3*N-z ∧ 3*N-z≤2*N)=I∪boundaryMarks G N := by
     ext z
-    simp only [I,at,Finset.mem_filter,Finset.mem_union]
+    simp only [I,boundaryMarks,Finset.mem_filter,Finset.mem_union]
     constructor
     · rintro ⟨hz,h⟩
       by_cases he : z=N
       · exact Or.inr ⟨hz,he⟩
       · exact Or.inl ⟨hz,by omega⟩
     · rintro (⟨hz,h⟩|⟨hz,h⟩) <;> exact ⟨hz,by omega⟩
-  have h₂ : G.filter (fun z => N<z ∧ z≤2*N)=I∪at G (2*N) := by
+  have h₂ : G.filter (fun z => N<z ∧ z≤2*N)=I∪boundaryMarks G (2*N) := by
     ext z
-    simp only [I,at,Finset.mem_filter,Finset.mem_union]
+    simp only [I,boundaryMarks,Finset.mem_filter,Finset.mem_union]
     constructor
     · rintro ⟨hz,h⟩
       by_cases he : z=2*N
       · exact Or.inr ⟨hz,he⟩
       · exact Or.inl ⟨hz,by omega⟩
     · rintro (⟨hz,h⟩|⟨hz,h⟩) <;> exact ⟨hz,by omega⟩
-  have hd (c : ℤ) (hc : c=N ∨ c=2*N) : Disjoint I (at G c) := by
+  have hd (c : ℤ) (hc : c=N ∨ c=2*N) : Disjoint I (boundaryMarks G c) := by
     apply Finset.disjoint_left.mpr
     intro z hz hz'
-    simp only [I,at,Finset.mem_filter] at hz hz'
+    simp only [I,boundaryMarks,Finset.mem_filter] at hz hz'
     rcases hc with hc|hc <;> omega
   rw [h₁,h₂,Finset.card_union_of_disjoint (hd N (Or.inl rfl)),
     Finset.card_union_of_disjoint (hd (2*N) (Or.inr rfl))]
   omega
 
-theorem boundary_at_most_one (G : Finset ℤ) (c : ℤ) : (at G c).card≤1 := by
+theorem boundary_at_most_one (G : Finset ℤ) (c : ℤ) : (boundaryMarks G c).card≤1 := by
   apply Finset.card_le_one.mpr
   intro z hz w hw
   have hz' := (Finset.mem_filter.mp hz).2
@@ -123,7 +123,7 @@ theorem reflected_divisibility {C k N a z : ℤ} (hC : a∣C) :
   · rintro ⟨hl,hu,hd⟩
     have h := Int.dvd_sub hC hd
     have he : C-(C-z)=z := by omega
-    rw [he] at h
+    rw [he] boundaryMarks h
     exact ⟨by omega,by omega,h⟩
 
 #print axioms reflected_left
