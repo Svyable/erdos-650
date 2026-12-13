@@ -4,6 +4,7 @@ import Mathlib.Data.Finset.Card
 import Mathlib.Data.Rat.Defs
 import Mathlib.Data.Rat.Lemmas
 import Mathlib.Algebra.Order.Field.Basic
+import Mathlib.Algebra.Order.Field.Rat
 
 set_option autoImplicit false
 set_option warningAsError true
