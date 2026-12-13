@@ -256,7 +256,7 @@ theorem mixed_anchor_sieve {S G U X : Finset ℤ} {k N : ℤ}
       (1 ≤ X.card → 1 ≤ sp ∧ 1 ≤ spp) ∧
       U.card ≤ l * r ∧ U.card ≤ l * m ∧ U.card ≤ m * r ∧
       (∀ t : ℕ, 2 * t * U.card ≤
-        min l r * (l * r - U.card) + m * t * (t + 1)) ∧
+        min l r * (l * r - U.card) + m * (t * (t + 1))) ∧
       S.card ≤ l * (r + sp) ∧ S.card ≤ l * m ∧ S.card ≤ m * (r + sp) ∧
       (∀ t : ℕ, 2 * t * S.card ≤
         min l (r + sp) * (l * (r + sp) - S.card) + m * t * (t + 1)) ∧
@@ -409,7 +409,7 @@ theorem mixed_anchor_sieve {S G U X : Finset ℤ} {k N : ℤ}
   have hL'card : L'.card = (leftBand G k N).card + (penultSet S G k N).card := by
     rw [hL', Finset.card_union_of_disjoint]
     exact Disjoint.mono_right Finset.inter_subset_right
-      (Disjoint.symm left_middle_disjoint)
+      left_middle_disjoint
   set ER := S.image (rightCell k N) with hER
   have hERcard : ER.card = S.card :=
     Finset.card_image_of_injective _ (rightCell_inj k N)
@@ -506,7 +506,11 @@ theorem mixed_window_residual {S G U X : Finset ℤ} {k N : ℤ}
   apply mem_mixedCandidates hLpos hMpos hRpos hs (by omega) hsum
     ⟨(hsp_pos hs).1, hsp_le, hsp_m⟩ ⟨(hsp_pos hs).2, hspp_le, hspp_m⟩
   · rw [hUcard]; exact ⟨hU1, hU2, hU3⟩
-  · intro t; rw [hUcard]; exact hUsieve t
+  · intro t
+    rw [hUcard]
+    have h := hUsieve t
+    rwa [show (middleBand G k N).card * (t * (t + 1)) =
+      (middleBand G k N).card * t * (t + 1) from (Nat.mul_assoc _ _ _).symm] at h
   · exact ⟨hL1, hL2, hL3⟩
   · exact hLsieve
   · exact ⟨hR1, hR2, hR3⟩
