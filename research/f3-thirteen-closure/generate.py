@@ -259,9 +259,16 @@ def dominates(u, v):
 
 
 def prune_dominated(states):
+    # Sort by a monotone size (frontier sum + mask popcount): a dominator
+    # never has larger size, and equal size + domination implies equality,
+    # so checking against already-kept states suffices.
     states = list(dict.fromkeys(states))
-    return [v for v in states
-            if not any(u != v and dominates(u, v) for u in states)]
+    states.sort(key=lambda s: (s[0], s[1], sum(s[2]) + bin(s[3]).count("1")))
+    keep = []
+    for v in states:
+        if not any(dominates(u, v) for u in keep):
+            keep.append(v)
+    return keep
 
 
 def covering_layers(lo, hi, centers, bits, creqs):
@@ -294,6 +301,8 @@ def covering_layers(lo, hi, centers, bits, creqs):
                 front = tuple(max(a, b) for a, b in zip(s[2], fq))
                 succ.append((l, r, front, m))
         states = prune_dominated(succ)
+        print(f"center {t}: successors={len(succ)} covering={len(states)}",
+              flush=True)
         state_layers.append(states)
     return row_layers, state_layers
 
