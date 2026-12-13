@@ -38,10 +38,11 @@ def main():
         union |= req
     bits = [b for b in range(2100) if (union >> b) & 1]
     creqs = [g.compress_mask(bits, req) for req in sel_reqs]
-    for name, lo, hi, centers, cb, cc in [
-            ("354", 3, 8, [3, 4, 5, 6, 7], bits, creqs),
-            ("363", 3, 9, [3, 4, 5, 6, 7, 8], [], [])]:
-        _, layers = g.covering_layers(lo, hi, centers, cb, cc)
+    cert_info = g.make_cert_info(witnesses, selected, bits, creqs)
+    for name, lo, hi, centers, cb, cc, ci in [
+            ("354", 3, 8, [3, 4, 5, 6, 7], bits, creqs, cert_info),
+            ("363", 3, 9, [3, 4, 5, 6, 7, 8], [], [], ())]:
+        _, layers = g.covering_layers(lo, hi, centers, cb, cc, ci)
         g.need(layers[-1] == [], f"profile {name} covering final nonempty")
         print(f"profile {name} covering_layer_sizes="
               f"{[len(x) for x in layers]}")
