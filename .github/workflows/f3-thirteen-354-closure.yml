@@ -62,16 +62,10 @@ jobs:
             lean -DwarningAsError=true -o "$w/RegularReflectionCertificates.olean" RegularReflectionCertificates.lean
             lean -DwarningAsError=true -o "$w/Data354.olean" Data354.lean
             time lean -DwarningAsError=true -o "$w/Core354.olean" Core354.lean
-            for batch in "0 1 2 3" "4 5 6 7"; do
-              for i in $batch; do
-                ( time lean -DwarningAsError=true -o "$w/Check354Chunk$i.olean" "Check354Chunk$i.lean" > "$w/chunk$i.log" 2>&1; echo $? > "$w/chunk$i.status" ) &
-              done
-              wait
-            done
             for i in 0 1 2 3 4 5 6 7; do
-              echo "chunk $i status $(cat "$w/chunk$i.status")"
-              cat "$w/chunk$i.log"
-              test "$(cat "$w/chunk$i.status")" = 0
+              echo "chunk $i start"
+              time lean -DwarningAsError=true -o "$w/Check354Chunk$i.olean" "Check354Chunk$i.lean"
+              echo "chunk $i done"
             done
             time lean -DwarningAsError=true Closure354.lean | tee "$w/target.log"
             grep -Fq "'\''Erdos650Twelve.Unbalanced354.geometry_354_impossible'\'' depends on axioms: [propext, Classical.choice, Quot.sound]" "$w/target.log"
