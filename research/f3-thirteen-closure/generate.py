@@ -506,6 +506,7 @@ def emit(outdir, witnesses, selected, reqs):
         f.write(f"  show ({expr}) = true\n")
         rw = ", ".join(f"check354_{k}" for k in range(len(centers)))
         f.write(f"  rw [{rw}]\n")
+        f.write("  rfl\n")
         f.write("#print axioms checkSteps354\n")
         f.write("end Erdos650ThirteenClosure\n")
 
