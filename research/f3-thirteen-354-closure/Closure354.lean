@@ -36,6 +36,9 @@ open Erdos650Twelve.UnbalancedRank
 /-- `Sub a b`: every bit of `a` is present in `b`. -/
 def Sub (a b : Nat) : Prop := (a &&& b) = a
 
+instance (a b : Nat) : Decidable (Sub a b) :=
+  inferInstanceAs (Decidable ((a &&& b) = a))
+
 theorem sub_refl (a : Nat) : Sub a a := by
   unfold Sub
   apply Nat.eq_of_testBit_eq
@@ -71,11 +74,29 @@ theorem sub_lor_mono {a b c d : Nat} (h1 : Sub a c) (h2 : Sub b d) :
   unfold Sub at *
   apply Nat.eq_of_testBit_eq
   intro i
-  have e1 := congrArg (fun n => n.testBit i) h1
-  have e2 := congrArg (fun n => n.testBit i) h2
-  simp only [Nat.testBit_and, Nat.testBit_or] at e1 e2 ⊢
-  cases a.testBit i <;> cases b.testBit i <;> cases c.testBit i <;>
-    cases d.testBit i <;> simp_all
+  have e1 : a.testBit i = true → c.testBit i = true := by
+    intro ha
+    have e := congrArg (fun n => n.testBit i) h1
+    simp only [Nat.testBit_and, ha, Bool.true_and] at e
+    exact e.symm
+  have e2 : b.testBit i = true → d.testBit i = true := by
+    intro hb
+    have e := congrArg (fun n => n.testBit i) h2
+    simp only [Nat.testBit_and, hb, Bool.true_and] at e
+    exact e.symm
+  simp only [Nat.testBit_and, Nat.testBit_or]
+  cases ha : a.testBit i <;> cases hb : b.testBit i <;>
+    cases hc : c.testBit i <;> cases hd : d.testBit i <;> simp_all
+
+theorem sub_lor_of_sub {a b c : Nat} (h1 : Sub a c) (h2 : Sub b c) :
+    Sub (a ||| b) c := by
+  have h := sub_lor_mono h1 h2
+  unfold Sub at *
+  apply Nat.eq_of_testBit_eq
+  intro i
+  have e := congrArg (fun n => n.testBit i) h
+  simp only [Nat.testBit_and, Nat.testBit_or] at e ⊢
+  cases (a ||| b).testBit i <;> cases c.testBit i <;> simp_all
 
 theorem testBit_of_sub {a b : Nat} (h : Sub a b) {i : Nat}
     (ha : a.testBit i = true) : b.testBit i = true := by
@@ -169,12 +190,13 @@ theorem mem_of_sub_certMask {P : List Triple} {m : Nat}
       simp [tripleBit, hq]
     rw [hqbit'] at hqbit
     simp only [Nat.testBit_two_pow, decide_eq_true_eq] at hqbit
-    have hget1 := List.getElem_idxOf (l := certTriples) (x := p) hp
-    have hget2 := List.getElem_idxOf (l := certTriples) (x := q) hq
-    rw [← hqbit] at hget2
-    rw [hget1] at hget2
-    rw [← hget2]
-    exact hqP
+    have e1 := List.getElem_idxOf (xs := certTriples) (x := q)
+      (List.idxOf_lt_length_of_mem hq)
+    have e2 := List.getElem_idxOf (xs := certTriples) (x := p)
+      (List.idxOf_lt_length_of_mem hp)
+    rw [hqbit] at e1
+    have hqp : q = p := by rw [← e1, ← e2]
+    rwa [hqp] at hqP
   · simp [tripleBit, hq] at hqbit
 
 /-- A certificate left edge whose bit is present in the pattern edge
@@ -193,11 +215,13 @@ theorem exists_of_sub_edgeMask {P : List Triple} {m : Nat}
       simp [edgeBit, hq]
     rw [hqbit'] at hqbit
     simp only [Nat.testBit_two_pow, decide_eq_true_eq] at hqbit
-    have hget1 := List.getElem_idxOf (l := certEdges) (x := e) he
-    have hget2 := List.getElem_idxOf (l := certEdges) (x := (q.1, q.2.1)) hq
-    rw [← hqbit] at hget2
-    rw [hget1] at hget2
-    exact ⟨q, hqP, hget2.symm⟩
+    have e1 := List.getElem_idxOf (xs := certEdges) (x := (q.1, q.2.1))
+      (List.idxOf_lt_length_of_mem hq)
+    have e2 := List.getElem_idxOf (xs := certEdges) (x := e)
+      (List.idxOf_lt_length_of_mem he)
+    rw [hqbit] at e1
+    have hqe : (q.1, q.2.1) = e := by rw [← e1, ← e2]
+    exact ⟨q, hqP, hqe⟩
   · simp [edgeBit, hq] at hqbit
 
 /-! ## Frontier (left indices 0,1,2 only) and row information -/
@@ -238,49 +262,43 @@ theorem front_le {P : List Triple} {i : Nat}
 def minZ (Q : List Triple) (i : Nat) : Nat :=
   (Q.filter (fun q => q.1 == i)).foldr (fun q m => min q.2.2 m) 12
 
+theorem foldr_min_spec : ∀ l : List Triple,
+    l.foldr (fun q m => min q.2.2 m) 12 = 12 ∨
+    ∃ q ∈ l, q.2.2 = l.foldr (fun q m => min q.2.2 m) 12
+  | [] => Or.inl rfl
+  | q :: l => by
+      simp only [List.foldr_cons, List.mem_cons]
+      rcases foldr_min_spec l with h | ⟨w, hw, hwz⟩
+      · rw [h]
+        by_cases hle : q.2.2 ≤ 12
+        · exact Or.inr ⟨q, Or.inl rfl, by omega⟩
+        · exact Or.inl (by omega)
+      · by_cases hle : q.2.2 ≤ l.foldr (fun q m => min q.2.2 m) 12
+        · exact Or.inr ⟨q, Or.inl rfl, by omega⟩
+        · exact Or.inr ⟨w, Or.inr hw, by omega⟩
+
 theorem minZ_spec (Q : List Triple) (i : Nat) :
     minZ Q i = 12 ∨ ∃ q ∈ Q, q.1 = i ∧ q.2.2 = minZ Q i := by
   unfold minZ
-  induction Q with
-  | nil => simp
-  | cons q Q ih =>
-    simp only [List.filter_cons]
-    by_cases hq : q.1 == i
-    · rw [if_pos hq]
-      simp only [List.foldr_cons]
-      rcases ih with ih | ⟨w, hw, hwi, hwz⟩
-      · by_cases hle : q.2.2 ≤ 12
-        · right
-          exact ⟨q, by simp, by simpa using hq, by omega⟩
-        · left
-          omega
-      · by_cases hle : q.2.2 ≤ minZ Q i
-        · right
-          exact ⟨q, by simp, by simpa using hq, by omega⟩
-        · right
-          refine ⟨w, List.mem_cons_of_mem q hw, hwi, ?_⟩
-          unfold minZ at hwz
-          omega
-    · rw [if_neg hq]
-      rcases ih with ih | ⟨w, hw, hwi, hwz⟩
-      · left; exact ih
-      · right
-        exact ⟨w, List.mem_cons_of_mem q hw, hwi, hwz⟩
+  rcases foldr_min_spec (Q.filter (fun q => q.1 == i)) with h | ⟨q, hq, hqz⟩
+  · exact Or.inl h
+  · rw [List.mem_filter] at hq
+    exact Or.inr ⟨q, hq.1, by simpa using hq.2, hqz⟩
 
 def rowInfoOf (Q : List Triple) : RowInfo :=
   (leftCount Q, rightCount Q, front Q 0, front Q 1, front Q 2,
    minZ Q 0, minZ Q 1, minZ Q 2, certMaskOf Q, edgeMaskOf Q)
 
-theorem rowInfo_mem {t : Nat} (ht : t = 3 ∨ t = 4 ∨ t = 5 ∨ t = 6 ∨ t = 7)
-    {Q : List Triple} (hQ : Q ∈ genRow t (List.range t) 12) :
+theorem rowInfo_mem {t : Nat} (ht : t = 3 ∨ t = 4 ∨ t = 5 ∨ t = 6 ∨ t = 7) :
+    ∀ Q : List Triple, Q ∈ genRow t (List.range t) 12 →
     rowInfoOf Q ∈ rowInfos t := by
-  rcases ht with rfl | rfl | rfl | rfl | rfl <;> revert hQ <;> decide
+  rcases ht with rfl | rfl | rfl | rfl | rfl <;> decide
 
-theorem row_bounds {t : Nat} (ht : t = 3 ∨ t = 4 ∨ t = 5 ∨ t = 6 ∨ t = 7)
-    {Q : List Triple} (hQ : Q ∈ genRow t (List.range t) 12) :
+theorem row_bounds {t : Nat} (ht : t = 3 ∨ t = 4 ∨ t = 5 ∨ t = 6 ∨ t = 7) :
+    ∀ Q : List Triple, Q ∈ genRow t (List.range t) 12 →
     leftCount Q ≤ 3 ∧ rightCount Q ≤ 4 ∧
     ∀ p ∈ Q, p.1 < 12 ∧ 0 < p.2.2 ∧ p.2.2 < 12 := by
-  rcases ht with rfl | rfl | rfl | rfl | rfl <;> revert hQ <;> decide
+  rcases ht with rfl | rfl | rfl | rfl | rfl <;> decide
 
 theorem leftCount_append (P Q : List Triple) :
     leftCount (P ++ Q) = leftCount P + leftCount Q := by
@@ -362,8 +380,8 @@ theorem advance_sound {t : Nat} {A B : Layer} {s : State}
     ∃ u, memLayer u B ∧ Covers u (P ++ Q) := by
   obtain ⟨hl, hr, hf0, hf1, hf2, hm, he⟩ := hcov
   set ri := rowInfoOf Q with hri
-  have hri_mem : ri ∈ rowInfos t := rowInfo_mem ht hQ
-  have hQb := row_bounds ht hQ
+  have hri_mem : ri ∈ rowInfos t := rowInfo_mem ht Q hQ
+  have hQb := row_bounds ht Q hQ
   -- eligibility of the actual transition
   have hacc : s.2.2.1 < ri.2.2.2.2.2.1 ∧ s.2.2.2.1 < ri.2.2.2.2.2.2.1 ∧
       s.2.2.2.2.1 < ri.2.2.2.2.2.2.2.1 := by
@@ -434,7 +452,7 @@ theorem advance_sound {t : Nat} {A B : Layer} {s : State}
   have hcheck := List.all_eq_true.mp hcert g hgA
   have hcheck := List.all_eq_true.mp hcheck s hsg
   have hcheck := List.all_eq_true.mp hcheck ri hri_mem
-  rw [helig, if_true] at hcheck
+  rw [if_pos helig] at hcheck
   unfold dominatedIn at hcheck
   obtain ⟨g', hg'B, hg'⟩ := List.any_eq_true.mp hcheck
   rw [Bool.and_eq_true] at hg'
@@ -481,8 +499,7 @@ theorem sub_certMaskOf_mono {P Q : List Triple}
   | cons p P ih =>
     have hp : p ∈ Q := h p (by simp)
     have hrest := ih (fun q hq => h q (List.mem_cons_of_mem p hq))
-    simp only [certMaskOf, List.foldr_cons]
-    exact sub_lor_mono (sub_certMaskOf_of_mem hp) hrest
+    exact sub_lor_of_sub (sub_certMaskOf_of_mem hp) hrest
 
 theorem sub_edgeMaskOf_mono {P Q : List Triple}
     (h : ∀ p ∈ P, p ∈ Q) : Sub (edgeMaskOf P) (edgeMaskOf Q) := by
@@ -493,8 +510,7 @@ theorem sub_edgeMaskOf_mono {P Q : List Triple}
   | cons p P ih =>
     have hp : p ∈ Q := h p (by simp)
     have hrest := ih (fun q hq => h q (List.mem_cons_of_mem p hq))
-    simp only [edgeMaskOf, List.foldr_cons]
-    exact sub_lor_mono (sub_edgeMaskOf_of_mem hp) hrest
+    exact sub_lor_of_sub (sub_edgeMaskOf_of_mem hp) hrest
 
 /-! ## Certificate dispatch: a completed certificate contradicts
 strictness + `Realizes`, by the 116 local obstruction theorems. -/
@@ -2576,11 +2592,11 @@ theorem no_packet {x : Nat → ℤ} {rows : Nat → List Triple}
   have htotal : [3,4,5,6,7].flatMap rows =
       rows 3 ++ rows 4 ++ rows 5 ++ rows 6 ++ rows 7 := by simp
   rw [htotal] at hl13 hr13 hreal hcompat
-  have hb3 := row_bounds (t := 3) (by decide) (hgen 3)
-  have hb4 := row_bounds (t := 4) (by decide) (hgen 4)
-  have hb5 := row_bounds (t := 5) (by decide) (hgen 5)
-  have hb6 := row_bounds (t := 6) (by decide) (hgen 6)
-  have hb7 := row_bounds (t := 7) (by decide) (hgen 7)
+  have hb3 := row_bounds (t := 3) (by decide) (rows 3) (hgen 3)
+  have hb4 := row_bounds (t := 4) (by decide) (rows 4) (hgen 4)
+  have hb5 := row_bounds (t := 5) (by decide) (rows 5) (hgen 5)
+  have hb6 := row_bounds (t := 6) (by decide) (rows 6) (hgen 6)
+  have hb7 := row_bounds (t := 7) (by decide) (rows 7) (hgen 7)
   have hlc : leftCount (rows 3) + leftCount (rows 4) + leftCount (rows 5) +
       leftCount (rows 6) + leftCount (rows 7) = 13 := by
     simpa [leftCount_append] using hl13
