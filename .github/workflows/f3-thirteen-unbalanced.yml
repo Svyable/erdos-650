@@ -1,0 +1,44 @@
+name: Open 3N thirteen unbalanced certificates
+on:
+  pull_request:
+    paths:
+      - 'research/f3-thirteen-unbalanced/**'
+      - '.github/workflows/f3-thirteen-unbalanced.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  certificates:
+    runs-on: ubuntu-latest
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Install Lean 4.33.1
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+      - name: Verify local identities and exact replay
+        working-directory: mathlib-pinned
+        run: |
+          set -euo pipefail
+          lake exe cache get Mathlib.Tactic
+          d=../research/f3-thirteen-unbalanced
+          lake env lean -DwarningAsError=true "$d/RegularReflectionCertificates.lean" > lean-audit.txt
+          cat lean-audit.txt
+          test "$(grep -Fc 'depends on axioms: [propext, Classical.choice, Quot.sound]' lean-audit.txt)" = 116
+          if grep -Eq '\bsorry\b|\badmit\b|\bnative_decide\b' "$d/RegularReflectionCertificates.lean"; then exit 1; fi
+          python3 "$d/replay.py"
+          python3 -O "$d/replay.py"
