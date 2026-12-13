@@ -494,6 +494,7 @@ def emit(outdir, witnesses, selected, reqs):
                     ["checkLayerD_append"] * (len(chunks) - 1)
                     + [f"chunk354_{k}_{ci}" for ci in range(len(chunks))])
                 f.write(f"  rw [{rw}]\n")
+                f.write("  rfl\n")
         expr = "layer354_5.isEmpty"
         for k in reversed(range(len(centers))):
             t = centers[k]
