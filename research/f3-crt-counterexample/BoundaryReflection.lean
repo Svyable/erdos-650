@@ -15,6 +15,7 @@ def boundaryMarks (G : Finset ℤ) (c : ℤ) := G.filter (fun z => z=c)
 
 private theorem flip_inj (N : ℤ) : Function.Injective (fun z : ℤ => 3*N-z) := by
   intro a b h
+  change 3*N-a=3*N-b at h
   omega
 
 private theorem filter_flip (G : Finset ℤ) (N : ℤ) (p : ℤ → Prop)
