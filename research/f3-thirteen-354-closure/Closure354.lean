@@ -84,6 +84,168 @@ import Check354Part81
 import Check354Part82
 import Check354Part83
 import Check354Part84
+import Check354Part85
+import Check354Part86
+import Check354Part87
+import Check354Part88
+import Check354Part89
+import Check354Part90
+import Check354Part91
+import Check354Part92
+import Check354Part93
+import Check354Part94
+import Check354Part95
+import Check354Part96
+import Check354Part97
+import Check354Part98
+import Check354Part99
+import Check354Part100
+import Check354Part101
+import Check354Part102
+import Check354Part103
+import Check354Part104
+import Check354Part105
+import Check354Part106
+import Check354Part107
+import Check354Part108
+import Check354Part109
+import Check354Part110
+import Check354Part111
+import Check354Part112
+import Check354Part113
+import Check354Part114
+import Check354Part115
+import Check354Part116
+import Check354Part117
+import Check354Part118
+import Check354Part119
+import Check354Part120
+import Check354Part121
+import Check354Part122
+import Check354Part123
+import Check354Part124
+import Check354Part125
+import Check354Part126
+import Check354Part127
+import Check354Part128
+import Check354Part129
+import Check354Part130
+import Check354Part131
+import Check354Part132
+import Check354Part133
+import Check354Part134
+import Check354Part135
+import Check354Part136
+import Check354Part137
+import Check354Part138
+import Check354Part139
+import Check354Part140
+import Check354Part141
+import Check354Part142
+import Check354Part143
+import Check354Part144
+import Check354Part145
+import Check354Part146
+import Check354Part147
+import Check354Part148
+import Check354Part149
+import Check354Part150
+import Check354Part151
+import Check354Part152
+import Check354Part153
+import Check354Part154
+import Check354Part155
+import Check354Part156
+import Check354Part157
+import Check354Part158
+import Check354Part159
+import Check354Part160
+import Check354Part161
+import Check354Part162
+import Check354Part163
+import Check354Part164
+import Check354Part165
+import Check354Part166
+import Check354Part167
+import Check354Part168
+import Check354Part169
+import Check354Part170
+import Check354Part171
+import Check354Part172
+import Check354Part173
+import Check354Part174
+import Check354Part175
+import Check354Part176
+import Check354Part177
+import Check354Part178
+import Check354Part179
+import Check354Part180
+import Check354Part181
+import Check354Part182
+import Check354Part183
+import Check354Part184
+import Check354Part185
+import Check354Part186
+import Check354Part187
+import Check354Part188
+import Check354Part189
+import Check354Part190
+import Check354Part191
+import Check354Part192
+import Check354Part193
+import Check354Part194
+import Check354Part195
+import Check354Part196
+import Check354Part197
+import Check354Part198
+import Check354Part199
+import Check354Part200
+import Check354Part201
+import Check354Part202
+import Check354Part203
+import Check354Part204
+import Check354Part205
+import Check354Part206
+import Check354Part207
+import Check354Part208
+import Check354Part209
+import Check354Part210
+import Check354Part211
+import Check354Part212
+import Check354Part213
+import Check354Part214
+import Check354Part215
+import Check354Part216
+import Check354Part217
+import Check354Part218
+import Check354Part219
+import Check354Part220
+import Check354Part221
+import Check354Part222
+import Check354Part223
+import Check354Part224
+import Check354Part225
+import Check354Part226
+import Check354Part227
+import Check354Part228
+import Check354Part229
+import Check354Part230
+import Check354Part231
+import Check354Part232
+import Check354Part233
+import Check354Part234
+import Check354Part235
+import Check354Part236
+import Check354Part237
+import Check354Part238
+import Check354Part239
+import Check354Part240
+import Check354Part241
+import Check354Part242
+import Check354Part243
+import Check354Part244
+import Check354Part245
+import Check354Part246
 
 /-! Assembly of the (3,5,4) closure from the kernel layer checks. -/
 set_option autoImplicit false
@@ -99,12 +261,13 @@ open Erdos650Twelve.UnbalancedRank
 
 theorem check_layer0 : checkLayer 3 layer0 layer1 = true :=
   check_layer0_chunk0
-theorem check_layer1 : checkLayer 4 layer1 layer2 = true :=
-  check_layer1_chunk0
+theorem check_layer1 : checkLayer 4 layer1 layer2 = true := by
+  simp [layer1, checkLayer_append, check_layer1_chunk0, check_layer1_chunk1,
+    check_layer1_chunk2, check_layer1_chunk3]
 theorem check_layer2 : checkLayer 5 layer2 layer3 = true := by
-  simp [layer2, checkLayer_append, check_layer2_chunk0, check_layer2_chunk1, check_layer2_chunk2, check_layer2_chunk3, check_layer2_chunk4, check_layer2_chunk5, check_layer2_chunk6, check_layer2_chunk7, check_layer2_chunk8, check_layer2_chunk9, check_layer2_chunk10, check_layer2_chunk11, check_layer2_chunk12, check_layer2_chunk13, check_layer2_chunk14, check_layer2_chunk15, check_layer2_chunk16, check_layer2_chunk17]
+  simp [layer2, checkLayer_append, check_layer2_chunk0, check_layer2_chunk1, check_layer2_chunk2, check_layer2_chunk3, check_layer2_chunk4, check_layer2_chunk5, check_layer2_chunk6, check_layer2_chunk7, check_layer2_chunk8, check_layer2_chunk9, check_layer2_chunk10, check_layer2_chunk11, check_layer2_chunk12, check_layer2_chunk13, check_layer2_chunk14, check_layer2_chunk15, check_layer2_chunk16, check_layer2_chunk17, check_layer2_chunk18, check_layer2_chunk19, check_layer2_chunk20, check_layer2_chunk21, check_layer2_chunk22, check_layer2_chunk23, check_layer2_chunk24, check_layer2_chunk25, check_layer2_chunk26, check_layer2_chunk27, check_layer2_chunk28, check_layer2_chunk29, check_layer2_chunk30, check_layer2_chunk31, check_layer2_chunk32, check_layer2_chunk33, check_layer2_chunk34, check_layer2_chunk35, check_layer2_chunk36, check_layer2_chunk37, check_layer2_chunk38, check_layer2_chunk39, check_layer2_chunk40, check_layer2_chunk41, check_layer2_chunk42, check_layer2_chunk43, check_layer2_chunk44, check_layer2_chunk45, check_layer2_chunk46, check_layer2_chunk47, check_layer2_chunk48, check_layer2_chunk49, check_layer2_chunk50, check_layer2_chunk51, check_layer2_chunk52, check_layer2_chunk53, check_layer2_chunk54, check_layer2_chunk55, check_layer2_chunk56, check_layer2_chunk57, check_layer2_chunk58, check_layer2_chunk59, check_layer2_chunk60, check_layer2_chunk61, check_layer2_chunk62, check_layer2_chunk63, check_layer2_chunk64, check_layer2_chunk65, check_layer2_chunk66, check_layer2_chunk67, check_layer2_chunk68, check_layer2_chunk69]
 theorem check_layer3 : checkLayer 6 layer3 layer4 = true := by
-  simp [layer3, checkLayer_append, check_layer3_chunk0, check_layer3_chunk1, check_layer3_chunk2, check_layer3_chunk3, check_layer3_chunk4, check_layer3_chunk5, check_layer3_chunk6, check_layer3_chunk7, check_layer3_chunk8, check_layer3_chunk9, check_layer3_chunk10, check_layer3_chunk11, check_layer3_chunk12, check_layer3_chunk13, check_layer3_chunk14, check_layer3_chunk15, check_layer3_chunk16, check_layer3_chunk17, check_layer3_chunk18, check_layer3_chunk19, check_layer3_chunk20, check_layer3_chunk21, check_layer3_chunk22, check_layer3_chunk23, check_layer3_chunk24, check_layer3_chunk25, check_layer3_chunk26, check_layer3_chunk27, check_layer3_chunk28, check_layer3_chunk29, check_layer3_chunk30, check_layer3_chunk31, check_layer3_chunk32, check_layer3_chunk33, check_layer3_chunk34, check_layer3_chunk35]
+  simp [layer3, checkLayer_append, check_layer3_chunk0, check_layer3_chunk1, check_layer3_chunk2, check_layer3_chunk3, check_layer3_chunk4, check_layer3_chunk5, check_layer3_chunk6, check_layer3_chunk7, check_layer3_chunk8, check_layer3_chunk9, check_layer3_chunk10, check_layer3_chunk11, check_layer3_chunk12, check_layer3_chunk13, check_layer3_chunk14, check_layer3_chunk15, check_layer3_chunk16, check_layer3_chunk17, check_layer3_chunk18, check_layer3_chunk19, check_layer3_chunk20, check_layer3_chunk21, check_layer3_chunk22, check_layer3_chunk23, check_layer3_chunk24, check_layer3_chunk25, check_layer3_chunk26, check_layer3_chunk27, check_layer3_chunk28, check_layer3_chunk29, check_layer3_chunk30, check_layer3_chunk31, check_layer3_chunk32, check_layer3_chunk33, check_layer3_chunk34, check_layer3_chunk35, check_layer3_chunk36, check_layer3_chunk37, check_layer3_chunk38, check_layer3_chunk39, check_layer3_chunk40, check_layer3_chunk41, check_layer3_chunk42, check_layer3_chunk43, check_layer3_chunk44, check_layer3_chunk45, check_layer3_chunk46, check_layer3_chunk47, check_layer3_chunk48, check_layer3_chunk49, check_layer3_chunk50, check_layer3_chunk51, check_layer3_chunk52, check_layer3_chunk53, check_layer3_chunk54, check_layer3_chunk55, check_layer3_chunk56, check_layer3_chunk57, check_layer3_chunk58, check_layer3_chunk59, check_layer3_chunk60, check_layer3_chunk61, check_layer3_chunk62, check_layer3_chunk63, check_layer3_chunk64, check_layer3_chunk65, check_layer3_chunk66, check_layer3_chunk67, check_layer3_chunk68, check_layer3_chunk69, check_layer3_chunk70, check_layer3_chunk71, check_layer3_chunk72, check_layer3_chunk73, check_layer3_chunk74, check_layer3_chunk75, check_layer3_chunk76, check_layer3_chunk77, check_layer3_chunk78, check_layer3_chunk79, check_layer3_chunk80, check_layer3_chunk81, check_layer3_chunk82, check_layer3_chunk83, check_layer3_chunk84, check_layer3_chunk85, check_layer3_chunk86, check_layer3_chunk87, check_layer3_chunk88, check_layer3_chunk89, check_layer3_chunk90, check_layer3_chunk91, check_layer3_chunk92, check_layer3_chunk93, check_layer3_chunk94, check_layer3_chunk95, check_layer3_chunk96, check_layer3_chunk97, check_layer3_chunk98, check_layer3_chunk99, check_layer3_chunk100, check_layer3_chunk101, check_layer3_chunk102, check_layer3_chunk103, check_layer3_chunk104, check_layer3_chunk105, check_layer3_chunk106, check_layer3_chunk107, check_layer3_chunk108, check_layer3_chunk109, check_layer3_chunk110, check_layer3_chunk111, check_layer3_chunk112, check_layer3_chunk113, check_layer3_chunk114, check_layer3_chunk115, check_layer3_chunk116, check_layer3_chunk117, check_layer3_chunk118, check_layer3_chunk119, check_layer3_chunk120, check_layer3_chunk121, check_layer3_chunk122, check_layer3_chunk123, check_layer3_chunk124, check_layer3_chunk125, check_layer3_chunk126, check_layer3_chunk127, check_layer3_chunk128, check_layer3_chunk129, check_layer3_chunk130, check_layer3_chunk131, check_layer3_chunk132, check_layer3_chunk133, check_layer3_chunk134, check_layer3_chunk135, check_layer3_chunk136, check_layer3_chunk137, check_layer3_chunk138, check_layer3_chunk139, check_layer3_chunk140, check_layer3_chunk141, check_layer3_chunk142]
 theorem check_layer4 : checkLayer 7 layer4 layer5 = true := by
   simp [layer4, checkLayer_append, check_layer4_chunk0, check_layer4_chunk1, check_layer4_chunk2, check_layer4_chunk3, check_layer4_chunk4, check_layer4_chunk5, check_layer4_chunk6, check_layer4_chunk7, check_layer4_chunk8, check_layer4_chunk9, check_layer4_chunk10, check_layer4_chunk11, check_layer4_chunk12, check_layer4_chunk13, check_layer4_chunk14, check_layer4_chunk15, check_layer4_chunk16, check_layer4_chunk17, check_layer4_chunk18, check_layer4_chunk19, check_layer4_chunk20, check_layer4_chunk21, check_layer4_chunk22, check_layer4_chunk23, check_layer4_chunk24, check_layer4_chunk25, check_layer4_chunk26, check_layer4_chunk27, check_layer4_chunk28]
 

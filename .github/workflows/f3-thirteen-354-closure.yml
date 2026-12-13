@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
     env:
       HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       SHARD: ${{ matrix.shard }}
@@ -67,7 +67,7 @@ jobs:
             lean -DwarningAsError=true -o "$w/RegularReflectionCertificates.olean" RegularReflectionCertificates.lean
             lean -DwarningAsError=true -o "$w/Data354.olean" Data354.lean
             time lean -DwarningAsError=true -o "$w/Core354.olean" Core354.lean
-            for i in $(seq "$shard" 12 84); do
+            for i in $(seq "$shard" 24 246); do
               echo "part $i start"
               time lean -DwarningAsError=true -o "$w/Check354Part$i.olean" "Check354Part$i.lean"
               echo "part $i done"

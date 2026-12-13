@@ -4,5 +4,5 @@ set_option warningAsError true
 set_option maxRecDepth 100000
 set_option maxHeartbeats 0
 namespace Erdos650Twelve.Unbalanced354
-theorem check_layer4_chunk12 : checkLayer 7 layer4_12 layer5 = true := by decide
+theorem check_layer2_chunk63 : checkLayer 5 layer2_63 layer3 = true := by decide
 end Erdos650Twelve.Unbalanced354
