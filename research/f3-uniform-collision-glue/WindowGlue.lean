@@ -17,7 +17,7 @@ theorem cut_spec (c a : ℤ) (ha : 0<a) :
     a∣lower c a ∧ lower c a≤c ∧ c<upper c a ∧ upper c a≤c+a := by
   have h0 := Int.emod_nonneg c (by omega : a≠0)
   have h1 := Int.emod_lt_of_pos c ha
-  unfold lower upper
+  simp only [upper, lower]
   refine ⟨?_,by omega,by omega,by omega⟩
   exact ⟨c/a,by have h := Int.emod_add_mul_ediv c a; omega⟩
 
