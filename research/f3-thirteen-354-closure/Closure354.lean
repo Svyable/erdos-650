@@ -320,19 +320,22 @@ def certFree (s : State) : Bool :=
     !(((c.1 &&& s.2.2.2.2.2.1) == c.1) && ((c.2 &&& s.2.2.2.2.2.2) == c.2))
 
 def eligible (t : Nat) (s : State) (ri : RowInfo) : Bool :=
-  decide (s.1 + ri.1 ≤ 13 ∧ s.2.1 + ri.2.1 ≤ 13 ∧
-    13 ≤ s.1 + ri.1 + 3 * (7 - t) ∧ 13 ≤ s.2.1 + ri.2.1 + 4 * (7 - t)) &&
-  decide (s.2.2.1 < ri.2.2.2.2.2.1 ∧ s.2.2.2.1 < ri.2.2.2.2.2.2.1 ∧
-    s.2.2.2.2.1 < ri.2.2.2.2.2.2.2.1) &&
+  Nat.ble (s.1 + ri.1) 13 && Nat.ble (s.2.1 + ri.2.1) 13 &&
+  Nat.ble 13 (s.1 + ri.1 + 3 * (7 - t)) &&
+  Nat.ble 13 (s.2.1 + ri.2.1 + 4 * (7 - t)) &&
+  Nat.blt s.2.2.1 ri.2.2.2.2.2.1 && Nat.blt s.2.2.2.1 ri.2.2.2.2.2.2.1 &&
+  Nat.blt s.2.2.2.2.1 ri.2.2.2.2.2.2.2.1 &&
   certFree (advance s ri)
 
 def dominates (u s : State) : Bool :=
-  decide (u.1 = s.1 ∧ u.2.1 = s.2.1 ∧ u.2.2.1 ≤ s.2.2.1 ∧
-    u.2.2.2.1 ≤ s.2.2.2.1 ∧ u.2.2.2.2.1 ≤ s.2.2.2.2.1) &&
-  decide (Sub u.2.2.2.2.2.1 s.2.2.2.2.2.1 ∧ Sub u.2.2.2.2.2.2 s.2.2.2.2.2.2)
+  (u.1 == s.1) && (u.2.1 == s.2.1) &&
+  Nat.ble u.2.2.1 s.2.2.1 && Nat.ble u.2.2.2.1 s.2.2.2.1 &&
+  Nat.ble u.2.2.2.2.1 s.2.2.2.2.1 &&
+  ((u.2.2.2.2.2.1 &&& s.2.2.2.2.2.1) == u.2.2.2.2.2.1) &&
+  ((u.2.2.2.2.2.2 &&& s.2.2.2.2.2.2) == u.2.2.2.2.2.2)
 
 def dominatedIn (B : Layer) (s : State) : Bool :=
-  B.any fun g => decide (g.1.1 = s.1 ∧ g.1.2 = s.2.1) &&
+  B.any fun g => ((g.1.1 == s.1) && (g.1.2 == s.2.1)) &&
     g.2.any fun u => dominates u s
 
 def checkLayer (t : Nat) (A B : Layer) : Bool :=
@@ -353,11 +356,13 @@ theorem covers_of_dominates {u s : State} {P : List Triple}
     (hdom : dominates u s = true) (hcov : Covers s P) : Covers u P := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hcov
   unfold dominates at hdom
-  rw [Bool.and_eq_true] at hdom
-  obtain ⟨⟨hu1, hu2, hu3, hu4, hu5⟩, hu6, hu7⟩ :=
-    ⟨of_decide_eq_true hdom.1, of_decide_eq_true hdom.2⟩
-  exact ⟨hu1.trans h1, hu2.trans h2, hu3.trans h3, hu4.trans h4, hu5.trans h5,
-    sub_trans hu6 h6, sub_trans hu7 h7⟩
+  simp only [Bool.and_eq_true] at hdom
+  obtain ⟨⟨⟨⟨⟨⟨hu1, hu2⟩, hu3⟩, hu4⟩, hu5⟩, hu6⟩, hu7⟩ := hdom
+  exact ⟨(eq_of_beq hu1).trans h1, (eq_of_beq hu2).trans h2,
+    (Nat.le_of_ble_eq_true hu3).trans h3,
+    (Nat.le_of_ble_eq_true hu4).trans h4,
+    (Nat.le_of_ble_eq_true hu5).trans h5,
+    sub_trans (eq_of_beq hu6) h6, sub_trans (eq_of_beq hu7) h7⟩
 
 /-- No certificate is completed by a genuine realized pattern.
 Proved below by dispatch to the 116 local obstruction theorems. -/
@@ -441,12 +446,9 @@ theorem advance_sound {t : Nat} {A B : Layer} {s : State}
     · simp [h1]
   have helig : eligible t s ri = true := by
     unfold eligible
-    rw [Bool.and_eq_true, Bool.and_eq_true]
-    refine ⟨⟨?_, ?_⟩, hfree_adv⟩
-    · apply decide_eq_true
-      simp only [hri, rowInfoOf]
-      omega
-    · exact decide_eq_true hacc
+    simp only [Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq]
+    refine ⟨⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, hacc.1⟩, hacc.2.1⟩, hacc.2.2, hfree_adv⟩ <;>
+      simp only [hri, rowInfoOf] <;> omega
   -- extract the dominating state from the layer check
   obtain ⟨g, hgA, hsg⟩ := hs
   have hcheck := List.all_eq_true.mp hcert g hgA
