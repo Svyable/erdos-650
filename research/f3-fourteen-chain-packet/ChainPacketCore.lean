@@ -28,9 +28,10 @@ inequalities, with one strictly positive term, cannot sum to zero. -/
 theorem farkas_sound {ι : Type*} (s : Finset ι) (y g : ι → ℚ) (t : ι)
     (ht : t ∈ s) (hy : ∀ i ∈ s, 0 ≤ y i) (hg : ∀ i ∈ s, 0 ≤ g i)
     (hyt : 0 < y t) (hgt : 0 < g t) :
-    0 < ∑ i ∈ s, y i * g i :=
-  Finset.sum_pos (fun i hi => mul_nonneg (hy i hi) (hg i hi))
-    ⟨t, ht, mul_pos hyt hgt⟩
+    0 < ∑ i ∈ s, y i * g i := by
+  have h1 : y t * g t ≤ ∑ i ∈ s, y i * g i :=
+    Finset.single_le_sum (fun i hi => mul_nonneg (hy i hi) (hg i hi)) ht
+  exact lt_of_lt_of_le (mul_pos hyt hgt) h1
 
 /-- Two disjoint translated pairs, each hitting the missing-cell set,
 force at least two missing cells.  This is the step that rules out a menu
@@ -93,6 +94,7 @@ def checkPattern (p : List Term) : Bool :=
   (0 < p.foldl (fun acc t =>
     if isStrictKind t.2.2.1 then acc + termCoeff t else acc) 0)
 
+set_option maxHeartbeats 0 in
 def farkasPatterns : List (List (Int × Nat × Nat × Nat × Nat × Nat × Nat)) := [
 [(-5,14,0,3,6,10,0),(-3,14,0,0,5,11,0),(-3,14,1,4,6,9,10),(-1,7,1,2,5,9,11),(-1,14,0,1,5,10,0),(1,7,2,2,0,0,0),(1,7,2,6,0,0,0),(1,7,2,7,0,0,0),(1,14,0,1,6,11,0),(3,14,0,3,5,8,0),(3,14,6,10,0,0,0),(3,14,7,4,0,0,0),(3,14,10,0,6,0,0),(5,14,2,8,0,0,0)],
 [(-5,17,0,0,5,11,0),(-1,17,0,4,6,8,0),(1,17,1,2,4,6,8),(1,17,2,2,0,0,0),(2,17,0,2,7,11,0),(2,17,2,5,0,0,0),(3,17,2,8,0,0,0),(3,17,2,9,0,0,0),(3,17,2,10,0,0,0),(4,17,0,3,5,7,0),(5,17,6,8,0,0,0),(5,17,7,3,0,0,0),(5,17,10,0,6,0,0)],
@@ -658,8 +660,9 @@ def farkasPatterns : List (List (Int × Nat × Nat × Nat × Nat × Nat × Nat))
 [(1,5,0,3,9,12,0),(1,5,0,4,7,9,0),(1,5,1,4,6,8,10),(1,5,2,3,0,0,0),(1,5,2,8,0,0,0),(1,5,6,10,0,0,0),(1,5,7,4,0,0,0),(1,5,11,6,12,0,0),(2,5,2,6,0,0,0)],
 ]
 
+set_option maxHeartbeats 0 in
 theorem all_farkas_patterns_valid :
-    farkasPatterns.all checkPattern = true := by
+    List.all farkasPatterns checkPattern = true := by
   decide +kernel
 
 #print axioms farkas_sound
