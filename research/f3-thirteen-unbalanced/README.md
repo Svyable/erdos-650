@@ -25,8 +25,11 @@ It examines 7,987 patterns. The (4,5,3) case is the reverse reflection and has t
 same count. No (3,6,3) pattern satisfies compatibility and the exact edge counts.
 
 Lean checks every one of the 116 local linear identities; it does not yet check
-the global enumeration, coordinate-to-rank glue for these strip sizes, or
-f3(13). In certificates that conclude equal left differences, the verifier
+the global enumeration or f3(13). The (3,5,4) coordinate-to-rank
+adapter is separately proved in `UnbalancedRankModel.lean`. The declaration
+`actual_unbalanced_packet` checks the ordered coordinates, enumerator membership,
+exact left/right counts, intra-cut gap injectivity, and cross-row compatibility.
+It uses the balanced #33 model and its count adapter specialized to (3,5,4). In certificates that conclude equal left differences, the verifier
 separately checks that the two edges really occur in each covered pattern.
 
 ## Reproduce
@@ -42,5 +45,6 @@ python3 -O replay.py
 
 Run the Lean command from the pinned Mathlib checkout. The 116 printed reports
 must each be a subset of propext, Classical.choice, Quot.sound. The replay
-uses only Python's standard library. The original open-2N problem is not
+uses only Python's standard library. The dedicated workflow also builds the
+pinned `Extremal` and `Regular` roots and checks the 17 adapter reports. The original open-2N problem is not
 addressed by this branch.
