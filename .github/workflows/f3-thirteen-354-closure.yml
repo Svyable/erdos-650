@@ -1,0 +1,72 @@
+name: Thirteen (3,5,4) dominance closure
+on:
+  push:
+    paths:
+      - 'research/f3-thirteen-354-closure/**'
+      - '.github/workflows/f3-thirteen-354-closure.yml'
+  pull_request:
+    paths:
+      - 'research/f3-thirteen-354-closure/**'
+      - '.github/workflows/f3-thirteen-354-closure.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-354-closure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - run: |
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          git rev-parse HEAD
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+      - name: Compile donors and exact theorem
+        working-directory: mathlib-pinned
+        run: |
+          set -euo pipefail
+          lake exe cache get Mathlib.Tactic Mathlib.Data.Finset.Sort Mathlib.Data.List.Nodup
+          w=$(mktemp -d)
+          trap 'rm -rf "$w"' EXIT
+          cp ../research/f3-twelve-extrema/Extremal.lean Extremal.lean
+          cp ../research/f3-twelve-actual/Regular.lean Regular.lean
+          cp ../research/f3-thirteen-unbalanced/UnbalancedRankModel.lean UnbalancedRankModel.lean
+          cp ../research/f3-thirteen-unbalanced/RegularReflectionCertificates.lean RegularReflectionCertificates.lean
+          cp ../research/f3-thirteen-354-closure/Data354.lean Data354.lean
+          cp ../research/f3-thirteen-354-closure/Closure354.lean Closure354.lean
+          lake env bash -euc '
+            set -o pipefail
+            w=$1
+            export LEAN_PATH="$w:${LEAN_PATH:-}"
+            lean -DwarningAsError=true -o "$w/Extremal.olean" Extremal.lean
+            lean -DwarningAsError=true -o "$w/Regular.olean" Regular.lean
+            lean -DwarningAsError=true -o "$w/UnbalancedRankModel.olean" UnbalancedRankModel.lean
+            lean -DwarningAsError=true -o "$w/RegularReflectionCertificates.olean" RegularReflectionCertificates.lean
+            lean -DwarningAsError=true -o "$w/Data354.olean" Data354.lean
+            time lean -DwarningAsError=true Closure354.lean | tee "$w/target.log"
+            grep -Fq "'\''Erdos650Twelve.Unbalanced354.geometry_354_impossible'\'' depends on axioms: [propext, Classical.choice, Quot.sound]" "$w/target.log"
+            if grep -Eq '\''sorryAx'\'' "$w/target.log"; then exit 1; fi
+          ' bash "$w"
+          if grep -nE '\bsorry\b|\badmit\b|\bnative_decide\b' \
+              ../research/f3-thirteen-354-closure/Data354.lean \
+              ../research/f3-thirteen-354-closure/Closure354.lean; then exit 1; fi
+      - name: Replay certificate independently
+        run: |
+          python3 research/f3-thirteen-354-closure/check354.py
+          python3 -O research/f3-thirteen-354-closure/check354.py
