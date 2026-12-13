@@ -1,0 +1,82 @@
+name: Open 3N mixed-middle anchor sieve
+on:
+  pull_request:
+    paths:
+      - 'research/f3-mixed-middle-anchor/**'
+      - 'research/f3-uniform-collision-glue/**'
+      - 'research/f3-pure-three-threshold/PureThreeCore.lean'
+      - '.github/workflows/f3-mixed-middle-anchor.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - run: |
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          echo "Source HEAD: $HEAD_SHA"
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Install pinned Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+      - name: Compile mixed-middle anchor adapters
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$PWD"
+          math="$root/mathlib-pinned"
+          w="$(mktemp -d)"
+          test "$(git -C "$math" rev-parse HEAD)" = 0df444a360eaa60ab8c11dca51a86af692955474
+          cp research/f3-uniform-collision-glue/*.lean "$w/"
+          cp research/f3-mixed-middle-anchor/*.lean "$w/"
+          cp research/f3-pure-three-threshold/PureThreeCore.lean "$w/"
+          mapfile -t modules < <(awk '/^import Mathlib\./{print $2}' "$w"/*.lean | sort -u)
+          (cd "$math" && lake exe cache get "${modules[@]}")
+          cd "$w"
+          export LEAN_PATH="$w:$math/.lake/build/lib/lean"
+          for l in "$math"/.lake/packages/*/.lake/build/lib/lean; do
+            export LEAN_PATH="$LEAN_PATH:$l"
+          done
+          pin=leanprover/lean4:v4.33.1
+          elan run "$pin" lean --version | grep -F 'version 4.33.1'
+          if grep -En '\b(sorry|admit|native_decide)\b|^[[:space:]]*(axiom|constant)[[:space:]]' *.lean; then exit 1; fi
+          for mod in PureThreeCore WindowGlue CollisionBound Apex MixedFinite MixedAnchor; do
+            elan run "$pin" lean -DwarningAsError=true -o "$mod.olean" "$mod.lean" 2>&1 | tee "$mod.log"
+          done
+          python3 - <<'PY'
+          import pathlib,re
+          wanted={
+              'WindowGlue':{'cut_spec','one_middle_triple','endpoint_gap','endpoint_inj','bands_card','regular_middle_glue'},
+              'CollisionBound':{'offPairs_card','fiber_total','collisions_total','cross_inj','cross_count','diff_fiber_le','selected_fiber_le_one','fiber_charge','collision_upper','convex_nat','collision_sieve'},
+              'Apex':{'pair_capacities','actual_middle_sieve'},
+              'MixedFinite':{'mixedCandidates_lengths','mixedCandidates14_s1','mixedCandidates14_s2','mixedCandidates15_s1','mixedCandidates16_s1','mem_mixedCandidates','profile_of_mem14_s1','profile_of_mem15_s1','profile_of_mem16_s1'},
+              'MixedAnchor':{'firstMiddle_spec','lastMiddle_spec','mixed_iff_first','mixed_iff_last','mixed_bounds','mixed_anchor_sieve','mixed_window_residual','fourteen_one_mixed_profile'}}
+          allowed={'propext','Classical.choice','Quot.sound'}
+          for mod,names in wanted.items():
+              rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",pathlib.Path(mod+'.log').read_text())
+              if len(rows)!=len(names) or {n.split('.')[-1] for n,_ in rows}!=names:
+                  raise SystemExit(('audit names',mod,rows))
+              for name,ax in rows:
+                  if not {a.strip() for a in ax.split(',') if a.strip()}<=allowed:
+                      raise SystemExit(('axiom violation',name,ax))
+              print(mod,'STANDARD_ONLY',len(rows))
+          PY
+          python3 "$root/research/f3-mixed-middle-anchor/replay.py"
+          python3 -O "$root/research/f3-mixed-middle-anchor/replay.py"
+          echo MIXED_ANCHOR_EXIT=0
