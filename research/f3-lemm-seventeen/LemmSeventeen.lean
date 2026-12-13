@@ -33,7 +33,7 @@ theorem row_check : ∀ p ∈ rows,
 /-- A checked first multiple and two endpoint inequalities exhaust all
 multiples in the open window. No enumeration up to the origin is needed. -/
 theorem exhaust_three {a d x N y : ℕ}
-    (ha : 0<a) (hd : d≤a) (hfirst : a ∣ x+d)
+    (_ha : 0<a) (hd : d≤a) (hfirst : a ∣ x+d)
     (hnext : 3*N≤d+3*a) (hlo : x<y) (hhi : y<x+3*N)
     (hy : a∣y) :
     y-x=d ∨ y-x=d+a ∨ y-x=d+2*a := by
@@ -70,27 +70,33 @@ theorem cover_offsets {a y : ℕ} (ha : a∈labels)
   · rw [he]; exact h1
   · rw [he]; exact h2
 
-/-- Exact upper bound on the canonical real-endpoint matching predicate. -/
-theorem good17_le16 {r : ℕ} (h : Good 17 r) : r≤16 := by
+/-- Keep origin and the finite target opaque during elaboration. -/
+private theorem good_le_of_offset_cover {m N X : ℕ} {A G : Finset ℕ}
+    (hA : A ⊆ Finset.Icc 1 N) (hm : A.card = m) (hX : 1 ≤ X)
+    (cover : ∀ a ∈ A, ∀ b : ℕ, X < b → b < X+3*N → a∣b → b-X∈G)
+    {r : ℕ} (h : Good m r) : r ≤ G.card := by
   classical
-  have hx : (1 : ℝ)≤(origin : ℝ) := by
-    exact_mod_cast (show 1≤origin by decide +kernel)
-  obtain ⟨a,b,_,hb,hm,hi,hdiv⟩ :=
-    h scale labels labels_subset labels_card (origin : ℝ) hx
-  have hlo (i : Fin r) : origin<b i := by
-    exact_mod_cast (hi i).1
-  have hhi (i : Fin r) : b i<origin+3*scale := by
-    exact_mod_cast (hi i).2
-  let f : Fin r → (marks : Set ℕ) := fun i =>
-    ⟨b i-origin, cover_offsets (hm i) (hlo i) (hhi i) (hdiv i)⟩
+  have hx : (1 : ℝ) ≤ (X : ℝ) := by exact_mod_cast hX
+  obtain ⟨a,b,_,hb,ha,hw,hd⟩ := h N A hA hm (X : ℝ) hx
+  have hlo (i : Fin r) : X < b i := by exact_mod_cast (hw i).1
+  have hhi (i : Fin r) : b i < X+3*N := by exact_mod_cast (hw i).2
+  let f : Fin r → G := fun i => ⟨b i-X,cover (a i) (ha i) (b i) (hlo i) (hhi i) (hd i)⟩
   have hf : Function.Injective f := by
     intro i j hij
-    have he : b i-origin=b j-origin := congrArg Subtype.val hij
+    have he : (f i).val = (f j).val := congrArg Subtype.val hij
+    change b i-X = b j-X at he
     have hi' := hlo i
     have hj' := hlo j
     exact hb (by omega)
   have hcard := Fintype.card_le_of_injective f hf
-  simpa only [Fintype.card_fin, Fintype.card_coe, marks_card] using hcard
+  simpa using hcard
+
+theorem good17_le16 {r : ℕ} (h : Good 17 r) : r≤16 := by
+  have hX : 1 ≤ origin := by decide +kernel
+  have hc := good_le_of_offset_cover labels_subset labels_card hX
+    (G := marks) (fun _ ha _ hlo hhi hd => cover_offsets ha hlo hhi hd) h
+  rw [marks_card] at hc
+  exact hc
 
 theorem f3_17_le_16 : f3 17≤16 := by
   unfold f3
