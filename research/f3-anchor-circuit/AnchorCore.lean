@@ -12,17 +12,17 @@ theorem triple_split {a b p : ℤ} (h : ¬ a ∣ 2*b) :
   have h01 (h0 : a ∣ p) (h1 : a ∣ p+b) : False := by
     have hb : a ∣ b := by
       have hh := Int.dvd_sub h1 h0
-      convert hh using 1 <;> ring
+      convert hh using 1; ring
     exact h (by simpa [two_mul] using Int.dvd_add hb hb)
   have h12 (h1 : a ∣ p+b) (h2 : a ∣ p+2*b) : False := by
     have hb : a ∣ b := by
       have hh := Int.dvd_sub h2 h1
-      convert hh using 1 <;> ring
+      convert hh using 1; ring
     exact h (by simpa [two_mul] using Int.dvd_add hb hb)
   have h02 (h0 : a ∣ p) (h2 : a ∣ p+2*b) : False := by
     apply h
     have hh := Int.dvd_sub h2 h0
-    convert hh using 1 <;> ring
+    convert hh using 1; ring
   by_cases h0 : a ∣ p <;> by_cases h1 : a ∣ p+b <;> by_cases h2 : a ∣ p+2*b
   all_goals first | exact False.elim (h01 h0 h1) | exact False.elim (h12 h1 h2) |
     exact False.elim (h02 h0 h2) | exact Or.inl ⟨h0,h1⟩ |
@@ -33,7 +33,7 @@ theorem no_half_triangle {a u v w : ℤ} (h : ¬ a ∣ v-u)
     (huw : a ∣ u+w) (hvw : a ∣ v+w) : False := by
   apply h
   have hh := Int.dvd_sub hvw huw
-  convert hh using 1 <;> ring
+  convert hh using 1; ring
 
 /-- A bound on the number of possible quotient codes for commensurate
 labels when the anchor menu has M marks. -/
