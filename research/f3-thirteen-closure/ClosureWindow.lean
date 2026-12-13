@@ -38,8 +38,10 @@ theorem excl354 {L M R : Finset ℤ} {E F : Finset Edge}
         layer354_0
       unfold layer354_0
       simp
-    · intro i _
-      simp [frontOf]
+    · intro i hi
+      have h0 : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0].getD i 0 = 0 := by
+        interval_cases i <;> rfl
+      simp [frontOf, h0]
   · decide
   · intro p hp
     cases hp
@@ -69,6 +71,7 @@ theorem excl354 {L M R : Finset ℤ} {E F : Finset Edge}
   · intro t ht
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
     rcases ht with rfl | rfl | rfl | rfl | rfl <;>
+      show rows _ ∈ genRow 3 8 _ (List.range _) 12 <;>
       rw [← genRow354_eq] <;> exact hgen _
   · intro t ht
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
@@ -78,8 +81,10 @@ theorem excl354 {L M R : Finset ℤ} {E F : Finset Edge}
     have hgen_t : rows t ∈ genRow 3 8 t (List.range t) 12 := by
       rw [← genRow354_eq]; exact hgen t
     exact (genRow_bounds hgen_t p hpt).2.2.2.1
-  · exact hleft
-  · exact hright
+  · show leftCount 3 [] + leftCount 3 ([3, 4, 5, 6, 7].flatMap rows) = 13
+    exact hleft
+  · show rightCount 8 [] + rightCount 8 ([3, 4, 5, 6, 7].flatMap rows) = 13
+    exact hright
   · intro p hp q hq hpq
     exact hcompat p hp q hq hpq
   · intro P hP
