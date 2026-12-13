@@ -1,0 +1,66 @@
+name: Middle-six dominance certificate
+on:
+  push:
+    paths:
+      - 'research/f3-middle-six-dominance/**'
+      - '.github/workflows/f3-middle-six-dominance.yml'
+  pull_request:
+    paths:
+      - 'research/f3-middle-six-dominance/**'
+      - '.github/workflows/f3-middle-six-dominance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-middle-six:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - run: |
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          git rev-parse HEAD
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+      - name: Compile pinned donors and exact theorem
+        working-directory: mathlib-pinned
+        run: |
+          set -euo pipefail
+          lake exe cache get Mathlib.Tactic Mathlib.Data.Finset.Sort Mathlib.Data.List.Nodup
+          w=$(mktemp -d)
+          trap 'rm -rf "$w"' EXIT
+          cp ../research/f3-twelve-extrema/Extremal.lean Extremal.lean
+          cp ../research/f3-twelve-actual/Regular.lean Regular.lean
+          cp ../research/f3-thirteen-unbalanced/MiddleSixModel.lean MiddleSixModel.lean
+          cp ../research/f3-thirteen-unbalanced/Frontier.lean Frontier.lean
+          cp ../research/f3-middle-six-dominance/Dominance.lean Dominance.lean
+          lake env bash -euc '
+            set -o pipefail
+            w=$1
+            export LEAN_PATH="$w:${LEAN_PATH:-}"
+            lean -DwarningAsError=true -o "$w/Extremal.olean" Extremal.lean
+            lean -DwarningAsError=true -o "$w/Regular.olean" Regular.lean
+            lean -DwarningAsError=true -o "$w/MiddleSixModel.olean" MiddleSixModel.lean
+            lean -DwarningAsError=true -o "$w/Frontier.olean" Frontier.lean
+            lean -DwarningAsError=true Dominance.lean | tee "$w/target.log"
+            python3 ../research/f3-middle-six-dominance/audit.py "$w/target.log"
+          ' bash "$w"
+      - name: Replay certificate independently
+        run: |
+          python3 research/f3-middle-six-dominance/replay.py
+          python3 -O research/f3-middle-six-dominance/replay.py
