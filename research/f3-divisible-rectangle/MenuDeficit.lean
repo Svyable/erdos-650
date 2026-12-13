@@ -296,7 +296,9 @@ theorem middle_menu_budget {S G : Finset ℤ} {k N a : ℤ}
   have hmR := Nat.mul_le_mul_left y hz
   have hts : t-1+1=t := Nat.sub_add_cancel htpos
   have heR : y*(t-1)+y=y*t := by
-    rw [←Nat.mul_one y,←Nat.mul_add,hts]
+    calc
+      y*(t-1)+y = y*(t-1)+y*1 := by rw [Nat.mul_one]
+      _ = y*t := by rw [←Nat.mul_add,hts]
   have hmR' := Nat.mul_le_mul_right (t-1) ht
   change S.card+t*t≤L.card*M.card ∧ S.card+(t+1)*(t-1)≤M.card*R.card
   omega
@@ -331,8 +333,8 @@ theorem fourteen_no_four_middle {S G : Finset ℤ} {k N a : ℤ}
   have haT : a∈T := Finset.mem_erase.mpr ⟨by omega,ha⟩
   have hTcard : 13≤T.card := by
     by_cases hmem : N∈S
-    · rw [show T=S.erase N by rfl,Finset.card_erase_of_mem hmem,hS]; decide
-    · rw [show T=S.erase N by rfl,Finset.erase_eq_of_notMem hmem,hS]; decide
+    · simp [T,Finset.card_erase_of_mem hmem,hS]
+    · simp [T,Finset.erase_eq_of_notMem hmem,hS]
   obtain ⟨h₁,h₂⟩ := middle_menu_budget hT hN hreg haT 3 (by decide) (by omega)
   have hs := (cut_partition G k N hN).2
   let l := (Lcut G k N).card
