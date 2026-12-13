@@ -42,7 +42,13 @@ jobs:
           sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
           "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+      - uses: actions/cache@v4
+        id: olean-cache
+        with:
+          path: oleans
+          key: oleans354-${{ matrix.shard }}-${{ hashFiles('research/f3-thirteen-354-closure/Data354.lean', 'research/f3-thirteen-354-closure/Core354.lean', 'research/f3-thirteen-354-closure/Check354Part*.lean', 'research/f3-twelve-extrema/Extremal.lean', 'research/f3-twelve-actual/Regular.lean', 'research/f3-thirteen-unbalanced/UnbalancedRankModel.lean', 'research/f3-thirteen-unbalanced/RegularReflectionCertificates.lean') }}
       - name: Compile donors, core, and shard parts
+        if: steps.olean-cache.outputs.cache-hit != 'true'
         working-directory: mathlib-pinned
         run: |
           set -euo pipefail
