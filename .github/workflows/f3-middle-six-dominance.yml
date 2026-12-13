@@ -44,14 +44,19 @@ jobs:
           lake exe cache get Mathlib.Tactic Mathlib.Data.Finset.Sort Mathlib.Data.List.Nodup
           w=$(mktemp -d)
           trap 'rm -rf "$w"' EXIT
+          cp ../research/f3-twelve-extrema/Extremal.lean Extremal.lean
+          cp ../research/f3-twelve-actual/Regular.lean Regular.lean
+          cp ../research/f3-thirteen-unbalanced/MiddleSixModel.lean MiddleSixModel.lean
+          cp ../research/f3-thirteen-unbalanced/Frontier.lean Frontier.lean
+          cp ../research/f3-middle-six-dominance/Dominance.lean Dominance.lean
           lake env bash -euc '
             w=$1
             export LEAN_PATH="$w:${LEAN_PATH:-}"
-            lean -DwarningAsError=true -o "$w/Extremal.olean" ../research/f3-twelve-extrema/Extremal.lean
-            lean -DwarningAsError=true -o "$w/Regular.olean" ../research/f3-twelve-actual/Regular.lean
-            lean -DwarningAsError=true -o "$w/MiddleSixModel.olean" ../research/f3-thirteen-unbalanced/MiddleSixModel.lean
-            lean -DwarningAsError=true -o "$w/Frontier.olean" ../research/f3-thirteen-unbalanced/Frontier.lean
-            lean -DwarningAsError=true ../research/f3-middle-six-dominance/Dominance.lean | tee "$w/target.log"
+            lean -DwarningAsError=true -o "$w/Extremal.olean" Extremal.lean
+            lean -DwarningAsError=true -o "$w/Regular.olean" Regular.lean
+            lean -DwarningAsError=true -o "$w/MiddleSixModel.olean" MiddleSixModel.lean
+            lean -DwarningAsError=true -o "$w/Frontier.olean" Frontier.lean
+            lean -DwarningAsError=true Dominance.lean | tee "$w/target.log"
             python3 ../research/f3-middle-six-dominance/audit.py "$w/target.log"
           ' bash "$w"
       - name: Replay certificate independently
