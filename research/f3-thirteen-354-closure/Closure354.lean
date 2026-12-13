@@ -323,7 +323,7 @@ theorem no_packet {x : Nat → ℤ} {rows : Nat → List Triple}
     · intro p hp
       have hmem := hPmem p hp
       simp only [List.mem_append] at hmem
-      rcases hmem with h | h | h | h | h
+      rcases hmem with (((h | h) | h) | h) | h
       · exact le_of_lt (hb3.2.2 p h).2.2
       · exact le_of_lt (hb4.2.2 p h).2.2
       · exact le_of_lt (hb5.2.2 p h).2.2
@@ -354,7 +354,7 @@ theorem no_packet {x : Nat → ℤ} {rows : Nat → List Triple}
     (step 3 (by decide) [] (by simp) (by simp)).1
     (by simpa using (step 3 (by decide) [] (by simp) (by simp)).2.2)
   obtain ⟨s2, hmem2, hcov2⟩ := advance_sound check_layer1 hmem1 (by decide) (hgen 4)
-    hcov1 (by simp only [leftCount_append, rightCount_append]; omega)
+    hcov1 (by simp only [List.nil_append, leftCount_append, rightCount_append]; omega)
     (step 4 (by decide) (rows 3) (by intro p hp; simp [hp]) (by
       intro p hp; rw [hcenter 3 p hp]; decide)).2.1
     (step 4 (by decide) (rows 3) (by intro p hp; simp [hp]) (by
@@ -362,7 +362,7 @@ theorem no_packet {x : Nat → ℤ} {rows : Nat → List Triple}
     (step 4 (by decide) (rows 3) (by intro p hp; simp [hp]) (by
       intro p hp; rw [hcenter 3 p hp]; decide)).2.2
   obtain ⟨s3, hmem3, hcov3⟩ := advance_sound check_layer2 hmem2 (by decide) (hgen 5)
-    hcov2 (by simp only [leftCount_append, rightCount_append]; omega)
+    hcov2 (by simp only [List.nil_append, leftCount_append, rightCount_append]; omega)
     (step 5 (by decide) (rows 3 ++ rows 4) (by
       intro p hp; rcases List.mem_append.mp hp with h | h <;> simp [h]) (by
       intro p hp; rcases List.mem_append.mp hp with h | h <;>
@@ -376,72 +376,72 @@ theorem no_packet {x : Nat → ℤ} {rows : Nat → List Triple}
       intro p hp; rcases List.mem_append.mp hp with h | h <;>
         rw [hcenter _ p h] <;> decide)).2.2
   obtain ⟨s4, hmem4, hcov4⟩ := advance_sound check_layer3 hmem3 (by decide) (hgen 6)
-    hcov3 (by simp only [leftCount_append, rightCount_append]; omega)
+    hcov3 (by simp only [List.nil_append, leftCount_append, rightCount_append]; omega)
     (step 6 (by decide) ((rows 3 ++ rows 4) ++ rows 5) (by
       intro p hp
       simp only [List.mem_append] at hp ⊢
-      rcases hp with h | h | h
+      rcases hp with (h | h) | h
       · exact Or.inl (Or.inl (Or.inl (Or.inl h)))
       · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
-      · exact Or.inl (Or.inl (Or.inr h))) (by
+      · exact Or.inl (Or.inl (Or.inr h)))) (by
       intro p hp
       simp only [List.mem_append] at hp
-      rcases hp with h | h | h <;> rw [hcenter _ p h] <;> decide)).2.1
+      rcases hp with (h | h) | h <;> rw [hcenter _ p h] <;> decide)).2.1
     (step 6 (by decide) ((rows 3 ++ rows 4) ++ rows 5) (by
       intro p hp
       simp only [List.mem_append] at hp ⊢
-      rcases hp with h | h | h
+      rcases hp with (h | h) | h
       · exact Or.inl (Or.inl (Or.inl (Or.inl h)))
       · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
-      · exact Or.inl (Or.inl (Or.inr h))) (by
+      · exact Or.inl (Or.inl (Or.inr h)))) (by
       intro p hp
       simp only [List.mem_append] at hp
-      rcases hp with h | h | h <;> rw [hcenter _ p h] <;> decide)).1
+      rcases hp with (h | h) | h <;> rw [hcenter _ p h] <;> decide)).1
     (step 6 (by decide) ((rows 3 ++ rows 4) ++ rows 5) (by
       intro p hp
       simp only [List.mem_append] at hp ⊢
-      rcases hp with h | h | h
+      rcases hp with (h | h) | h
       · exact Or.inl (Or.inl (Or.inl (Or.inl h)))
       · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
-      · exact Or.inl (Or.inl (Or.inr h))) (by
+      · exact Or.inl (Or.inl (Or.inr h)))) (by
       intro p hp
       simp only [List.mem_append] at hp
-      rcases hp with h | h | h <;> rw [hcenter _ p h] <;> decide)).2.2
+      rcases hp with (h | h) | h <;> rw [hcenter _ p h] <;> decide)).2.2
   obtain ⟨s5, hmem5, -⟩ := advance_sound check_layer4 hmem4 (by decide) (hgen 7)
-    hcov4 (by simp only [leftCount_append, rightCount_append]; omega)
+    hcov4 (by simp only [List.nil_append, leftCount_append, rightCount_append]; omega)
     (step 7 (by decide) (((rows 3 ++ rows 4) ++ rows 5) ++ rows 6) (by
       intro p hp
       simp only [List.mem_append] at hp ⊢
-      rcases hp with h | h | h | h
+      rcases hp with ((h | h) | h) | h
       · exact Or.inl (Or.inl (Or.inl (Or.inl h)))
       · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
       · exact Or.inl (Or.inl (Or.inr h))
-      · exact Or.inl (Or.inr h))) (by
+      · exact Or.inl (Or.inr h)))) (by
       intro p hp
       simp only [List.mem_append] at hp
-      rcases hp with h | h | h | h <;> rw [hcenter _ p h] <;> decide)).2.1
+      rcases hp with ((h | h) | h) | h <;> rw [hcenter _ p h] <;> decide)).2.1
     (step 7 (by decide) (((rows 3 ++ rows 4) ++ rows 5) ++ rows 6) (by
       intro p hp
       simp only [List.mem_append] at hp ⊢
-      rcases hp with h | h | h | h
+      rcases hp with ((h | h) | h) | h
       · exact Or.inl (Or.inl (Or.inl (Or.inl h)))
       · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
       · exact Or.inl (Or.inl (Or.inr h))
-      · exact Or.inl (Or.inr h))) (by
+      · exact Or.inl (Or.inr h)))) (by
       intro p hp
       simp only [List.mem_append] at hp
-      rcases hp with h | h | h | h <;> rw [hcenter _ p h] <;> decide)).1
+      rcases hp with ((h | h) | h) | h <;> rw [hcenter _ p h] <;> decide)).1
     (step 7 (by decide) (((rows 3 ++ rows 4) ++ rows 5) ++ rows 6) (by
       intro p hp
       simp only [List.mem_append] at hp ⊢
-      rcases hp with h | h | h | h
+      rcases hp with ((h | h) | h) | h
       · exact Or.inl (Or.inl (Or.inl (Or.inl h)))
       · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
       · exact Or.inl (Or.inl (Or.inr h))
-      · exact Or.inl (Or.inr h))) (by
+      · exact Or.inl (Or.inr h)))) (by
       intro p hp
       simp only [List.mem_append] at hp
-      rcases hp with h | h | h | h <;> rw [hcenter _ p h] <;> decide)).2.2
+      rcases hp with ((h | h) | h) | h <;> rw [hcenter _ p h] <;> decide)).2.2
   obtain ⟨g, hg, -⟩ := hmem5
   simp [layer5] at hg
 
