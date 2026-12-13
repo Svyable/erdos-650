@@ -1,5 +1,7 @@
 import WindowGlue
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Push
@@ -30,16 +32,20 @@ theorem offPairs_card (E : Finset Cell) :
       obtain ⟨hp,h⟩ := Finset.mem_filter.mp hp
       exact Finset.mem_image.mpr ⟨p.1,(Finset.mem_product.mp hp).1,Prod.ext rfl h⟩
     · intro hp
-      obtain ⟨p,hp,rfl⟩ := Finset.mem_image.mp hp
-      exact Finset.mem_filter.mpr ⟨Finset.mem_product.mpr ⟨hp,hp⟩,rfl⟩
+      obtain ⟨u,hu,he⟩ := Finset.mem_image.mp hp
+      rw [← he]
+      exact Finset.mem_filter.mpr ⟨Finset.mem_product.mpr ⟨hu,hu⟩,rfl⟩
   have h := Finset.card_filter_add_card_filter_not (s := E ×ˢ E) (fun p => p.1=p.2)
   rw [heq,Finset.card_image_of_injective _ (fun _ _ hp => congrArg Prod.fst hp),
     Finset.card_product] at h
   change E.card+(offPairs E).card=E.card*E.card at h
   by_cases hz : E.card=0
-  · omega
+  · simp [hz] at h ⊢
+    exact h
   have hmul : E.card*(E.card-1)+E.card=E.card*E.card := by
-    rw [← Nat.mul_succ, Nat.sub_add_cancel (show 1≤E.card by omega)]
+    calc
+      E.card*(E.card-1)+E.card = E.card*((E.card-1)+1) := by rw [Nat.mul_add,Nat.mul_one]
+      _ = E.card*E.card := by rw [Nat.sub_add_cancel (show 1≤E.card by omega)]
   omega
 
 theorem fiber_total (E : Finset Cell) (f : Cell → ℤ) (I : Finset ℤ)
@@ -92,7 +98,11 @@ theorem cross_count {E : Finset Cell} {L R : Finset ℤ}
       ⟨Finset.mem_product.mpr ⟨ha,hd⟩,Finset.mem_product.mpr ⟨hc,hb⟩⟩,?_,?_⟩
     · intro he
       change (a,d)=(c,b) at he
-      exact hne (Prod.ext (congrArg Prod.fst he) (congrArg Prod.snd he).symm)
+      have h₁ : a=c := congrArg Prod.fst he
+      have h₂ : d=b := congrArg Prod.snd he
+      apply hne
+      change (a,b)=(c,d)
+      exact Prod.ext h₁ h₂.symm
     · change d-a=b-c
       omega
   · exact cross_inj.injOn
