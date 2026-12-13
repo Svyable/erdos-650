@@ -46,14 +46,17 @@ theorem firstMiddle_spec {k N a : ℤ}
       k + N < firstMiddle k N a + a ∧ firstMiddle k N a + a < k + 3 * N ∧
       a ∣ firstMiddle k N a + a := by
   obtain ⟨hdvd, hle, hlt, hhi⟩ := cut_spec (k + N) a ha.1
+  have ha0 : 0 < a := ha.1
+  have haN : a ≤ N := ha.2
   have hfirst : firstMiddle k N a = lower (k + N) a + a := rfl
+  have hupper : upper (k + N) a = lower (k + N) a + a := rfl
   have hdvd_first : a ∣ firstMiddle k N a := by
     rw [hfirst]; exact Int.dvd_add hdvd (dvd_refl a)
   have hright : firstMiddle k N a + a < k + 3 * N := by
     by_contra! hbad
     have hae : a = N := by omega
     have hfe : firstMiddle k N a = k + 2 * N := by omega
-    have hd : N ∣ k + 2 * N := by simpa [hae, hfe] using hdvd_first
+    have hd : N ∣ k + 2 * N := by subst hae; simpa [hfe] using hdvd_first
     have hdk : N ∣ k := by
       have h := Int.dvd_sub hd (show N ∣ 2 * N from dvd_mul_left _ _)
       simpa using h
@@ -71,13 +74,15 @@ theorem lastMiddle_spec {k N a : ℤ}
       k + 2 * N < lastMiddle k N a + a ∧ lastMiddle k N a + a < k + 3 * N ∧
       a ∣ lastMiddle k N a + a := by
   obtain ⟨hdvd, hle, hlt, hhi⟩ := cut_spec (k + 2 * N) a ha.1
+  have ha0 : 0 < a := ha.1
+  have haN : a ≤ N := ha.2
   have hlast : lastMiddle k N a = lower (k + 2 * N) a := rfl
   have hupper : upper (k + 2 * N) a = lastMiddle k N a + a := rfl
   have hright : lastMiddle k N a + a < k + 3 * N := by
     by_contra! hbad
     have hae : a = N := by omega
     have hle' : lastMiddle k N a = k + 2 * N := by omega
-    have hd : N ∣ k + 2 * N := by simpa [hae, hle'] using hdvd
+    have hd : N ∣ k + 2 * N := by subst hae; simpa [← hlast, hle'] using hdvd
     have hdk : N ∣ k := by
       have h := Int.dvd_sub hd (show N ∣ 2 * N from dvd_mul_left _ _)
       simpa using h
@@ -105,7 +110,7 @@ theorem firstMiddle_le_of_middle {k N a u : ℤ}
   · have : 0 ≤ a * c := mul_nonneg (le_of_lt ha.1) hc0
     omega
   · by_cases hc1 : c = 0
-    · left; omega
+    · left; rw [hc1] at hstep; simp at hstep; omega
     · right
       have hc2 : 1 ≤ c := by omega
       have : a ≤ a * c := by nlinarith [ha.1]
@@ -127,7 +132,7 @@ theorem le_lastMiddle_of_middle {k N a u : ℤ}
   · have : 0 ≤ a * c := mul_nonneg (le_of_lt ha.1) hc0
     omega
   · by_cases hc1 : c = 0
-    · left; omega
+    · left; rw [hc1] at hstep; simp at hstep; omega
     · right
       have hc2 : 1 ≤ c := by omega
       have : a ≤ a * c := by nlinarith [ha.1]
@@ -193,9 +198,10 @@ theorem mixed_bounds {k N a : ℤ}
   have hsecond := (mixed_iff_first ha hreg).mp hmix
   have hpenult := (mixed_iff_last ha hreg).mp hmix
   obtain ⟨h1, h2, h3, h4, h5, -⟩ := firstMiddle_spec ha hreg
-  obtain ⟨g1, g2, g3, -⟩ := lastMiddle_spec ha hreg
-  obtain ⟨-, hle⟩ := le_lastMiddle_of_middle ha hreg hsecond
+  obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9⟩ := lastMiddle_spec ha hreg
+  obtain ⟨hle, -⟩ := le_lastMiddle_of_middle ha hreg hsecond
     (Int.dvd_add h3 (dvd_refl a))
+  have ha0 : 0 < a := ha.1
   refine ⟨by omega, by omega, by omega, by omega, by omega, hle, by omega⟩
 
 theorem leftCell_inj (k N : ℤ) : Function.Injective (leftCell k N) := by
@@ -375,7 +381,7 @@ theorem mixed_anchor_sieve {S G U X : Finset ℤ} {k N : ℤ}
         exact Finset.mem_inter.mpr
           ⟨Finset.mem_image.mpr ⟨a, haS, rfl⟩, memM haS f7 hy f9⟩
       · apply Finset.mem_union_left
-        exact memR haS (by omega) f8 f9
+        exact memR haS (show k + 2 * N < firstMiddle k N a + a by omega) f8 f9
   have hELsum : ∀ e ∈ EL, sumKey e ∈ T := by
     intro e he
     obtain ⟨a, haS, rfl⟩ := Finset.mem_image.mp he
@@ -392,7 +398,9 @@ theorem mixed_anchor_sieve {S G U X : Finset ℤ} {k N : ℤ}
     have : a = b := by omega
     rw [this]
   obtain ⟨hL1, hL2, hL3⟩ := pair_capacities hELsub hELsum
-  rw [hELcard, hR'card, hTcard] at hL1 hL2 hL3
+  rw [hELcard, hR'card] at hL1
+  rw [hELcard, hTcard] at hL2
+  rw [hELcard, hR'card, hTcard] at hL3
   have hLsieve : ∀ t : ℕ, 2 * t * S.card ≤
       min L.card (R.card + (secondSet S G k N).card) *
         (L.card * (R.card + (secondSet S G k N).card) - S.card) +
@@ -439,7 +447,9 @@ theorem mixed_anchor_sieve {S G U X : Finset ℤ} {k N : ℤ}
     have : a = b := by omega
     rw [this]
   obtain ⟨hR1, hR2, hR3⟩ := pair_capacities hERsub hERsum
-  rw [hERcard, hL'card, hTcard] at hR1 hR2 hR3
+  rw [hERcard, hL'card] at hR1
+  rw [hERcard, hL'card, hTcard] at hR2
+  rw [hERcard, hTcard] at hR3
   have hRsieve : ∀ t : ℕ, 2 * t * S.card ≤
       min (L.card + (penultSet S G k N).card) R.card *
         ((L.card + (penultSet S G k N).card) * R.card - S.card) +
