@@ -560,11 +560,13 @@ def emit(outdir, witnesses, selected, reqs):
                 n1 = bit_index[1728 + (i * 12 + j)]
                 n2 = bit_index[1728 + (v * 12 + w)]
                 lines.append(
-                    "obtain ⟨p, hp, hp1, hp2⟩ := "
+                    f"obtain ⟨p, hp, hp1, hp2⟩ : ∃ q ∈ P, q.1 = {i} ∧ "
+                    f"q.2.1 = {j} := "
                     f"exists_leftEdge_of_compressHit {n1} hbounds (by decide) "
                     "(by decide) hsub' (by decide) (by decide) (by decide)")
                 lines.append(
-                    "obtain ⟨q, hq, hq1, hq2⟩ := "
+                    f"obtain ⟨q, hq, hq1, hq2⟩ : ∃ q ∈ P, q.1 = {v} ∧ "
+                    f"q.2.1 = {w} := "
                     f"exists_leftEdge_of_compressHit {n2} hbounds (by decide) "
                     "(by decide) hsub' (by decide) (by decide) (by decide)")
                 lines.append(
@@ -580,11 +582,13 @@ def emit(outdir, witnesses, selected, reqs):
                 n1 = bit_index[1872 + (i * 12 + j)]
                 n2 = bit_index[1872 + (v * 12 + w)]
                 lines.append(
-                    "obtain ⟨p, hp, hp1, hp2⟩ := "
+                    f"obtain ⟨p, hp, hp1, hp2⟩ : ∃ q ∈ P, q.2.1 = {i} ∧ "
+                    f"q.2.2 = {j} := "
                     f"exists_rightEdge_of_compressHit {n1} hbounds (by decide) "
                     "(by decide) hsub' (by decide) (by decide) (by decide)")
                 lines.append(
-                    "obtain ⟨q, hq, hq1, hq2⟩ := "
+                    f"obtain ⟨q, hq, hq1, hq2⟩ : ∃ q ∈ P, q.2.1 = {v} ∧ "
+                    f"q.2.2 = {w} := "
                     f"exists_rightEdge_of_compressHit {n2} hbounds (by decide) "
                     "(by decide) hsub' (by decide) (by decide) (by decide)")
                 lines.append(
