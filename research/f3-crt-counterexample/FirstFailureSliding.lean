@@ -5,6 +5,7 @@ import Mathlib.Data.Finset.Card
 import Mathlib.Data.Finset.Image
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.ByContra
 
 set_option autoImplicit false
 set_option warningAsError true
@@ -168,7 +169,7 @@ theorem dual_owner_cut {α β : Type*} [DecidableEq α] [DecidableEq β]
     obtain ⟨a,ha,htm⟩ := Finset.mem_biUnion.mp (hT ht)
     have haO : a∈O := mem_owners.mpr ⟨ha,t,ht,htm⟩
     intro he
-    have haB : a∈B := he ▸ ha
+    have haB : a∈B := by rw [he]; exact ha
     exact (Finset.mem_sdiff.mp haB).2 haO
   have hsub : B.biUnion menu⊆(A.biUnion menu)\T := by
     intro t ht
