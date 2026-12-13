@@ -32,8 +32,10 @@ theorem excl354 {L M R : Finset ℤ} {E F : Finset Edge}
     Erdos650Twelve.UnbalancedRank.actual_unbalanced_packet h hL hM hR hE hF
   apply false_of_checkSteps cfg354 rows [3, 4, 5, 6, 7] steps354 layer354_0 []
     checkSteps354
-  · refine ⟨(0, 0, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 0), ?_, rfl, rfl, ?_, rfl⟩
-    · show (0, 0, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 0) ∈ layer354_0
+  · refine ⟨(0, 0, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 0, 5445847423328601499764522166702896582657),
+      ?_, rfl, rfl, ?_, rfl, by decide⟩
+    · show (0, 0, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 0, 5445847423328601499764522166702896582657) ∈
+        layer354_0
       unfold layer354_0
       simp
     · intro i _
@@ -43,11 +45,22 @@ theorem excl354 {L M R : Finset ℤ} {E F : Finset Edge}
     cases hp
   · decide
   · show StepsFor cfg354 [3, 4, 5, 6, 7]
-      [(4, rowsD354_3, layer354_1), (3, rowsD354_4, layer354_2),
-       (2, rowsD354_5, layer354_3), (1, rowsD354_6, layer354_4),
-       (0, rowsD354_7, layer354_5)]
-    refine ⟨rfl, fun Q hQ => ?_, rfl, fun Q hQ => ?_, rfl, fun Q hQ => ?_,
-      rfl, fun Q hQ => ?_, rfl, fun Q hQ => ?_, trivial⟩
+      [(4, rowsD354_3, layer354_1, layerGroups354_1),
+       (3, rowsD354_4, layer354_2, layerGroups354_2),
+       (2, rowsD354_5, layer354_3, layerGroups354_3),
+       (1, rowsD354_6, layer354_4, layerGroups354_4),
+       (0, rowsD354_7, layer354_5, layerGroups354_5)]
+    refine ⟨rfl, fun Q hQ => ?_,
+      fun g hg u hu => List.mem_flatMap.mpr ⟨g, hg, hu⟩, layer354_1_bad,
+      rfl, fun Q hQ => ?_,
+      fun g hg u hu => List.mem_flatMap.mpr ⟨g, hg, hu⟩, layer354_2_bad,
+      rfl, fun Q hQ => ?_,
+      fun g hg u hu => List.mem_flatMap.mpr ⟨g, hg, hu⟩, layer354_3_bad,
+      rfl, fun Q hQ => ?_,
+      fun g hg u hu => List.mem_flatMap.mpr ⟨g, hg, hu⟩, layer354_4_bad,
+      rfl, fun Q hQ => ?_,
+      fun g hg u hu => List.mem_flatMap.mpr ⟨g, hg, hu⟩, layer354_5_bad,
+      trivial⟩
     · rw [rowsD354_3_eq]; exact List.mem_map.mpr ⟨Q, hQ, rfl⟩
     · rw [rowsD354_4_eq]; exact List.mem_map.mpr ⟨Q, hQ, rfl⟩
     · rw [rowsD354_5_eq]; exact List.mem_map.mpr ⟨Q, hQ, rfl⟩
@@ -60,6 +73,11 @@ theorem excl354 {L M R : Finset ℤ} {E F : Finset Edge}
   · intro t ht
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
     rcases ht with rfl | rfl | rfl | rfl | rfl <;> exact hcenter _
+  · intro p hp
+    obtain ⟨t, ht, hpt⟩ := List.mem_flatMap.mp hp
+    have hgen_t : rows t ∈ genRow 3 8 t (List.range t) 12 := by
+      rw [← genRow354_eq]; exact hgen t
+    exact (genRow_bounds hgen_t p hpt).2.2.2.1
   · exact hleft
   · exact hright
   · intro p hp q hq hpq
