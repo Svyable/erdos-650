@@ -370,6 +370,7 @@ set_option autoImplicit false
 set_option warningAsError true
 set_option maxHeartbeats 0
 set_option maxRecDepth 100000
+set_option synthInstance.maxSize 1024
 namespace Erdos650ThirteenClosure
 """
 
