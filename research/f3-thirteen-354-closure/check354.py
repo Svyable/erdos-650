@@ -47,12 +47,10 @@ def parse_layers():
     text = (Path(__file__).resolve().parent / "Data354.lean").read_text()
     layers = []
     for i in range(6):
-        m = re.search(rf"def layer{i} : Layer := (.*?)\n", text)
-        need(m is not None, f"layer{i} not found")
-        states = [tuple(int(x) for x in s.split(","))
-                  for s in re.findall(r"\((\d+,\d+,\d+,\d+,\d+,\d+,\d+)\)", m.group(1))]
-        # grouped keys ((l,r),[...]) also match 7-tuples only for states;
-        # state tuples have 7 entries, keys have 2, so the regex is exact.
+        states = []
+        for m in re.finditer(rf"def layer{i}(?:_\d+)? : Layer := (.*?)\n", text):
+            states += [tuple(int(x) for x in s.split(","))
+                       for s in re.findall(r"\((\d+,\d+,\d+,\d+,\d+,\d+,\d+)\)", m.group(1))]
         layers.append(states)
     return layers
 
