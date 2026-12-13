@@ -49,8 +49,19 @@ def parse_layers():
     for i in range(6):
         states = []
         for m in re.finditer(rf"def layer{i}(?:_\d+)? : Layer := (.*?)\n", text):
-            states += [tuple(int(x) for x in s.split(","))
-                       for s in re.findall(r"\((\d+,\d+,\d+,\d+,\d+,\d+,\d+)\)", m.group(1))]
+            for kl, kr, packed in re.findall(
+                    r"\(\((\d+),(\d+)\),\[([0-9,]*)\]\)", m.group(1)):
+                for tok in packed.split(","):
+                    if not tok:
+                        continue
+                    v = int(tok)
+                    st = (v % 16, (v // 16) % 16, (v // 256) % 16,
+                          (v // 4096) % 16, (v // 65536) % 16,
+                          (v // 1048576) % 137438953472,
+                          v // 144115188075855872)
+                    need(st[0] == int(kl) and st[1] == int(kr),
+                         "group key matches packed state counts")
+                    states.append(st)
         layers.append(states)
     return layers
 

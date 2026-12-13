@@ -88,8 +88,8 @@ theorem no_packet {x : Nat → ℤ} {rows : Nat → List Triple}
       · simp only [List.mem_append]
         rcases ht with rfl | rfl | rfl | rfl | rfl <;> simp [hp]
   -- initial state
-  have hmem0 : memLayer (0,0,0,0,0,0,0) layer0 := by decide
-  have hcov0 : Covers (0,0,0,0,0,0,0) [] := by
+  have hmem0 : memLayer 0 layer0 := by decide
+  have hcov0 : Covers 0 [] := by
     refine ⟨rfl, rfl, ?_, ?_, ?_, ?_, ?_⟩ <;> simp [front, Sub, certMaskOf, edgeMaskOf]
   -- five advances
   obtain ⟨s1, hmem1, hcov1⟩ := advance_sound check_layer0 hmem0 (by decide) (hgen 3)
