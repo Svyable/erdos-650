@@ -1,0 +1,67 @@
+name: 650 divisible rectangle deficit
+on:
+  pull_request:
+    paths:
+      - 'research/f3-divisible-rectangle/**'
+      - 'research/f3-twelve-extrema/Extremal.lean'
+      - 'research/f3-twelve-actual/Regular.lean'
+      - '.github/workflows/f3-divisible-rectangle.yml'
+  push:
+    branches:
+      - 'research/f3-divisible-rectangle-deficit-dec13'
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Independent exact controls
+        run: |
+          python3 research/f3-divisible-rectangle/replay.py
+          python3 -O research/f3-divisible-rectangle/replay.py
+      - name: Pinned Lean and Mathlib
+        run: |
+          set -euo pipefail
+          curl -fsSL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --no-modify-path --default-toolchain leanprover/lean4:v4.33.1
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.elan/bin:$PATH"
+          git init "$RUNNER_TEMP/mathlib"
+          cd "$RUNNER_TEMP/mathlib"
+          git remote add origin https://github.com/leanprover-community/mathlib4.git
+          git fetch --depth=1 origin 0df444a360eaa60ab8c11dca51a86af692955474
+          git checkout --detach FETCH_HEAD
+          lake exe cache get Mathlib/Tactic.lean Mathlib/Data/Finset/Card.lean Mathlib/Data/Finset/Prod.lean Mathlib/Data/Finset/Image.lean Mathlib/Data/Finset/Max.lean Mathlib/Data/Int/Basic.lean
+      - name: Exact-head Lean and axiom audit
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse HEAD
+          m="$RUNNER_TEMP/mathlib"
+          w="$RUNNER_TEMP/menu-deficit"
+          mkdir -p "$w"
+          cp research/f3-twelve-extrema/Extremal.lean research/f3-twelve-actual/Regular.lean research/f3-divisible-rectangle/MenuDeficit.lean "$w/"
+          cd "$w"
+          export LEAN_PATH="$w:$m/.lake/build/lib/lean"
+          for p in "$m"/.lake/packages/*/.lake/build/lib/lean; do export LEAN_PATH="$LEAN_PATH:$p"; done
+          for f in Extremal Regular MenuDeficit; do
+            if grep -En '\b(sorry|admit|native_decide)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$f.lean"; then exit 1; fi
+            lean +leanprover/lean4:v4.33.1 -DwarningAsError=true -o "$f.olean" "$f.lean" 2>&1 | tee "$f.log"
+          done
+          python3 - <<'PY'
+          import re,pathlib
+          s=pathlib.Path('MenuDeficit.log').read_text()
+          names={'halfopen_upper','band_lower','left_lower','middle_lower','right_lower','cut_rectangle','left_rectangle','right_rectangle','middle_menu_budget','fourteen_no_four_middle','tight_left_no_three_middle'}
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",s)
+          if len(rows)!=len(names) or {n.split('.')[-1] for n,_ in rows}!=names:
+              raise SystemExit(('missing audit',rows))
+          for n,ax in rows:
+              if not {a.strip() for a in ax.split(',') if a.strip()}<={'propext','Classical.choice','Quot.sound'}:
+                  raise SystemExit(('nonstandard axioms',n,ax))
+          print("MENU_DEFICIT_EXIT=0",len(rows),"standard-only declarations")
+          PY
