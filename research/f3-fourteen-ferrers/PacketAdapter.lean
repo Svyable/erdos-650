@@ -930,8 +930,10 @@ theorem geometry_535_false {L M R : Finset ℤ} {E F : Finset Edge}
         · have hlt := rankOf_lt_rankOf huG hut
           omega
         · have hlt := rankOf_lt_rankOf htG htv
+          show n < rankOf (L ∪ M ∪ R) v
           omega
         · have hlt := rankOf_lt hvG
+          show rankOf (L ∪ M ∪ R) v < 13
           omega
         · rcases hstrip with huL | hvR
           · exact Or.inl (by
@@ -939,6 +941,7 @@ theorem geometry_535_false {L M R : Finset ℤ} {E F : Finset Edge}
               omega)
           · exact Or.inr (by
               have hge := (rankOf_right h.LM h.MR hMne hvR).1
+              show 8 ≤ rankOf (L ∪ M ∪ R) v
               omega)
       · rcases hn with hn | hn | hn <;> rw [hn] <;> decide
     simp only [choices, List.mem_filter, decide_eq_true_eq]
