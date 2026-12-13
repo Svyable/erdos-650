@@ -50,7 +50,7 @@ jobs:
           cp ../research/f3-thirteen-unbalanced/RegularReflectionCertificates.lean RegularReflectionCertificates.lean
           cp ../research/f3-thirteen-354-closure/Data354.lean Data354.lean
           cp ../research/f3-thirteen-354-closure/Core354.lean Core354.lean
-          cp ../research/f3-thirteen-354-closure/Check354Chunk*.lean .
+          cp ../research/f3-thirteen-354-closure/Check354Part*.lean .
           cp ../research/f3-thirteen-354-closure/Closure354.lean Closure354.lean
           lake env bash -euc '
             set -o pipefail
@@ -62,16 +62,10 @@ jobs:
             lean -DwarningAsError=true -o "$w/RegularReflectionCertificates.olean" RegularReflectionCertificates.lean
             lean -DwarningAsError=true -o "$w/Data354.olean" Data354.lean
             time lean -DwarningAsError=true -o "$w/Core354.olean" Core354.lean
-            for batch in "0 1" "2 3" "4 5" "6 7"; do
-              for i in $batch; do
-                ( time lean -DwarningAsError=true -o "$w/Check354Chunk$i.olean" "Check354Chunk$i.lean" > "$w/chunk$i.log" 2>&1; echo $? > "$w/chunk$i.status" ) &
-              done
-              wait
-              for i in $batch; do
-                echo "chunk $i status $(cat "$w/chunk$i.status")"
-                cat "$w/chunk$i.log"
-                test "$(cat "$w/chunk$i.status")" = 0
-              done
+            for i in $(seq 0 35); do
+              echo "part $i start"
+              time lean -DwarningAsError=true -o "$w/Check354Part$i.olean" "Check354Part$i.lean"
+              echo "part $i done"
             done
             time lean -DwarningAsError=true Closure354.lean | tee "$w/target.log"
             grep -Fq "'\''Erdos650Twelve.Unbalanced354.geometry_354_impossible'\'' depends on axioms: [propext, Classical.choice, Quot.sound]" "$w/target.log"
