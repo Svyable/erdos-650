@@ -135,6 +135,66 @@ theorem commensurate_phase {a b d p q u v c : ℤ}
     omega
   exact ⟨j,hlt,hgt,hj⟩
 
+/-- Every point of an open window with length 3N belongs to a
+consecutive triple of its own multiples when its step is below N. -/
+theorem triple_through_mark {k N a z : ℤ}
+    (ha : 0<a ∧ a<N) (hz : k<z ∧ z<k+3*N) :
+    (k<z-a ∧ z+a<k+3*N) ∨
+    (k<z+a ∧ z+2*a<k+3*N) ∨
+    (k<z-2*a ∧ z-a<k+3*N) := by
+  by_cases hl : k<z-a
+  · by_cases hr : z+a<k+3*N
+    · exact Or.inl ⟨hl,hr⟩
+    · exact Or.inr (Or.inr ⟨by omega,by omega⟩)
+  · exact Or.inr (Or.inl ⟨by omega,by omega⟩)
+
+/-- A new mark of a minimal Hall obstruction must complete an arithmetic
+progression with two retained marks. The explicit two-owner premise
+comes from the minimal-Hall dual, and at least one owner is below N.
+All positions and the scale are arbitrary integers. -/
+theorem one_mark_AP_completion {S G H : Finset ℤ} {k N z : ℤ}
+    (hlabels : ∀ a∈S,0<a ∧ a≤N)
+    (hG : ∀ w∈G,k<w ∧ w<k+3*N)
+    (hcover : ∀ a∈S,∀ w,k<w → w<k+3*N → a∣w → w∈G)
+    (hret : G.erase z⊆H) (hz : z∈G)
+    (howners : ∃ a∈S,∃ b∈S,a≠b ∧ a∣z ∧ b∣z) :
+    ∃ u∈H,∃ v∈H,u<v ∧
+      (((v-u)∣u ∧ (z=2*u-v ∨ z=2*v-u)) ∨
+       (∃ a : ℤ,0<a ∧ v-u=2*a ∧ a∣u ∧ z=u+a)) := by
+  obtain ⟨a,ha,b,hb,hab,haz,hbz⟩ := howners
+  obtain ⟨c,hc,hcl,hcz⟩ : ∃ c∈S,c<N ∧ c∣z := by
+    by_cases haN : a<N
+    · exact ⟨a,ha,haN,haz⟩
+    · have ha' := (hlabels a ha).2
+      have hb' := (hlabels b hb).2
+      exact ⟨b,hb,by omega,hbz⟩
+  have hc0 := (hlabels c hc).1
+  have hz' := hG z hz
+  have htwo : c∣2*c := dvd_mul_left _ _
+  have old (w : ℤ) (hl : k<w) (hr : w<k+3*N) (hne : w≠z)
+      (hd : c∣w) : w∈H :=
+    hret (Finset.mem_erase.mpr ⟨hne,hcover c hc w hl hr hd⟩)
+  rcases triple_through_mark ⟨hc0,hcl⟩ hz' with ⟨hl,hr⟩ | ⟨hl,hr⟩ | ⟨hl,hr⟩
+  · have hdu := Int.dvd_sub hcz (dvd_refl c)
+    have hdv := Int.dvd_add hcz (dvd_refl c)
+    refine ⟨z-c,old _ hl (by omega) (by omega) hdu,
+      z+c,old _ (by omega) hr (by omega) hdv,by omega,?_⟩
+    exact Or.inr ⟨c,hc0,by omega,hdu,by omega⟩
+  · have hdu := Int.dvd_add hcz (dvd_refl c)
+    have hdv := Int.dvd_add hcz htwo
+    refine ⟨z+c,old _ hl (by omega) (by omega) hdu,
+      z+2*c,old _ (by omega) hr (by omega) hdv,by omega,Or.inl ⟨?_,Or.inl (by omega)⟩⟩
+    rw [show z+2*c-(z+c)=c by omega]
+    exact hdu
+  · have hdu := Int.dvd_sub hcz htwo
+    have hdv := Int.dvd_sub hcz (dvd_refl c)
+    refine ⟨z-2*c,old _ hl (by omega) (by omega) hdu,
+      z-c,old _ (by omega) hr (by omega) hdv,by omega,Or.inl ⟨?_,Or.inr (by omega)⟩⟩
+    rw [show z-c-(z-2*c)=c by omega]
+    exact hdu
+
+#print axioms triple_through_mark
+#print axioms one_mark_AP_completion
 #print axioms nextHit_spec
 #print axioms no_multiple_before_nextHit
 #print axioms slide_to_right_hit
