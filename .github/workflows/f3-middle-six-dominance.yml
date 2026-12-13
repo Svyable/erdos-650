@@ -50,6 +50,7 @@ jobs:
           cp ../research/f3-thirteen-unbalanced/Frontier.lean Frontier.lean
           cp ../research/f3-middle-six-dominance/Dominance.lean Dominance.lean
           lake env bash -euc '
+            set -o pipefail
             w=$1
             export LEAN_PATH="$w:${LEAN_PATH:-}"
             lean -DwarningAsError=true -o "$w/Extremal.olean" Extremal.lean

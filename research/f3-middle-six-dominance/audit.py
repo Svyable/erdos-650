@@ -7,15 +7,15 @@ prefix="Erdos650Twelve.MiddleSixRank."
 expected={prefix+x for x in ["advance_sound","row_bounds",*[f"check{i}" for i in range(6)],"middle_six_geometry_impossible","middle_six_window_impossible"]}
 allowed={"propext","Classical.choice","Quot.sound"}
 seen=set()
-for line in Path(sys.argv[1]).read_text().splitlines():
-    if not line.strip(): continue
-    m=re.fullmatch(r"'([^']+)' depends on axioms: \[([^\]]*)\]",line)
-    n=re.fullmatch(r"'([^']+)' does not depend on any axioms",line)
-    if m:
-        name=m[1]; axioms=set(x.strip() for x in m[2].split(",") if x.strip())
-    elif n: name=n[1]; axioms=set()
-    else: raise SystemExit("Unexpected output: "+line)
+log=Path(sys.argv[1]).read_text()
+pattern=r"'([^']+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)"
+for m in re.finditer(pattern,log):
+    name=m[1]
+    axioms=set(x.strip() for x in (m[2] or "").split(",") if x.strip())
     if axioms-allowed: raise SystemExit(f"{name}: {axioms-allowed}")
+    if name in seen: raise SystemExit(f"duplicate {name}")
     seen.add(name)
+remaining=re.sub(pattern,"",log).strip()
+if remaining: raise SystemExit("Unexpected output: "+remaining)
 if seen!=expected: raise SystemExit(f"Audit mismatch: {expected-seen}, {seen-expected}")
 print("PASS: 10 exact declarations; standard axioms only")

@@ -13,6 +13,9 @@ namespace Erdos650Twelve.MiddleSixRank
 
 abbrev State := Nat × Nat × List Nat
 
+private theorem split_and {a b : Bool} (h : (a && b) = true) : a = true ∧ b = true := by
+  cases a <;> cases b <;> simp_all
+
 def Fits (t l r : Nat) : Prop :=
   l ≤ 13 ∧ r ≤ 13 ∧ 13 ≤ l + 3*(8-t) ∧ 13 ≤ r + 3*(8-t)
 
@@ -82,7 +85,7 @@ theorem advance_sound {t : Nat} {A B : List State} {s : State} {P Q : List Tripl
   have hex : B.any (fun u => dominates u (advance s Q)) = true := by
     simpa only [hpass, if_true] using hq'
   obtain ⟨u,hu,hdu⟩ := List.any_eq_true.mp hex
-  have hpair := Bool.and_eq_true.mp hdu
+  have hpair := split_and hdu
   obtain ⟨hul,hur⟩ := of_decide_eq_true hpair.1
   refine ⟨u,hu,?_,?_,?_⟩
   · change u.1 = s.1 + leftCount Q at hul
@@ -110,7 +113,7 @@ theorem row_bounds (t : Nat) (Q : List Triple) (ht : 3≤t) (hu : t≤8)
     (hQ : Q∈genRow t (List.range t) 12) :
     leftCount Q≤3 ∧ rightCount Q≤3 ∧ (∀ p∈Q, p.1<12 ∧ 0<p.2.2) := by
   have h := List.all_eq_true.mp (row_checks t ht hu) Q hQ
-  have hb := Bool.and_eq_true.mp h
+  have hb := split_and h
   obtain ⟨hl,hr⟩ := of_decide_eq_true hb.1
   exact ⟨hl,hr,fun p hp => of_decide_eq_true (List.all_eq_true.mp hb.2 p hp)⟩
 
@@ -346,8 +349,7 @@ theorem middle_six_geometry_impossible {L M R : Finset ℤ} {E F : Finset Edge}
   change Covers s0 P3 at hc0
   have fit3 : Fits 3 (leftCount P3 + leftCount (rows 3))
       (rightCount P3 + rightCount (rows 3)) := by
-    simp only [Fits, P3, leftCount_append,
-      rightCount_append, leftCount_nil, rightCount_nil, Nat.zero_add]
+    simp only [Fits, P3, leftCount_nil, rightCount_nil, Nat.zero_add]
     omega
   obtain ⟨s1,hs1,hc1⟩ := advance_sound check0 hs0 (hgen 3) hc0
     fit3 v3 (cross 3 P3 (by decide) prefix3)
