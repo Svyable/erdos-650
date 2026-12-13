@@ -609,11 +609,13 @@ theorem frontOf_lt {P : List Triple} {i z : Nat} (hz : 0 < z) :
       · by_cases hi : i ≤ p.1 <;> simp [hi, h1, hz]
 
 abbrev DState := Nat × Nat × List Nat × Nat
-abbrev RowD := List Triple × Nat × Nat × Nat
+abbrev RowD := List Triple × Nat × Nat × Nat × List Nat
 
 def rowDOf (cfg : Cfg) (Q : List Triple) : RowD :=
   (Q, leftCount cfg.lo Q, rightCount cfg.hi Q,
-    compressMask cfg.bits (combinedMaskOf Q))
+    compressMask cfg.bits (combinedMaskOf Q),
+    cfg.certs.filter fun req =>
+      decide ((req &&& compressMask cfg.bits (combinedMaskOf Q)) ≠ 0))
 
 def Covers (cfg : Cfg) (s : DState) (P : List Triple) : Prop :=
   s.1 = leftCount cfg.lo P ∧ s.2.1 = rightCount cfg.hi P ∧
@@ -623,7 +625,7 @@ def Covers (cfg : Cfg) (s : DState) (P : List Triple) : Prop :=
 def advanceD (s : DState) (row : RowD) : DState :=
   (s.1 + row.2.1, s.2.1 + row.2.2.1,
     (List.range 12).map fun i => max (s.2.2.1.getD i 0) (frontOf row.1 i),
-    s.2.2.2 ||| row.2.2.2)
+    s.2.2.2 ||| row.2.2.2.1)
 
 def dominates (u s : DState) : Bool :=
   decide (u.1 = s.1 ∧ u.2.1 = s.2.1) &&
@@ -636,12 +638,35 @@ def eligibleD (cfg : Cfg) (rem : Nat) (s : DState) (row : RowD) : Bool :=
       s.2.1 + row.2.2.1 ≤ 13 ∧
       13 ≤ s.2.1 + row.2.2.1 + (12 - cfg.hi) * rem) &&
     row.1.all (fun q => decide (s.2.2.1.getD q.1 0 < q.2.2)) &&
-    !certHit cfg.certs (s.2.2.2 ||| row.2.2.2)
+    !certHit row.2.2.2.2 (s.2.2.2 ||| row.2.2.2.1)
+
+/-- Covering states grouped by exact counts, for kernel lookup. -/
+def lookupB : List (Nat × Nat × List DState) → Nat → Nat → List DState
+  | [], _, _ => []
+  | (l, r, states) :: gs, a, b =>
+      if l = a ∧ r = b then states else lookupB gs a b
+
+theorem mem_lookupB {groups : List (Nat × Nat × List DState)}
+    {l r : Nat} {u : DState} (h : u ∈ lookupB groups l r) :
+    ∃ g ∈ groups, u ∈ g.2.2 := by
+  induction groups with
+  | nil => cases h
+  | cons g gs ih =>
+    obtain ⟨gl, gr, states⟩ := g
+    simp only [lookupB] at h
+    by_cases hcond : gl = l ∧ gr = r
+    · rw [if_pos hcond] at h
+      exact ⟨(gl, gr, states), List.mem_cons_self, h⟩
+    · rw [if_neg hcond] at h
+      obtain ⟨g', hg', hu'⟩ := ih h
+      exact ⟨g', List.mem_cons_of_mem _ hg', hu'⟩
 
 def checkLayerD (cfg : Cfg) (rem : Nat) (rows : List RowD)
-    (A B : List DState) : Bool :=
+    (A : List DState) (groups : List (Nat × Nat × List DState)) : Bool :=
   A.all fun s => rows.all fun row =>
-    if eligibleD cfg rem s row then B.any (fun u => dominates u (advanceD s row))
+    if eligibleD cfg rem s row then
+      (lookupB groups (s.1 + row.2.1) (s.2.1 + row.2.2.1)).any
+        (fun u => dominates u (advanceD s row))
     else true
 
 theorem getD_map_range (f : Nat → Nat) {i : Nat} (hi : i < 12) :
@@ -651,8 +676,10 @@ theorem getD_map_range (f : Nat → Nat) {i : Nat} (hi : i < 12) :
   rfl
 
 theorem advance_soundD {cfg : Cfg} {rem : Nat} {rows : List RowD}
-    {A B : List DState} {s : DState} {Ps Q : List Triple}
-    (hcheck : checkLayerD cfg rem rows A B = true) (hs : s ∈ A)
+    {A B : List DState} {groups : List (Nat × Nat × List DState)}
+    {s : DState} {Ps Q : List Triple}
+    (hcheck : checkLayerD cfg rem rows A groups = true) (hs : s ∈ A)
+    (hgroups : ∀ g ∈ groups, ∀ u ∈ g.2.2, u ∈ B)
     (hrow : rowDOf cfg Q ∈ rows)
     (hcovers : Covers cfg s Ps)
     (hQ : ∀ q ∈ Q, q.1 < 12 ∧ 0 < q.2.2)
@@ -665,9 +692,9 @@ theorem advance_soundD {cfg : Cfg} {rem : Nat} {rows : List RowD}
       (compressMask cfg.bits (combinedMaskOf (Ps ++ Q))) = false) :
     ∃ u ∈ B, Covers cfg u (Ps ++ Q) := by
   obtain ⟨hs1, hs2, hsfront, hsmask⟩ := hcovers
-  have hmask_sub : (s.2.2.2 ||| (rowDOf cfg Q).2.2.2) &&&
+  have hmask_sub : (s.2.2.2 ||| (rowDOf cfg Q).2.2.2.1) &&&
       compressMask cfg.bits (combinedMaskOf (Ps ++ Q)) =
-      s.2.2.2 ||| (rowDOf cfg Q).2.2.2 := by
+      s.2.2.2 ||| (rowDOf cfg Q).2.2.2.1 := by
     apply subset_or
     · apply mask_subset_trans hsmask
       rw [combinedMaskOf_append]
@@ -695,10 +722,20 @@ theorem advance_soundD {cfg : Cfg} {rem : Nat} {rows : List RowD}
       have hfront : frontOf Ps q.1 < q.2.2 :=
         (frontOf_lt hq'.2).mpr (fun p hp => hcompat p hp q hq)
       exact Nat.lt_of_le_of_lt (hsfront q.1 hq'.1) hfront
-    · cases hhit : certHit cfg.certs (s.2.2.2 ||| (rowDOf cfg Q).2.2.2) with
+    · cases hhit : certHit (rowDOf cfg Q).2.2.2.2
+          (s.2.2.2 ||| (rowDOf cfg Q).2.2.2.1) with
       | false => rfl
       | true =>
-        have := certHit_mono hhit hmask_sub
+        obtain ⟨req, hreq, hreqhit⟩ := List.any_eq_true.mp hhit
+        have hreqcfg : req ∈ cfg.certs := by
+          have hreq' : req ∈ cfg.certs.filter (fun req =>
+              decide ((req &&&
+                compressMask cfg.bits (combinedMaskOf Q)) ≠ 0)) := hreq
+          exact (List.mem_filter.mp hreq').1
+        have hfull : certHit cfg.certs
+            (s.2.2.2 ||| (rowDOf cfg Q).2.2.2.1) = true :=
+          List.any_eq_true.mpr ⟨req, hreqcfg, hreqhit⟩
+        have := certHit_mono hfull hmask_sub
         rw [hcert] at this
         cases this
   unfold checkLayerD at hcheck
@@ -708,7 +745,9 @@ theorem advance_soundD {cfg : Cfg} {rem : Nat} {rows : List RowD}
   have hstep := hstep (rowDOf cfg Q) hrow
   rw [helig] at hstep
   simp only [if_true] at hstep
-  obtain ⟨u, huB, hdom⟩ := List.any_eq_true.mp hstep
+  obtain ⟨u, huB', hdom⟩ := List.any_eq_true.mp hstep
+  obtain ⟨g, hg, hug⟩ := mem_lookupB huB'
+  have huB : u ∈ B := hgroups g hg u hug
   unfold dominates at hdom
   rw [Bool.and_eq_true, Bool.and_eq_true] at hdom
   obtain ⟨⟨hcounts, hfronts⟩, hmasku⟩ := hdom
@@ -734,17 +773,20 @@ theorem advance_soundD {cfg : Cfg} {rem : Nat} {rows : List RowD}
   · exact mask_subset_trans hmasku hmask_sub
 
 def checkSteps (cfg : Cfg) :
-    List (Nat × List RowD × List DState) → List DState → Bool
+    List (Nat × List RowD × List DState ×
+      List (Nat × Nat × List DState)) → List DState → Bool
   | [], A => A.isEmpty
-  | (rem, rows, B) :: ts, A =>
-      checkLayerD cfg rem rows A B && checkSteps cfg ts B
+  | (rem, rows, B, groups) :: ts, A =>
+      checkLayerD cfg rem rows A groups && checkSteps cfg ts B
 
 def StepsFor (cfg : Cfg) :
-    List Nat → List (Nat × List RowD × List DState) → Prop
+    List Nat → List (Nat × List RowD × List DState ×
+      List (Nat × Nat × List DState)) → Prop
   | [], [] => True
-  | t :: ts, (rem, rows, _) :: steps =>
+  | t :: ts, (rem, rows, B, groups) :: steps =>
       rem = ts.length ∧
       (∀ Q ∈ genRow cfg.lo cfg.hi t (List.range t) 12, rowDOf cfg Q ∈ rows) ∧
+      (∀ g ∈ groups, ∀ u ∈ g.2.2, u ∈ B) ∧
       StepsFor cfg ts steps
   | _, _ => False
 
@@ -784,7 +826,9 @@ theorem rightCount_flatMap_le (cfg : Cfg) (rows : Nat → List Triple) :
       _ = (12 - cfg.hi) * (ts.length + 1) := by rw [Nat.mul_succ]; omega
 
 theorem false_of_checkSteps (cfg : Cfg) (rows : Nat → List Triple) :
-    ∀ (centers : List Nat) (steps : List (Nat × List RowD × List DState))
+    ∀ (centers : List Nat)
+      (steps : List (Nat × List RowD × List DState ×
+        List (Nat × Nat × List DState)))
       (A : List DState) (Ps : List Triple),
       checkSteps cfg steps A = true →
       (∃ s ∈ A, Covers cfg s Ps) →
@@ -818,8 +862,8 @@ theorem false_of_checkSteps (cfg : Cfg) (rows : Nat → List Triple) :
     cases steps with
     | nil => cases hsteps
     | cons step steps =>
-      obtain ⟨rem, rowData, B⟩ := step
-      obtain ⟨hrem, hrows, hsteps'⟩ := hsteps
+      obtain ⟨rem, rowData, B, groups⟩ := step
+      obtain ⟨hrem, hrows, hgroups, hsteps'⟩ := hsteps
       simp only [checkSteps, Bool.and_eq_true] at hcheck
       obtain ⟨s, hsA, hscov⟩ := hcover
       have ht12 : t < 12 := hbdd t List.mem_cons_self
@@ -868,7 +912,7 @@ theorem false_of_checkSteps (cfg : Cfg) (rows : Nat → List Triple) :
         · exact List.mem_append_left _ ha
         · exact List.mem_append_right _
             (List.mem_flatMap.mpr ⟨t, List.mem_cons_self, ha⟩)
-      obtain ⟨u, huB, hucov⟩ := advance_soundD hcheck.1 hsA
+      obtain ⟨u, huB, hucov⟩ := advance_soundD hcheck.1 hsA hgroups
         (hrows (rows t) hgen_t) hscov hQbounds hfit hcompat' hcert'
       apply ih steps B (Ps ++ rows t) hcheck.2 ⟨u, huB, hucov⟩
       · exact (List.pairwise_cons.mp hpair).2
