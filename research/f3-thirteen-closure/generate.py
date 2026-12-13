@@ -571,7 +571,7 @@ def emit(outdir, witnesses, selected, reqs):
                     "(by decide) hsub' (by decide) (by decide) (by decide)")
                 lines.append(
                     "have hgap := hreal.2.1 p hp q hq (by omega) (by omega) "
-                    "(by omega)")
+                    "(by rw [hp1, hp2, hq1, hq2]; exact heq)")
                 lines.append("have h1 := congrArg Prod.fst hgap")
                 lines.append("have h2 := congrArg Prod.snd hgap")
                 lines.append("change p.1 = q.1 at h1")
@@ -593,7 +593,7 @@ def emit(outdir, witnesses, selected, reqs):
                     "(by decide) hsub' (by decide) (by decide) (by decide)")
                 lines.append(
                     "have hgap := hreal.2.2 p hp q hq (by omega) (by omega) "
-                    "(by omega)")
+                    "(by rw [hp1, hp2, hq1, hq2]; exact heq)")
                 lines.append("have h1 := congrArg Prod.fst hgap")
                 lines.append("have h2 := congrArg Prod.snd hgap")
                 lines.append("change p.2.1 = q.2.1 at h1")
