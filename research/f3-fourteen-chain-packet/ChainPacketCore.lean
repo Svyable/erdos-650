@@ -2,6 +2,7 @@ import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Data.Finset.Card
 import Mathlib.Data.Rat.Defs
+import Mathlib.Data.Rat.Lemmas
 import Mathlib.Algebra.Order.Field.Basic
 
 set_option autoImplicit false
