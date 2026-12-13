@@ -161,7 +161,7 @@ theorem eq_of_rankOf_eq {G : Finset ℤ} {u v : ℤ} (hu : u ∈ G) (hv : v ∈ 
   · exact heq
   · exact absurd h.symm (ne_of_lt (rankOf_lt_rankOf hv hgt))
 
-theorem le_of_rankOf_le {G : Finset ℤ} {u v : ℤ} (hu : u ∈ G) (hv : v ∈ G)
+theorem le_of_rankOf_le {G : Finset ℤ} {u v : ℤ} (_hu : u ∈ G) (hv : v ∈ G)
     (h : rankOf G u ≤ rankOf G v) : u ≤ v := by
   by_contra hcon
   push Not at hcon
@@ -821,17 +821,20 @@ theorem geometry_535_false {L M R : Finset ℤ} {E F : Finset Edge}
   have ht5lt6 : t5 < t6 := by
     by_contra hcon
     push Not at hcon
-    have hle := rankOf_le_rankOf hcon
+    have hle : rankOf (L ∪ M ∪ R) t6 ≤ rankOf (L ∪ M ∪ R) t5 :=
+      rankOf_le_rankOf hcon
     omega
   have ht5lt7 : t5 < t7 := by
     by_contra hcon
     push Not at hcon
-    have hle := rankOf_le_rankOf hcon
+    have hle : rankOf (L ∪ M ∪ R) t7 ≤ rankOf (L ∪ M ∪ R) t5 :=
+      rankOf_le_rankOf hcon
     omega
   have ht6lt7 : t6 < t7 := by
     by_contra hcon
     push Not at hcon
-    have hle := rankOf_le_rankOf hcon
+    have hle : rankOf (L ∪ M ∪ R) t7 ≤ rankOf (L ∪ M ∪ R) t6 :=
+      rankOf_le_rankOf hcon
     omega
   have hMeq : M = {t5, t6, t7} := by
     ext v
@@ -920,7 +923,6 @@ theorem geometry_535_false {L M R : Finset ℤ} {E F : Finset Edge}
       exact hright
     have hgen : A ∈ genRow n (List.range n) 13 := by
       apply mem_genRow _ hApair
-      · rcases hn with hn | hn | hn <;> rw [hn] <;> decide
       · intro p hp
         obtain ⟨u, v, huG, hvG, hut, htv, -, rfl, hstrip, -, -⟩ :=
           packetRow_spec h ((hAmem p).mp hp)
@@ -938,6 +940,7 @@ theorem geometry_535_false {L M R : Finset ℤ} {E F : Finset Edge}
           · exact Or.inr (by
               have hge := (rankOf_right h.LM h.MR hMne hvR).1
               omega)
+      · rcases hn with hn | hn | hn <;> rw [hn] <;> decide
     simp only [choices, List.mem_filter, decide_eq_true_eq]
     exact ⟨hgen, by omega, by omega, by omega, by omega⟩
   have hAchoice : A ∈ choices 5 :=
