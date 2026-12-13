@@ -57,3 +57,19 @@ python3 -O replay.py
 
 Lean 4.33.1 and Mathlib `0df444a360eaa60ab8c11dca51a86af692955474`.
 The finite tables use ordinary kernel-checked `decide`.
+
+## General extension
+
+The second layer proves two statements for all sizes, independent of
+enumeration beyond finite base fixtures:
+
+- `Erdos650Three.f3_lt_of_ge_seventeen`: every m≥17 fails guaranteed
+  full matching, by a dilation of the 17-label instance and a counting
+  bound for added labels.
+- `Erdos650Three.kit_comparison`: K(m)−3≤f3(m)≤3K(m), with natural
+  subtraction on the left. K is the minimum size of a three-term
+  progression kit with m distinct positive differences. The upper
+  proof lifts arbitrary kits by CRT. The lower proof uses the actual
+  real open-window geometry and Hall with dummy marks.
+
+See [the proof](GENERALIZED.md) and [the ten route dispositions](ATTACKS.md).

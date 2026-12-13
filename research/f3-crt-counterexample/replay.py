@@ -61,5 +61,10 @@ for n, edges in fixtures.items():
         return False
     rank = sum(augment(i, set()) for i in range(n))
     require(rank == n-1, f"{n}: unexpected matching size")
+    if n == 17:
+        for deleted in range(n):
+            owner.clear()
+            after = sum(augment(i,set()) for i in range(n) if i != deleted)
+            require(after == n-1, f"17: deletion {deleted} not fully matchable")
     print(f"{n} distinct labels; {len(marks)} actual marks; matching rank {rank}; "
           f"pool sizes {[len({w for w,v in edges}), len({v for w,v in edges}), len({w+v for w,v in edges})]}")
