@@ -496,25 +496,25 @@ theorem advance_sound {t : Nat} {A B : Layer} {s : State}
   have hmin1 := minZ_le Q 1
   have hmin2 := minZ_le Q 2
   have hriL : riL ri = leftCount Q := by
-    unfold riL rowInfoOf at *; omega
+    rw [hri]; unfold riL rowInfoOf; omega
   have hriR : riR ri = rightCount Q := by
-    unfold riR rowInfoOf at *; omega
+    rw [hri]; unfold riR rowInfoOf; omega
   have hriF0 : riF0 ri = front Q 0 := by
-    unfold riF0 rowInfoOf at *; omega
+    rw [hri]; unfold riF0 rowInfoOf; omega
   have hriF1 : riF1 ri = front Q 1 := by
-    unfold riF1 rowInfoOf at *; omega
+    rw [hri]; unfold riF1 rowInfoOf; omega
   have hriF2 : riF2 ri = front Q 2 := by
-    unfold riF2 rowInfoOf at *; omega
+    rw [hri]; unfold riF2 rowInfoOf; omega
   have hriMin0 : riMin0 ri = minZ Q 0 := by
-    unfold riMin0 rowInfoOf at *; omega
+    rw [hri]; unfold riMin0 rowInfoOf; omega
   have hriMin1 : riMin1 ri = minZ Q 1 := by
-    unfold riMin1 rowInfoOf at *; omega
+    rw [hri]; unfold riMin1 rowInfoOf; omega
   have hriMin2 : riMin2 ri = minZ Q 2 := by
-    unfold riMin2 rowInfoOf at *; omega
+    rw [hri]; unfold riMin2 rowInfoOf; omega
   have hriCM : riCMask ri = certMaskOf Q := by
-    unfold riCMask rowInfoOf at *; omega
+    rw [hri]; unfold riCMask rowInfoOf; omega
   have hriEM : riEMask ri = edgeMaskOf Q := by
-    unfold riEMask rowInfoOf at *; omega
+    rw [hri]; unfold riEMask rowInfoOf; omega
   -- state field bounds
   have hsMask : sMask s < 137438953472 := Nat.mod_lt _ (by norm_num)
   have hsEM : sEMask s < 64 := by
@@ -529,26 +529,29 @@ theorem advance_sound {t : Nat} {A B : Layer} {s : State}
   have hc2 := hcov.2.2.2.2.1
   have hcl := hcov.1
   have hcr := hcov.2.1
+  have hsumL : sL s + riL ri ≤ 13 := by
+    rw [hriL, hcl]; exact hfit.1
+  have hsumR : sR s + riR ri ≤ 13 := by
+    rw [hriR, hcr]; exact hfit.2.1
   -- advance field equations
   have hmaskLor : (sMask s ||| riCMask ri) < 137438953472 :=
     lor_lt_mask hsMask (by rw [hriCM]; exact hcm)
   have hemLor : (sEMask s ||| riEMask ri) < 64 :=
     lor_lt_64 hsEM (by rw [hriEM]; exact hem)
   have hadvL : sL (advance s ri) = sL s + riL ri := by
-    unfold advance sL at *; omega
+    unfold advance sL; omega
   have hadvR : sR (advance s ri) = sR s + riR ri := by
-    unfold advance sR sL riL at *; omega
+    unfold advance sR; omega
   have hadvF0 : sF0 (advance s ri) = max (sF0 s) (riF0 ri) := by
-    unfold advance sF0 sL sR riL riR at *; omega
+    unfold advance sF0; omega
   have hadvF1 : sF1 (advance s ri) = max (sF1 s) (riF1 ri) := by
-    unfold advance sF1 sL sR sF0 riL riR riF0 at *; omega
+    unfold advance sF1; omega
   have hadvF2 : sF2 (advance s ri) = max (sF2 s) (riF2 ri) := by
-    unfold advance sF2 sL sR sF0 sF1 riL riR riF0 riF1 at *; omega
+    unfold advance sF2; omega
   have hadvMask : sMask (advance s ri) = sMask s ||| riCMask ri := by
-    unfold advance sMask sL sR sF0 sF1 sF2 riL riR riF0 riF1 riF2 at *; omega
+    unfold advance sMask; omega
   have hadvEM : sEMask (advance s ri) = sEMask s ||| riEMask ri := by
-    unfold advance sEMask sL sR sF0 sF1 sF2 sMask riL riR riF0 riF1 riF2
-      riCMask at *; omega
+    unfold advance sEMask; omega
   -- frontier acceptance: sF_i < minZ Q i
   have hacc : sF0 s < minZ Q 0 ∧ sF1 s < minZ Q 1 ∧ sF2 s < minZ Q 2 := by
     constructor
