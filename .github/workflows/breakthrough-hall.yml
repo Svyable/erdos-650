@@ -1,0 +1,70 @@
+name: Port 03 arithmetic Hall critical cuts
+on:
+  pull_request:
+    paths:
+      - 'research/breakthrough-hall/**'
+      - 'research/primitive-hall-cuts/PrimitiveCuts.lean'
+      - '.github/workflows/breakthrough-hall.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Obtain pinned Mathlib
+        run: |
+          git init "$RUNNER_TEMP/critical-mathlib"
+          git -C "$RUNNER_TEMP/critical-mathlib" remote add origin https://github.com/leanprover-community/mathlib4.git
+          git -C "$RUNNER_TEMP/critical-mathlib" fetch --depth 1 origin fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          git -C "$RUNNER_TEMP/critical-mathlib" checkout --detach FETCH_HEAD
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: ${{ runner.temp }}/critical-mathlib
+          auto-config: false
+          build: false
+          test: false
+          use-mathlib-cache: true
+      - name: Literal head and adapter audit
+        shell: bash
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test "$(git -C "$RUNNER_TEMP/critical-mathlib" rev-parse HEAD)" = fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          test "$(cat "$RUNNER_TEMP/critical-mathlib/lean-toolchain")" = leanprover/lean4:v4.36.0
+          tmp=$(mktemp -d)
+          export LEAN_PATH="$tmp:$(cd "$RUNNER_TEMP/critical-mathlib" && lake env printenv LEAN_PATH)"
+          L=(lean +leanprover/lean4:v4.36.0 -j1 -DwarningAsError=true)
+          (cd research/primitive-hall-cuts && "${L[@]}" -o "$tmp/PrimitiveCuts.olean" PrimitiveCuts.lean)
+          cd research/breakthrough-hall
+          "${L[@]}" -o "$tmp/HallCritical.olean" HallCritical.lean | tee "$tmp/core.log"
+          "${L[@]}" Adapter.lean | tee "$tmp/adapter.log"
+          python3 check.py
+          python3 -O check.py
+          python3 - "$tmp" <<'PY'
+          import re,sys
+          from pathlib import Path
+          names=[]
+          for p in [Path('HallCritical.lean'),Path('Adapter.lean')]:
+              c=re.sub(r'/-.*?-/', '',p.read_text(),flags=re.S)
+              if re.search(r'\b(sorry|admit|native_decide|axiom)\b',c):
+                  raise SystemExit('proof escape')
+              names.extend(re.findall(r'^#print axioms ([^\s]+)',c,flags=re.M))
+          if len(set(names))!=9: raise SystemExit('audit inventory')
+          log='\n'.join((Path(sys.argv[1])/f).read_text() for f in ('core.log','adapter.log'))
+          for n in names:
+              m=re.search(re.escape("'"+n+"'")+r" depends on axioms: \[([^\]]*)\]",log)
+              if m:
+                  actual={s.strip() for s in m.group(1).split(',') if s.strip()}
+              elif "'"+n+"' does not depend on any axioms" in log: actual=set()
+              else: raise SystemExit('missing '+n)
+              if not actual<={'propext','Classical.choice','Quot.sound'}:
+                  raise SystemExit((n,actual))
+          PY
