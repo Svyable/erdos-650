@@ -97,21 +97,67 @@ def isStrictKind (kind : Nat) : Bool :=
   kind == 9 || kind == 14 || kind == 15
 
 /-- Packed term decoding:
-`((((((coeff+256)*32+kind)*16+a)*16+b)*16+c)*16+d`. -/
+`((((((coeff+256)*32+kind)*16+a)*16+b)*16+c)*16+d`.
+
+The checker evaluates the total form at base `B=100000`: variable `k`
+contributes `B^k`.  Patterns have at most 20 terms with
+`|coeff| <= 200`, so every coordinate of the total form has absolute
+value at most `20*200*3 = 12000 < B/2`; hence the base-`B` value is
+zero iff every coordinate is zero (signed-digit uniqueness).  This
+avoids a dense 14-variable fold per term in the kernel. -/
+def powB : Nat → Int
+  | 0 => 1
+  | 1 => 100000
+  | 2 => 10000000000
+  | 3 => 1000000000000000
+  | 4 => 100000000000000000000
+  | 5 => 10000000000000000000000000
+  | 6 => 1000000000000000000000000000000
+  | 7 => 100000000000000000000000000000000000
+  | 8 => 10000000000000000000000000000000000000000
+  | 9 => 1000000000000000000000000000000000000000000000
+  | 10 => 100000000000000000000000000000000000000000000000000
+  | 11 => 10000000000000000000000000000000000000000000000000000000
+  | 12 => 1000000000000000000000000000000000000000000000000000000000000
+  | 13 => 100000000000000000000000000000000000000000000000000000000000000000
+  | _ => 0
+
+def formValue (kind a b c d : Nat) : Int :=
+  match kind with
+  | 0 => powB (a) + powB (c) - 2 * powB (b)
+  | 1 => powB (b) - powB (a) - powB (d) + powB (c)
+  | 2 => powB (a + 1) - powB (a)
+  | 3 => 1
+  | 4 => 3 * powB 13 - powB 12
+  | 5 => powB (a) - powB 13
+  | 6 => powB (a) - 2 * powB 13
+  | 7 => powB 13 - powB (a)
+  | 8 => 2 * powB 13 - powB (a)
+  | 9 => powB 13
+  | 10 => powB 13 - powB (b) + powB (a)
+  | 11 => powB 13 - powB (b) + powB (a)
+  | 12 => 2 * powB (a) - powB (b) - 1
+  | 13 => powB 12 - 2 * powB (b) + powB (a)
+  | 14 => powB 13 - powB (b) + powB (a)
+  | 15 => powB 13 - powB (b) + powB (a)
+  | 16 => powB (a) - powB 13
+  | 17 => powB (a) - 2 * powB 13
+  | _ => 0
+
 def checkPackedPattern (p : List Nat) : Bool :=
-  (List.range 14).all (fun k =>
-    p.foldl (fun acc n =>
-      let d := n % 16
-      let c := n / 16 % 16
-      let b := n / 256 % 16
-      let a := n / 4096 % 16
-      let kind := n / 65536 % 32
-      let coeff : Int := (n / 2097152 : Nat) - 256
-      acc + coeff * formCoeff kind a b c d k) 0 == 0) &&
+  p.length <= 20 &&
+  (p.foldl (fun acc n =>
+    let d := n % 16
+    let c := n / 16 % 16
+    let b := n / 256 % 16
+    let a := n / 4096 % 16
+    let kind := n / 65536 % 32
+    let coeff : Int := (n / 2097152 : Nat) - 256
+    acc + coeff * formValue kind a b c d) 0 == 0) &&
   p.all (fun n =>
     let kind := n / 65536 % 32
     let coeff : Int := (n / 2097152 : Nat) - 256
-    isEqKind kind || 0 ≤ coeff) &&
+    coeff.natAbs <= 200 && (isEqKind kind || 0 ≤ coeff)) &&
   (0 < p.foldl (fun acc n =>
     let kind := n / 65536 % 32
     let coeff : Int := (n / 2097152 : Nat) - 256
@@ -19003,22 +19049,24 @@ theorem all_farkas_patterns_valid :
   decide +kernel
 
 /-- Forced equal-gap certificates: `(i,t,i2,t2,scale,den,terms)` with
-`scale * (weighted equation form) = den * ((x_t-x_i)-(x_t2-x_i2))`. -/
+`scale * (weighted equation form) = den * ((x_t-x_i)-(x_t2-x_i2))`,
+checked at base `B=100000` under the same coefficient/length bounds. -/
 def checkGapPattern (g : Nat × Nat × Nat × Nat × Nat × Nat × List Nat) :
     Bool :=
   let (i, t, i2, t2, scale, den, p) := g
-  (List.range 14).all (fun k =>
-    (p.foldl (fun acc n =>
-      let d := n % 16
-      let c := n / 16 % 16
-      let b := n / 256 % 16
-      let a := n / 4096 % 16
-      let kind := n / 65536 % 32
-      let coeff : Int := (n / 2097152 : Nat) - 256
-      acc + coeff * formCoeff kind a b c d k) 0) * scale ==
-    den * ((if k = t then 1 else 0) - (if k = i then 1 else 0)
-      - (if k = t2 then 1 else 0) + (if k = i2 then 1 else 0))) &&
-  p.all (fun n => isEqKind (n / 65536 % 32))
+  p.length <= 20 &&
+  ((p.foldl (fun acc n =>
+    let d := n % 16
+    let c := n / 16 % 16
+    let b := n / 256 % 16
+    let a := n / 4096 % 16
+    let kind := n / 65536 % 32
+    let coeff : Int := (n / 2097152 : Nat) - 256
+    acc + coeff * formValue kind a b c d) 0) * scale ==
+    den * (powB (t) - powB (i) - powB (t2) + powB (i2))) &&
+  p.all (fun n =>
+    let coeff : Int := (n / 2097152 : Nat) - 256
+    coeff.natAbs <= 200 && isEqKind (n / 65536 % 32))
 
 def gapPatterns :
     List (Nat × Nat × Nat × Nat × Nat × Nat × List Nat) := [
