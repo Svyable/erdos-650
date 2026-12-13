@@ -16,3 +16,15 @@ RankModel.lean constructs the sorted rank coordinate for actual Geometry with fo
 ## Exact balanced-window adapter
 
 `RankClosure` counts reflection triples without duplicates and transports both cut-edge sets bijectively. Every actual row lies in the enumerator and the four rows have the exact 13/13 totals required by the search. The theorem `balanced_window_false_of_search_false` wraps the genuine regular `Window` geometry. Its only additional premise is the finite Boolean equality `search = false`; the original 809-pattern replay is not itself a proof of that equality. The kernel evaluation gate and the unbalanced profiles remain separate.
+
+## Kernel check of the balanced obstruction
+
+The certificate uses ordinary kernel reduction only. Splitting the first-row domain bounds evaluation peak memory: six disjoint 25-row blocks are checked as 5-row lemmas, and the remaining 145 rows are checked one per Lean process. The verified split and the empty suffix reassemble the original Boolean search with no semantic changes. The generator emits those fixed Lean statements only; it does not decide their truth. No external solver or native evaluation occurs in the proof.
+
+The final theorem `Erdos650Twelve.BalancedRank.balanced_thirteen_window` is unconditional for actual regular 13-label windows with strip sizes `(4,4,4)`. It does not close the three remaining unbalanced profiles in the `f₃(13)` reduction.
+
+From repository root, use the exact Mathlib checkout and run:
+
+```sh
+F3_MATHLIB=/path/to/pinned/mathlib F3_BALANCED_CLOSE=1 bash research/f3-thirteen-balanced/check-model.sh
+```
