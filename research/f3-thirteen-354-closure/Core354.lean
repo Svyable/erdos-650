@@ -78,25 +78,34 @@ theorem sub_lor_mono {a b c d : Nat} (h1 : Sub a c) (h2 : Sub b d) :
     intro ha
     have e := congrArg (fun n => n.testBit i) h1
     simp only [Nat.testBit_and, ha, Bool.true_and] at e
-    exact e.symm
+    exact e
   have e2 : b.testBit i = true → d.testBit i = true := by
     intro hb
     have e := congrArg (fun n => n.testBit i) h2
     simp only [Nat.testBit_and, hb, Bool.true_and] at e
-    exact e.symm
+    exact e
   simp only [Nat.testBit_and, Nat.testBit_or]
   cases ha : a.testBit i <;> cases hb : b.testBit i <;>
     cases hc : c.testBit i <;> cases hd : d.testBit i <;> simp_all
 
 theorem sub_lor_of_sub {a b c : Nat} (h1 : Sub a c) (h2 : Sub b c) :
     Sub (a ||| b) c := by
-  have h := sub_lor_mono h1 h2
   unfold Sub at *
   apply Nat.eq_of_testBit_eq
   intro i
-  have e := congrArg (fun n => n.testBit i) h
-  simp only [Nat.testBit_and, Nat.testBit_or] at e ⊢
-  cases (a ||| b).testBit i <;> cases c.testBit i <;> simp_all
+  have e1 : a.testBit i = true → c.testBit i = true := by
+    intro ha
+    have e := congrArg (fun n => n.testBit i) h1
+    simp only [Nat.testBit_and, ha, Bool.true_and] at e
+    exact e
+  have e2 : b.testBit i = true → c.testBit i = true := by
+    intro hb
+    have e := congrArg (fun n => n.testBit i) h2
+    simp only [Nat.testBit_and, hb, Bool.true_and] at e
+    exact e
+  simp only [Nat.testBit_and, Nat.testBit_or]
+  cases ha : a.testBit i <;> cases hb : b.testBit i <;>
+    cases hc : c.testBit i <;> simp_all
 
 theorem testBit_of_sub {a b : Nat} (h : Sub a b) {i : Nat}
     (ha : a.testBit i = true) : b.testBit i = true := by
@@ -194,8 +203,14 @@ theorem mem_of_sub_certMask {P : List Triple} {m : Nat}
       (List.idxOf_lt_length_of_mem hq)
     have e2 := List.getElem_idxOf (xs := certTriples) (x := p)
       (List.idxOf_lt_length_of_mem hp)
-    rw [hqbit] at e1
-    have hqp : q = p := by rw [← e1, ← e2]
+    have hqp : q = p := by
+      have hcc : certTriples[certTriples.idxOf q]'
+            (List.idxOf_lt_length_of_mem hq) =
+          certTriples[certTriples.idxOf p]'
+            (List.idxOf_lt_length_of_mem hp) := by
+        congr 1
+      rw [e1, e2] at hcc
+      exact hcc
     rwa [hqp] at hqP
   · simp [tripleBit, hq] at hqbit
 
@@ -219,8 +234,14 @@ theorem exists_of_sub_edgeMask {P : List Triple} {m : Nat}
       (List.idxOf_lt_length_of_mem hq)
     have e2 := List.getElem_idxOf (xs := certEdges) (x := e)
       (List.idxOf_lt_length_of_mem he)
-    rw [hqbit] at e1
-    have hqe : (q.1, q.2.1) = e := by rw [← e1, ← e2]
+    have hqe : (q.1, q.2.1) = e := by
+      have hcc : certEdges[certEdges.idxOf (q.1, q.2.1)]'
+            (List.idxOf_lt_length_of_mem hq) =
+          certEdges[certEdges.idxOf e]'
+            (List.idxOf_lt_length_of_mem he) := by
+        congr 1
+      rw [e1, e2] at hcc
+      exact hcc
     exact ⟨q, hqP, hqe⟩
   · simp [edgeBit, hq] at hqbit
 
@@ -256,7 +277,7 @@ theorem front_le {P : List Triple} {i : Nat}
   | cons p P ih =>
     have hp := h p (by simp)
     have hrest := ih (fun q hq => h q (List.mem_cons_of_mem p hq))
-    simp only [front, List.foldr_cons]
+    simp only [front, List.foldr_cons] at hrest ⊢
     split <;> omega
 
 def minZ (Q : List Triple) (i : Nat) : Nat :=
@@ -447,7 +468,7 @@ theorem advance_sound {t : Nat} {A B : Layer} {s : State}
   have helig : eligible t s ri = true := by
     unfold eligible
     simp only [Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq]
-    refine ⟨⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, hacc.1⟩, hacc.2.1⟩, hacc.2.2, hfree_adv⟩ <;>
+    refine ⟨?_, ?_, ?_, ?_, hacc.1, hacc.2.1, hacc.2.2, hfree_adv⟩ <;>
       simp only [hri, rowInfoOf] <;> omega
   -- extract the dominating state from the layer check
   obtain ⟨g, hgA, hsg⟩ := hs
@@ -1017,7 +1038,7 @@ theorem cert_not_subset_030 {x : Nat → ℤ} {P : List Triple}
   omega
 
 theorem cert_not_subset_031 {x : Nat → ℤ} {P : List Triple}
-    (hs : ∀ i j, i < j → j < 12 → x i < x j) (hr : Realizes x P) :
+    (_hs : ∀ i j, i < j → j < 12 → x i < x j) (hr : Realizes x P) :
     ¬ (Sub 196768 (certMaskOf P) ∧ Sub 10 (edgeMaskOf P)) := by
   rintro ⟨hsub, hesub⟩
   have h0 : (0,4,9) ∈ P := mem_of_sub_certMask hsub (by decide) (by decide)
@@ -1271,7 +1292,7 @@ theorem cert_not_subset_046 {x : Nat → ℤ} {P : List Triple}
   omega
 
 theorem cert_not_subset_047 {x : Nat → ℤ} {P : List Triple}
-    (hs : ∀ i j, i < j → j < 12 → x i < x j) (hr : Realizes x P) :
+    (_hs : ∀ i j, i < j → j < 12 → x i < x j) (hr : Realizes x P) :
     ¬ (Sub 9076872 (certMaskOf P) ∧ Sub 5 (edgeMaskOf P)) := by
   rintro ⟨hsub, hesub⟩
   have h0 : (0,3,8) ∈ P := mem_of_sub_certMask hsub (by decide) (by decide)
@@ -1361,7 +1382,7 @@ theorem cert_not_subset_051 {x : Nat → ℤ} {P : List Triple}
   omega
 
 theorem cert_not_subset_052 {x : Nat → ℤ} {P : List Triple}
-    (hs : ∀ i j, i < j → j < 12 → x i < x j) (hr : Realizes x P) :
+    (_hs : ∀ i j, i < j → j < 12 → x i < x j) (hr : Realizes x P) :
     ¬ (Sub 823816 (certMaskOf P) ∧ Sub 33 (edgeMaskOf P)) := by
   rintro ⟨hsub, hesub⟩
   have h0 : (0,3,8) ∈ P := mem_of_sub_certMask hsub (by decide) (by decide)
@@ -1663,7 +1684,7 @@ theorem cert_not_subset_069 {x : Nat → ℤ} {P : List Triple}
   omega
 
 theorem cert_not_subset_070 {x : Nat → ℤ} {P : List Triple}
-    (hs : ∀ i j, i < j → j < 12 → x i < x j) (hr : Realizes x P) :
+    (_hs : ∀ i j, i < j → j < 12 → x i < x j) (hr : Realizes x P) :
     ¬ (Sub 76452160 (certMaskOf P) ∧ Sub 17 (edgeMaskOf P)) := by
   rintro ⟨hsub, hesub⟩
   have h0 : (1,3,6) ∈ P := mem_of_sub_certMask hsub (by decide) (by decide)
@@ -2156,7 +2177,7 @@ theorem cert_not_subset_099 {x : Nat → ℤ} {P : List Triple}
   omega
 
 theorem cert_not_subset_100 {x : Nat → ℤ} {P : List Triple}
-    (hs : ∀ i j, i < j → j < 12 → x i < x j) (hr : Realizes x P) :
+    (_hs : ∀ i j, i < j → j < 12 → x i < x j) (hr : Realizes x P) :
     ¬ (Sub 83927048 (certMaskOf P) ∧ Sub 5 (edgeMaskOf P)) := by
   rintro ⟨hsub, hesub⟩
   have h0 : (0,3,8) ∈ P := mem_of_sub_certMask hsub (by decide) (by decide)
@@ -2209,7 +2230,7 @@ theorem cert_not_subset_102 {x : Nat → ℤ} {P : List Triple}
   omega
 
 theorem cert_not_subset_103 {x : Nat → ℤ} {P : List Triple}
-    (hs : ∀ i j, i < j → j < 12 → x i < x j) (hr : Realizes x P) :
+    (_hs : ∀ i j, i < j → j < 12 → x i < x j) (hr : Realizes x P) :
     ¬ (Sub 84975624 (certMaskOf P) ∧ Sub 33 (edgeMaskOf P)) := by
   rintro ⟨hsub, hesub⟩
   have h0 : (0,3,8) ∈ P := mem_of_sub_certMask hsub (by decide) (by decide)
@@ -2316,7 +2337,7 @@ theorem cert_not_subset_108 {x : Nat → ℤ} {P : List Triple}
   omega
 
 theorem cert_not_subset_109 {x : Nat → ℤ} {P : List Triple}
-    (hs : ∀ i j, i < j → j < 12 → x i < x j) (hr : Realizes x P) :
+    (_hs : ∀ i j, i < j → j < 12 → x i < x j) (hr : Realizes x P) :
     ¬ (Sub 85041168 (certMaskOf P) ∧ Sub 17 (edgeMaskOf P)) := by
   rintro ⟨hsub, hesub⟩
   have h0 : (0,3,9) ∈ P := mem_of_sub_certMask hsub (by decide) (by decide)
@@ -2443,8 +2464,8 @@ theorem cert_not_subset {x : Nat → ℤ} {P : List Triple}
     (hs : ∀ i j, i < j → j < 12 → x i < x j) (hr : Realizes x P)
     (c : Nat × Nat) (hc : c ∈ certs) :
     ¬ (Sub c.1 (certMaskOf P) ∧ Sub c.2 (edgeMaskOf P)) := by
-  simp only [certs, List.mem_cons, List.mem_singleton] at hc
-  rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  simp only [certs, List.mem_cons] at hc
+  rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | h
   all_goals first
     | exact cert_not_subset_000 hs hr
     | exact cert_not_subset_001 hs hr
@@ -2562,6 +2583,7 @@ theorem cert_not_subset {x : Nat → ℤ} {P : List Triple}
     | exact cert_not_subset_113 hs hr
     | exact cert_not_subset_114 hs hr
     | exact cert_not_subset_115 hs hr
+    | simp at h
 
 theorem certFreePattern_of_realizes {x : Nat → ℤ} {T P : List Triple}
     (hs : ∀ i j, i < j → j < 12 → x i < x j) (hr : Realizes x T)
