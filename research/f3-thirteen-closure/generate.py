@@ -271,7 +271,33 @@ def prune_dominated(states):
     return keep
 
 
-def covering_layers(lo, hi, centers, bits, creqs):
+def bad_of_front(front):
+    out = 0
+    for i in range(12):
+        for z in range(min(front[i], 11) + 1):
+            out |= 1 << (i * 12 + z)
+    return out
+
+
+def make_cert_info(witnesses, selected, bits, creqs):
+    bit_index = {b: i for i, b in enumerate(bits)}
+    info = []
+    for idx, creq in zip(selected, creqs):
+        pat, why = witnesses[idx]
+        entries = [(bit_index[idx_t(p)], p[1]) for p in pat]
+        if why[0] == "left":
+            _, i, j, v, w = why
+            entries += [(bit_index[1728 + (i * 12 + j)], j),
+                        (bit_index[1728 + (v * 12 + w)], w)]
+        elif why[0] == "right":
+            _, i, j, v, w = why
+            entries += [(bit_index[1872 + (i * 12 + j)], j),
+                        (bit_index[1872 + (v * 12 + w)], w)]
+        info.append((creq, entries))
+    return info
+
+
+def covering_layers(lo, hi, centers, bits, creqs, cert_info=()):
     """Return (row_layers, state_layers); state_layers[-1] should be []."""
     row_layers = []
     for t in centers:
@@ -279,14 +305,15 @@ def covering_layers(lo, hi, centers, bits, creqs):
         for Q in rows_for(lo, hi, t):
             mq = compress_mask(bits, combined_mask(Q))
             rows.append((Q, left_count(lo, Q), right_count(hi, Q), mq,
-                         [req for req in creqs if req & mq]))
+                         [req for req in creqs if req & mq],
+                         check_mask(Q), bad_mask(Q)))
         row_layers.append(rows)
-    states = [(0, 0, (0,) * 12, 0)]
+    states = [(0, 0, (0,) * 12, 0, bad_of_front((0,) * 12))]
     state_layers = [states]
     for k, t in enumerate(centers):
         rem = len(centers) - k - 1
         succ = []
-        for Q, lc, rc, mq, _ in row_layers[k]:
+        for Q, lc, rc, mq, _, _, _ in row_layers[k]:
             fq = front_of(Q)
             for s in states:
                 l, r = s[0] + lc, s[1] + rc
@@ -299,8 +326,18 @@ def covering_layers(lo, hi, centers, bits, creqs):
                 m = s[3] | mq
                 if any((req & m) == req for req in creqs):
                     continue
+                # Project mask to bits of certificates still alive after
+                # this center; zero the frontier tail (ranks >= 7 never
+                # occur as a future left rank).
+                alive_union = 0
+                for creq, entries in cert_info:
+                    if all(center >= t + 1 or (m >> pos) & 1
+                           for pos, center in entries):
+                        alive_union |= creq
+                m &= alive_union
                 front = tuple(max(a, b) for a, b in zip(s[2], fq))
-                succ.append((l, r, front, m))
+                front = front[:7] + (0,) * 5
+                succ.append((l, r, front, m, bad_of_front(front)))
         states = prune_dominated(succ)
         print(f"center {t}: successors={len(succ)} covering={len(states)}",
               flush=True)
@@ -319,13 +356,13 @@ def lean_triple(p):
 
 
 def lean_rowd(row):
-    Q, lc, rc, mq, row_certs = row
+    Q, lc, rc, mq, row_certs, chk, bad = row
     return (f"([{', '.join(lean_triple(p) for p in Q)}], {lc}, {rc}, {mq}, "
-            f"{lean_nat_list(row_certs)})")
+            f"{lean_nat_list(row_certs)}, {chk}, {bad})")
 
 
 def lean_dstate(s):
-    return f"({s[0]}, {s[1]}, {lean_nat_list(s[2])}, {s[3]})"
+    return f"({s[0]}, {s[1]}, {lean_nat_list(s[2])}, {s[3]}, {s[4]})"
 
 
 HEADER = """import ClosureSearch
@@ -347,7 +384,9 @@ def emit(outdir, witnesses, selected, reqs):
     bits = [b for b in range(2100) if (union >> b) & 1]
     creqs = [compress_mask(bits, req) for req in sel_reqs]
     centers = [3, 4, 5, 6, 7]
-    row_layers, state_layers = covering_layers(3, 8, centers, bits, creqs)
+    cert_info = make_cert_info(witnesses, selected, bits, creqs)
+    row_layers, state_layers = covering_layers(
+        3, 8, centers, bits, creqs, cert_info)
 
     with open(outdir / "CertData.lean", "w") as f:
         f.write(HEADER)
@@ -391,6 +430,10 @@ def emit(outdir, witnesses, selected, reqs):
             else:
                 f.write(f"def layer354_{k} : List DState := "
                         f"layerGroups354_{k}.flatMap fun g => g.2.2\n")
+        for k in range(1, len(state_layers)):
+            f.write(f"theorem layer354_{k}_bad : ∀ u ∈ layer354_{k}, "
+                    f"u.2.2.2.2 = badOfFront u.2.2.1 ∧ "
+                    f"∀ i < 12, u.2.2.1.getD i 0 ≤ 11 := by decide\n")
         steps = ", ".join(
             f"({len(centers) - k - 1}, rowsD354_{t}, layer354_{k + 1}, "
             f"layerGroups354_{k + 1})"
