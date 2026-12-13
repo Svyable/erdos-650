@@ -34,11 +34,25 @@ jobs:
         working-directory: mathlib-pinned
         run: |
           set -euo pipefail
-          lake exe cache get Mathlib.Tactic
+          lake exe cache get Mathlib.Tactic Mathlib.Data.Finset.Sort Mathlib.Data.List.Nodup
           d=../research/f3-thirteen-unbalanced
           lake env lean -DwarningAsError=true "$d/RegularReflectionCertificates.lean" > lean-audit.txt
           cat lean-audit.txt
           test "$(grep -Fc 'depends on axioms: [propext, Classical.choice, Quot.sound]' lean-audit.txt)" = 116
           if grep -Eq '\bsorry\b|\badmit\b|\bnative_decide\b' "$d/RegularReflectionCertificates.lean"; then exit 1; fi
+          w=$(mktemp -d)
+          trap 'rm -rf "$w"' EXIT
+          lake env bash -euc '
+            w=$1
+            d=$2
+            export LEAN_PATH="$w:${LEAN_PATH:-}"
+            lean -DwarningAsError=true -o "$w/Extremal.olean" ../research/f3-twelve-extrema/Extremal.lean
+            lean -DwarningAsError=true -o "$w/Regular.olean" ../research/f3-twelve-actual/Regular.lean
+            lean -DwarningAsError=true "$d/UnbalancedRankModel.lean"
+          ' bash "$w" "$d" > model-audit.txt
+          cat model-audit.txt
+          grep -Fq "'Erdos650Twelve.UnbalancedRank.actual_unbalanced_packet' depends on axioms: [propext, Classical.choice, Quot.sound]" model-audit.txt
+          test "$(grep -Fc 'Erdos650Twelve.UnbalancedRank.' model-audit.txt)" = 17
+          if grep -Eq '\bsorryAx\b' model-audit.txt; then exit 1; fi
           python3 "$d/replay.py"
           python3 -O "$d/replay.py"
