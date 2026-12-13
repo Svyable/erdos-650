@@ -20,3 +20,7 @@ There is a second, propagating restriction: in a regular window with lm<=|S|+4 a
 No general f3(14)=14 theorem: remaining actual menus with <=3 middle terms (and <=2 in the tight first-cut profiles), all other rank/chain constraints, and their formal completeness still need to be composed. The reflection of a half-open band must account for interior cut anchors; no automatic symmetric profile exclusion is claimed.
 
 No historical priority claim, no Palomar or upstream action. Independent Python checks are finite controls only. Lean CI pins 4.33.1 / Mathlib 0df444a, builds parent modules and audits all eleven named declarations.
+
+## Sharpness and independent controls
+
+A regular actual window N=4,k=0,S={2,3} has left marks {2,3,4}, middle marks {6,8}, and first-cut deficit four; the label 2 has exactly two middle marks. The superficially stronger deficit-five version is false: N=10,k=21,S={4,6,8,10} has L={24,28,30}, M={32,36,40}, R={42,44,48,50}; its first-cut deficit is five and label 4 owns all three middle marks. Neither is a Hall-deficient window. This fixes the exact boundary of the local propagation statement. An independent JS replay (N<=32, starts 0..2N, deterministic sampled families) passed 5748 actual windows, 201959 menu inequalities, 124515 long-menu controls and 4178 saturated rectangles; the separately committed Python checker is broader. A local small-family search found 1564 actual tight-cut controls and the stated deficit-five falsifier. Finite controls are not a proof of the universal statement.

@@ -53,6 +53,16 @@ def run():
     # Artificial all-cell rectangle violates the label-gap capacity.
     X={0,2}; Y={4,6}; full=set(product(X,Y))
     require(len(full)>len(X) and len({y-x for x,y in full})<len(full),"gap-injection falsifier")
+    # Actual tight-cut control and falsifier to the stronger deficit-five claim.
+    def boundary(n,k,s,a,expected):
+        g={v for v in range(k+1,k+3*n) if any(v%b==0 for b in s)}
+        l={v for v in g if v<=k+n}
+        m={v for v in g if k+n<v<=k+2*n}
+        require(all(b<n or k%n!=0 for b in s),"control regularity")
+        require((len(l),len(m),len(l)*len(m)-len(s),sum(v%a==0 for v in m))==expected,
+                ("boundary control",n,k,s))
+    boundary(4,0,[2,3],2,(3,2,4,2))
+    boundary(10,21,[4,6,8,10],4,(3,3,5,3))
     require(long>0 and tight>0,"nonvacuity")
     print("PASS",count,"actual windows;",menus,"menu inequalities;",long,"long-menu controls;",tight,"saturation controls")
     print("PASS cardinal wall, strict endpoint, repeated-gap falsifier")
