@@ -12,3 +12,7 @@ Lean 4.33.1; core-only scoped check, fatal warnings; standard axioms only. The p
 
 ## Verified actual-coordinate adapter
 RankModel.lean constructs the sorted rank coordinate for actual Geometry with four points in each strip. Both outer edge directions have a proved reflection-triple witness, and every actual selected row lies in the enumerator. All fourteen named theorems in this module separately compiled with fatal warnings and standard axioms only, on the parent pinned Mathlib 0df444a360eaa60ab8c11dca51a86af692955474. The final exact global count and kernel search gates remain separate. Use F3_MATHLIB and check-model.sh for fresh source replay.
+
+## Exact balanced-window adapter
+
+`RankClosure` counts reflection triples without duplicates and transports both cut-edge sets bijectively. Every actual row lies in the enumerator and the four rows have the exact 13/13 totals required by the search. The theorem `balanced_window_false_of_search_false` wraps the genuine regular `Window` geometry. Its only additional premise is the finite Boolean equality `search = false`; the original 809-pattern replay is not itself a proof of that equality. The kernel evaluation gate and the unbalanced profiles remain separate.

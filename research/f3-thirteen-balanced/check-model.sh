@@ -13,7 +13,7 @@ export LEAN_PATH="$w:$math/.lake/build/lib/lean"
 for l in "$math"/.lake/packages/*/.lake/build/lib/lean; do export LEAN_PATH="$LEAN_PATH:$l"; done
 echo "Source HEAD: $(git rev-parse HEAD)"
 elan run "$pin" lean --version
-for entry in 'Extremal:research/f3-twelve-extrema/Extremal.lean' 'Regular:research/f3-twelve-actual/Regular.lean' 'RankCertificate:research/f3-thirteen-balanced/RankCertificate.lean' 'RankSearch:research/f3-thirteen-balanced/RankSearch.lean' 'RankModel:research/f3-thirteen-balanced/RankModel.lean'; do
+for entry in 'Extremal:research/f3-twelve-extrema/Extremal.lean' 'Regular:research/f3-twelve-actual/Regular.lean' 'RankCertificate:research/f3-thirteen-balanced/RankCertificate.lean' 'RankSearch:research/f3-thirteen-balanced/RankSearch.lean' 'RankModel:research/f3-thirteen-balanced/RankModel.lean' 'RankClosure:research/f3-thirteen-balanced/RankClosure.lean'; do
   m=${entry%%:*}; f=${entry#*:}
   if grep -En '\b(sorry|admit|native_decide)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$f"; then exit 1; fi
   elan run "$pin" lean -DwarningAsError=true -o "$w/$m.olean" "$f" | tee "$w/$m.log"
@@ -22,7 +22,7 @@ python3 - "$w" <<'PY'
 from pathlib import Path
 import sys,re
 w=Path(sys.argv[1])
-expected={'Extremal':17,'Regular':8,'RankCertificate':9,'RankSearch':3,'RankModel':14}
+expected={'Extremal':17,'Regular':8,'RankCertificate':9,'RankSearch':3,'RankModel':14,'RankClosure':2}
 allowed={'propext','Classical.choice','Quot.sound'}
 names={'coord_strict','coord_mem','coord_surj','coord_inj','coord_lt','union_surj','good_unique','chosen_good','chosen_of_good','row_good','good_row','left_has_triple','right_has_triple','row_in_gen'}
 for m,n in expected.items():
