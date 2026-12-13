@@ -19,7 +19,7 @@ lean() {
   if [[ -n "${F3_LEAN:-}" ]]; then "$F3_LEAN" "$@"; else elan run "$pin" lean "$@"; fi
 }
 lean --version | grep -F 'version 4.33.1'
-for f in Extremal Regular DeficitReflection StrictCut Ferrers ProfileFourteen AlignedFourteen DenseFive; do
+for f in Extremal Regular DeficitReflection StrictCut Ferrers ProfileFourteen AlignedFourteen DenseFive DenseActual; do
   if grep -En '\b(sorry|admit|native_decide)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$f.lean"; then exit 1; fi
   lean -DwarningAsError=true -o "$f.olean" "$f.lean" 2>&1 | tee "$f.log"
 done
@@ -30,7 +30,8 @@ wanted={
            'prefix_ferrers_capacity','ferrersCount_eq_sum'},
 'ProfileFourteen':{'profile14_certificate','profile14_of_geometry','regular_profile14_of_window'},
 'AlignedFourteen':{'aligned_profiles14','aligned_profile14_of_window'},
-'DenseFive':{'badSearch_false','core_subset','core_forces_equal_left_gaps','dense_packet_false'}}
+'DenseFive':{'badSearch_false','core_subset','core_forces_equal_left_gaps','dense_packet_false'},
+'DenseActual':{'exclude_ranked','dense_geometry_false','dense_actual_window_false','regular_profile14_without_dense'}}
 allowed={'propext','Classical.choice','Quot.sound'}
 for mod,names in wanted.items():
     s=pathlib.Path(mod+'.log').read_text()
@@ -47,3 +48,4 @@ python3 -O "$root/$src/replay.py" > optimized
 diff -u normal optimized
 cat normal
 echo FOURTEEN_FERRERS_EXIT=0
+
