@@ -1,0 +1,56 @@
+name: Open 3N thirteen closure f3(13)
+on:
+  pull_request:
+    paths:
+      - 'research/f3-thirteen-closure/**'
+      - 'research/f3-thirteen-unbalanced/**'
+      - 'research/f3-middle-six-dominance/**'
+      - 'research/f3-thirteen-balanced/**'
+      - 'research/f3-thirteen-aligned/**'
+      - 'research/f3-twelve-complete/**'
+      - 'research/f3-twelve-actual/Regular.lean'
+      - 'research/f3-twelve-extrema/Extremal.lean'
+      - 'research/f3-triangles/F3Nine.lean'
+      - '.github/workflows/f3-thirteen-closure.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Install pinned Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+      - name: Fetch pinned Mathlib imports
+        working-directory: mathlib-pinned
+        run: |
+          mapfile -t modules < <(awk '/^import Mathlib\./{print $2}' \
+            ../research/f3-twelve-complete/Imports.lean \
+            ../research/f3-twelve-extrema/Extremal.lean \
+            ../research/f3-twelve-actual/Regular.lean \
+            ../research/f3-thirteen-balanced/RankModel.lean \
+            ../research/f3-thirteen-unbalanced/UnbalancedRankModel.lean \
+            ../research/f3-thirteen-unbalanced/MiddleSixModel.lean \
+            ../research/f3-thirteen-unbalanced/RegularReflectionCertificates.lean \
+            | sort -u)
+          lake exe cache get "${modules[@]}"
+      - name: Check f3(13) closure
+        run: F3_MATHLIB="$PWD/mathlib-pinned" F3_JOBS=2 bash research/f3-thirteen-closure/check.sh
