@@ -53,4 +53,4 @@ jobs:
             | sort -u)
           lake exe cache get "${modules[@]}"
       - name: Check f3(13) closure
-        run: F3_MATHLIB="$PWD/mathlib-pinned" F3_JOBS=2 bash research/f3-thirteen-closure/check.sh
+        run: F3_MATHLIB="$PWD/mathlib-pinned" F3_JOBS=4 bash research/f3-thirteen-closure/check.sh
