@@ -313,11 +313,11 @@ theorem no_packet {x : Nat → ℤ} {rows : Nat → List Triple}
       refine hcompat p (hPmem p hp) q ?_ ?_
       · simp only [List.mem_append]
         rcases ht with rfl | rfl | rfl | rfl | rfl
-        · exact Or.inl hq
-        · exact Or.inr (Or.inl hq)
-        · exact Or.inr (Or.inr (Or.inl hq))
-        · exact Or.inr (Or.inr (Or.inr (Or.inl hq)))
-        · exact Or.inr (Or.inr (Or.inr (Or.inr hq)))
+        · exact Or.inl (Or.inl (Or.inl (Or.inl hq)))
+        · exact Or.inl (Or.inl (Or.inl (Or.inr hq)))
+        · exact Or.inl (Or.inl (Or.inr hq))
+        · exact Or.inl (Or.inr hq)
+        · exact Or.inr hq
       · rw [hcenter t q hq]
         exact hPcenter p hp
     · intro p hp
@@ -335,18 +335,19 @@ theorem no_packet {x : Nat → ℤ} {rows : Nat → List Triple}
       · exact hPmem p hp
       · simp only [List.mem_append]
         rcases ht with rfl | rfl | rfl | rfl | rfl
-        · exact Or.inl hp
-        · exact Or.inr (Or.inl hp)
-        · exact Or.inr (Or.inr (Or.inl hp))
-        · exact Or.inr (Or.inr (Or.inr (Or.inl hp)))
-        · exact Or.inr (Or.inr (Or.inr (Or.inr hp)))
+        · exact Or.inl (Or.inl (Or.inl (Or.inl hp)))
+        · exact Or.inl (Or.inl (Or.inl (Or.inr hp)))
+        · exact Or.inl (Or.inl (Or.inr hp))
+        · exact Or.inl (Or.inr hp)
+        · exact Or.inr hp
   -- initial state
   have hmem0 : memLayer 0 layer0 := ⟨((0, 0), [0]), by decide, by decide⟩
   have hcov0 : Covers 0 [] := by
     refine ⟨rfl, rfl, ?_, ?_, ?_, ?_, ?_⟩ <;> simp [front, Sub, certMaskOf, edgeMaskOf]
   -- five advances
   obtain ⟨s1, hmem1, hcov1⟩ := advance_sound check_layer0 hmem0 (by decide) (hgen 3)
-    hcov0 (by have h1 : leftCount ([] : List Triple) = 0 := rfl
+    hcov0 (by
+      have h1 : leftCount ([] : List Triple) = 0 := rfl
       have h2 : rightCount ([] : List Triple) = 0 := rfl
       omega)
     (by simp)
@@ -380,9 +381,9 @@ theorem no_packet {x : Nat → ℤ} {rows : Nat → List Triple}
       intro p hp
       simp only [List.mem_append] at hp ⊢
       rcases hp with h | h | h
-      · exact Or.inl h
-      · exact Or.inr (Or.inl h)
-      · exact Or.inr (Or.inr (Or.inl h))) (by
+      · exact Or.inl (Or.inl (Or.inl (Or.inl h)))
+      · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
+      · exact Or.inl (Or.inl (Or.inr h))) (by
       intro p hp
       simp only [List.mem_append] at hp
       rcases hp with h | h | h <;> rw [hcenter _ p h] <;> decide)).2.1
@@ -390,9 +391,9 @@ theorem no_packet {x : Nat → ℤ} {rows : Nat → List Triple}
       intro p hp
       simp only [List.mem_append] at hp ⊢
       rcases hp with h | h | h
-      · exact Or.inl h
-      · exact Or.inr (Or.inl h)
-      · exact Or.inr (Or.inr (Or.inl h))) (by
+      · exact Or.inl (Or.inl (Or.inl (Or.inl h)))
+      · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
+      · exact Or.inl (Or.inl (Or.inr h))) (by
       intro p hp
       simp only [List.mem_append] at hp
       rcases hp with h | h | h <;> rw [hcenter _ p h] <;> decide)).1
@@ -400,9 +401,9 @@ theorem no_packet {x : Nat → ℤ} {rows : Nat → List Triple}
       intro p hp
       simp only [List.mem_append] at hp ⊢
       rcases hp with h | h | h
-      · exact Or.inl h
-      · exact Or.inr (Or.inl h)
-      · exact Or.inr (Or.inr (Or.inl h))) (by
+      · exact Or.inl (Or.inl (Or.inl (Or.inl h)))
+      · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
+      · exact Or.inl (Or.inl (Or.inr h))) (by
       intro p hp
       simp only [List.mem_append] at hp
       rcases hp with h | h | h <;> rw [hcenter _ p h] <;> decide)).2.2
@@ -412,10 +413,10 @@ theorem no_packet {x : Nat → ℤ} {rows : Nat → List Triple}
       intro p hp
       simp only [List.mem_append] at hp ⊢
       rcases hp with h | h | h | h
-      · exact Or.inl h
-      · exact Or.inr (Or.inl h)
-      · exact Or.inr (Or.inr (Or.inl h))
-      · exact Or.inr (Or.inr (Or.inr (Or.inl h)))) (by
+      · exact Or.inl (Or.inl (Or.inl (Or.inl h)))
+      · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
+      · exact Or.inl (Or.inl (Or.inr h))
+      · exact Or.inl (Or.inr h))) (by
       intro p hp
       simp only [List.mem_append] at hp
       rcases hp with h | h | h | h <;> rw [hcenter _ p h] <;> decide)).2.1
@@ -423,10 +424,10 @@ theorem no_packet {x : Nat → ℤ} {rows : Nat → List Triple}
       intro p hp
       simp only [List.mem_append] at hp ⊢
       rcases hp with h | h | h | h
-      · exact Or.inl h
-      · exact Or.inr (Or.inl h)
-      · exact Or.inr (Or.inr (Or.inl h))
-      · exact Or.inr (Or.inr (Or.inr (Or.inl h)))) (by
+      · exact Or.inl (Or.inl (Or.inl (Or.inl h)))
+      · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
+      · exact Or.inl (Or.inl (Or.inr h))
+      · exact Or.inl (Or.inr h))) (by
       intro p hp
       simp only [List.mem_append] at hp
       rcases hp with h | h | h | h <;> rw [hcenter _ p h] <;> decide)).1
@@ -434,10 +435,10 @@ theorem no_packet {x : Nat → ℤ} {rows : Nat → List Triple}
       intro p hp
       simp only [List.mem_append] at hp ⊢
       rcases hp with h | h | h | h
-      · exact Or.inl h
-      · exact Or.inr (Or.inl h)
-      · exact Or.inr (Or.inr (Or.inl h))
-      · exact Or.inr (Or.inr (Or.inr (Or.inl h)))) (by
+      · exact Or.inl (Or.inl (Or.inl (Or.inl h)))
+      · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
+      · exact Or.inl (Or.inl (Or.inr h))
+      · exact Or.inl (Or.inr h))) (by
       intro p hp
       simp only [List.mem_append] at hp
       rcases hp with h | h | h | h <;> rw [hcenter _ p h] <;> decide)).2.2
