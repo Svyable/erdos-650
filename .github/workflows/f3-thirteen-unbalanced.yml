@@ -48,13 +48,13 @@ jobs:
             export LEAN_PATH="$LEAN_PATH:$l"
           done
           pin=leanprover/lean4:v4.33.1
-          elan run "$pin" lean -DwarningAsError=true -o "$w/RegularReflectionCertificates.olean" "$w/RegularReflectionCertificates.lean" > lean-audit.txt
+          elan run "$pin" lean --root="$w" -DwarningAsError=true -o "$w/RegularReflectionCertificates.olean" "$w/RegularReflectionCertificates.lean" > lean-audit.txt
           cat lean-audit.txt
           test "$(grep -Fc 'depends on axioms: [propext, Classical.choice, Quot.sound]' lean-audit.txt)" = 116
           if grep -Eq '\bsorry\b|\badmit\b|\bnative_decide\b' research/f3-thirteen-unbalanced/RegularReflectionCertificates.lean; then exit 1; fi
-          elan run "$pin" lean -DwarningAsError=true -o "$w/Extremal.olean" "$w/Extremal.lean"
-          elan run "$pin" lean -DwarningAsError=true -o "$w/Regular.olean" "$w/Regular.lean"
-          elan run "$pin" lean -DwarningAsError=true -o "$w/UnbalancedRankModel.olean" "$w/UnbalancedRankModel.lean" > model-audit.txt
+          elan run "$pin" lean --root="$w" -DwarningAsError=true -o "$w/Extremal.olean" "$w/Extremal.lean"
+          elan run "$pin" lean --root="$w" -DwarningAsError=true -o "$w/Regular.olean" "$w/Regular.lean"
+          elan run "$pin" lean --root="$w" -DwarningAsError=true -o "$w/UnbalancedRankModel.olean" "$w/UnbalancedRankModel.lean" > model-audit.txt
           cat model-audit.txt
           grep -Fq "'Erdos650Twelve.UnbalancedRank.actual_unbalanced_packet' depends on axioms: [propext, Classical.choice, Quot.sound]" model-audit.txt
           test "$(grep -Fc 'Erdos650Twelve.UnbalancedRank.' model-audit.txt)" = 17
