@@ -472,7 +472,7 @@ def CertFreePattern (P : List Triple) : Prop :=
 
 theorem advance_sound {t : Nat} {A B : Layer} {s : State}
     {P Q : List Triple}
-    (hcheck : checkLayer t A B = true) (hs : memLayer s A)
+    (hcert : checkLayer t A B = true) (hs : memLayer s A)
     (ht : t = 3 ∨ t = 4 ∨ t = 5 ∨ t = 6 ∨ t = 7)
     (hQ : Q ∈ genRow t (List.range t) 12)
     (hcov : Covers s P)
@@ -480,16 +480,22 @@ theorem advance_sound {t : Nat} {A B : Layer} {s : State}
       rightCount P + rightCount Q ≤ 13 ∧
       13 ≤ leftCount P + leftCount Q + 3 * (7 - t) ∧
       13 ≤ rightCount P + rightCount Q + 4 * (7 - t))
-    (hcompat : ∀ p ∈ P, ∀ q ∈ Q, p.2.1 < q.2.1 → p.1 < q.1 ∨ p.2.2 < q.2.2)
+    (hPz : ∀ p ∈ P, p.2.2 ≤ 11)
+    (hcross : ∀ q ∈ Q, ∀ p ∈ P, p.1 < q.1 ∨ p.2.2 < q.2.2)
     (hfree : CertFreePattern (P ++ Q)) :
     ∃ u, memLayer u B ∧ Covers u (P ++ Q) := by
-  obtain ⟨hlQ, hrQ, hQb⟩ := row_bounds ht Q hQ
-  have hfrontQ : front Q 0 ≤ 11 ∧ front Q 1 ≤ 11 ∧ front Q 2 ≤ 11 := by
-    refine ⟨front_le (fun q hq => (hQb q hq).2.2) 0,
-      front_le (fun q hq => (hQb q hq).2.2) 1,
-      front_le (fun q hq => (hQb q hq).2.2) 2⟩
-  -- row info field equations
+  obtain ⟨hl, hr, hf0, hf1, hf2, hm, he⟩ := hcov
   set ri := rowInfoOf Q with hri
+  have hri_mem : ri ∈ rowInfos t := rowInfo_mem ht Q hQ
+  have hQb := row_bounds ht Q hQ
+  have hlQ := hQb.1
+  have hrQ := hQb.2.1
+  have hfrontQ0 : front Q 0 ≤ 11 :=
+    front_le (fun q hq => le_of_lt (hQb.2.2 q hq).2.2)
+  have hfrontQ1 : front Q 1 ≤ 11 :=
+    front_le (fun q hq => le_of_lt (hQb.2.2 q hq).2.2)
+  have hfrontQ2 : front Q 2 ≤ 11 :=
+    front_le (fun q hq => le_of_lt (hQb.2.2 q hq).2.2)
   have hcm := certMaskOf_lt Q
   have hem := edgeMaskOf_lt Q
   have hmin0 := minZ_le Q 0
@@ -515,25 +521,21 @@ theorem advance_sound {t : Nat} {A B : Layer} {s : State}
     rw [hri]; unfold riCMask rowInfoOf; omega
   have hriEM : riEMask ri = edgeMaskOf Q := by
     rw [hri]; unfold riEMask rowInfoOf; omega
-  -- state field bounds
   have hsMask : sMask s < 137438953472 := Nat.mod_lt _ (by norm_num)
   have hsEM : sEMask s < 64 := by
-    have h1 := sub_le hcov.2.2.2.2.2.2
+    have h1 := sub_le he
     have h2 := edgeMaskOf_lt P
     omega
-  have hsF0 : sF0 s < 16 := Nat.mod_lt _ (by norm_num)
-  have hsF1 : sF1 s < 16 := Nat.mod_lt _ (by norm_num)
-  have hsF2 : sF2 s < 16 := Nat.mod_lt _ (by norm_num)
-  have hc0 := hcov.2.2.1
-  have hc1 := hcov.2.2.2.1
-  have hc2 := hcov.2.2.2.2.1
-  have hcl := hcov.1
-  have hcr := hcov.2.1
+  have hsF0 : sF0 s ≤ 11 := le_trans hf0 (front_le hPz)
+  have hsF1 : sF1 s ≤ 11 := le_trans hf1 (front_le hPz)
+  have hsF2 : sF2 s ≤ 11 := le_trans hf2 (front_le hPz)
+  have hriF0le : riF0 ri ≤ 11 := by rw [hriF0]; exact hfrontQ0
+  have hriF1le : riF1 ri ≤ 11 := by rw [hriF1]; exact hfrontQ1
+  have hriF2le : riF2 ri ≤ 11 := by rw [hriF2]; exact hfrontQ2
   have hsumL : sL s + riL ri ≤ 13 := by
-    rw [hriL, hcl]; exact hfit.1
+    rw [hriL, hl]; exact hfit.1
   have hsumR : sR s + riR ri ≤ 13 := by
-    rw [hriR, hcr]; exact hfit.2.1
-  -- advance field equations
+    rw [hriR, hr]; exact hfit.2.1
   have hmaskLor : (sMask s ||| riCMask ri) < 137438953472 :=
     lor_lt_mask hsMask (by rw [hriCM]; exact hcm)
   have hemLor : (sEMask s ||| riEMask ri) < 64 :=
@@ -552,99 +554,92 @@ theorem advance_sound {t : Nat} {A B : Layer} {s : State}
     unfold advance sMask; omega
   have hadvEM : sEMask (advance s ri) = sEMask s ||| riEMask ri := by
     unfold advance sEMask; omega
-  -- frontier acceptance: sF_i < minZ Q i
-  have hacc : sF0 s < minZ Q 0 ∧ sF1 s < minZ Q 1 ∧ sF2 s < minZ Q 2 := by
-    constructor
-    · rcases minZ_spec Q 0 with h | ⟨q, hqQ, hq1, hqz⟩
-      · rw [h]; omega
-      · have hle : front P 0 < q.2.2 := by
-          apply front_lt
-          intro p hpP hp1
-          have hpz : p.2.2 < q.2.2 := by
-            by_contra hge
-            push_neg at hge
-            rcases hcompat p hpP q hqQ (by omega) with h1 | h2
-            · omega
-            · omega
-          exact hpz
+  -- eligibility of the actual transition
+  have hacc : sF0 s < riMin0 ri ∧ sF1 s < riMin1 ri ∧
+      sF2 s < riMin2 ri := by
+    have key : ∀ i : Nat, i < 3 →
+        (if i = 0 then sF0 s else if i = 1 then sF1 s else sF2 s) <
+        minZ Q i := by
+      intro i hi
+      have hfront : (if i = 0 then sF0 s else if i = 1 then sF1 s
+          else sF2 s) ≤ front P i := by
+        rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2) with rfl | rfl | rfl
+        · simpa using hf0
+        · simpa using hf1
+        · simpa using hf2
+      rcases minZ_spec Q i with hmin | ⟨q, hqQ, hqi, hqz⟩
+      · rw [hmin]
+        have hle := front_le hPz (i := i)
         omega
-    constructor
-    · rcases minZ_spec Q 1 with h | ⟨q, hqQ, hq1, hqz⟩
-      · rw [h]; omega
-      · have hle : front P 1 < q.2.2 := by
-          apply front_lt
-          intro p hpP hp1
-          have hpz : p.2.2 < q.2.2 := by
-            by_contra hge
-            push_neg at hge
-            rcases hcompat p hpP q hqQ (by omega) with h1 | h2
-            · omega
-            · omega
-          exact hpz
+      · rw [← hqz]
+        have hqzpos : 0 < q.2.2 := (hQb.2.2 q hqQ).2.1
+        have hlt : front P i < q.2.2 := by
+          rw [front_lt hqzpos]
+          intro p hp
+          have hcr := hcross q hqQ p hp
+          omega
         omega
-    · rcases minZ_spec Q 2 with h | ⟨q, hqQ, hq1, hqz⟩
-      · rw [h]; omega
-      · have hle : front P 2 < q.2.2 := by
-          apply front_lt
-          intro p hpP hp1
-          have hpz : p.2.2 < q.2.2 := by
-            by_contra hge
-            push_neg at hge
-            rcases hcompat p hpP q hqQ (by omega) with h1 | h2
-            · omega
-            · omega
-          exact hpz
-        omega
-  -- certificate freedom of the advanced state
+    have k0 := key 0 (by decide)
+    have k1 := key 1 (by decide)
+    have k2 := key 2 (by decide)
+    simp only [hriMin0, hriMin1, hriMin2]
+    exact ⟨k0, k1, k2⟩
   have hfree_adv : certFree (advance s ri) = true := by
     unfold certFree
     rw [List.all_eq_true]
     intro c hc
-    by_cases h1 : Sub c.1 (sMask (advance s ri))
-    · by_cases h2 : Sub c.2 (sEMask (advance s ri))
+    by_cases h1 : ((c.1 &&& sMask (advance s ri)) == c.1) = true
+    · by_cases h2 : ((c.2 &&& sEMask (advance s ri)) == c.2) = true
       · exfalso
-        apply hfree c hc
-        constructor
-        · rw [hadvMask, hriCM] at h1
-          exact sub_lor_mono h1 hcov.2.2.2.2.2.1 (sub_certMaskOf_of_mem)
-        · rw [hadvEM, hriEM] at h2
-          exact sub_lor_mono h2 hcov.2.2.2.2.2.2 (sub_edgeMaskOf_of_mem)
+        have hc1 : Sub c.1 (sMask (advance s ri)) := by
+          unfold Sub
+          exact eq_of_beq h1
+        have hc2 : Sub c.2 (sEMask (advance s ri)) := by
+          unfold Sub
+          exact eq_of_beq h2
+        have hsub : Sub c.1 (certMaskOf (P ++ Q)) ∧
+            Sub c.2 (edgeMaskOf (P ++ Q)) := by
+          constructor
+          · rw [hadvMask, hriCM] at hc1
+            rw [certMaskOf_append]
+            exact sub_trans hc1 (sub_lor_mono hm (sub_refl _))
+          · rw [hadvEM, hriEM] at hc2
+            rw [edgeMaskOf_append]
+            exact sub_trans hc2 (sub_lor_mono he (sub_refl _))
+        exact hfree c hc hsub
       · simp [h1, h2]
     · simp [h1]
   have helig : eligible t s ri = true := by
     unfold eligible
-    rw [hriL, hriR, hriMin0, hriMin1, hriMin2]
+    rw [hriL, hriR]
     simp only [Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq]
     refine ⟨⟨⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, hacc.1⟩, hacc.2.1⟩, hacc.2.2⟩,
       hfree_adv⟩ <;> omega
   -- extract the dominating state from the layer check
   obtain ⟨g, hgA, hsg⟩ := hs
-  have hcheck := List.all_eq_true.mp hcheck g hgA
+  have hcheck := List.all_eq_true.mp hcert g hgA
   have hcheck := List.all_eq_true.mp hcheck s hsg
-  have hcheck := List.all_eq_true.mp hcheck ri (rowInfo_mem ht Q hQ)
+  have hcheck := List.all_eq_true.mp hcheck ri hri_mem
   rw [if_pos helig] at hcheck
   unfold dominatedIn at hcheck
-  rw [List.any_eq_true] at hcheck
-  obtain ⟨g', hg'B, hg'⟩ := hcheck
-  simp only [Bool.and_eq_true] at hg'
-  rw [List.any_eq_true] at hg'
-  obtain ⟨u, hu, hdom⟩ := hg'.2
-  refine ⟨u, ⟨g', hg'B, hu⟩, ?_⟩
-  apply covers_of_dominates hdom
+  obtain ⟨g', hg'B, hg'⟩ := List.any_eq_true.mp hcheck
+  rw [Bool.and_eq_true] at hg'
+  obtain ⟨u, hu, hdom⟩ := List.any_eq_true.mp hg'.2
+  refine ⟨u, ⟨g', hg'B, hu⟩, covers_of_dominates hdom ?_⟩
+  -- the advanced state covers P ++ Q
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [hadvL, hriL, hcov.1, leftCount_append]
-  · rw [hadvR, hriR, hcov.2.1, rightCount_append]
+  · rw [hadvL, hriL, hl, leftCount_append]
+  · rw [hadvR, hriR, hr, rightCount_append]
   · rw [hadvF0, hriF0, front_append]
-    exact max_le_max hcov.2.2.1 (le_refl _)
+    exact max_le_max hf0 le_rfl
   · rw [hadvF1, hriF1, front_append]
-    exact max_le_max hcov.2.2.2.1 (le_refl _)
+    exact max_le_max hf1 le_rfl
   · rw [hadvF2, hriF2, front_append]
-    exact max_le_max hcov.2.2.2.2.1 (le_refl _)
-  · rw [hadvMask, hriCM]
-    exact sub_lor_of_sub hcov.2.2.2.2.2.1 (sub_certMaskOf_of_mem)
-  · rw [hadvEM, hriEM]
-    exact sub_lor_of_sub hcov.2.2.2.2.2.2 (sub_edgeMaskOf_of_mem)
-
+    exact max_le_max hf2 le_rfl
+  · rw [hadvMask, hriCM, certMaskOf_append]
+    exact sub_lor_mono hm (sub_refl _)
+  · rw [hadvEM, hriEM, edgeMaskOf_append]
+    exact sub_lor_mono he (sub_refl _)
 
 theorem sub_certMaskOf_of_mem {p : Triple} {P : List Triple} (hp : p ∈ P) :
     Sub (tripleBit p) (certMaskOf P) := by
