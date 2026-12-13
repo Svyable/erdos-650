@@ -35,6 +35,55 @@ import Check354Part32
 import Check354Part33
 import Check354Part34
 import Check354Part35
+import Check354Part36
+import Check354Part37
+import Check354Part38
+import Check354Part39
+import Check354Part40
+import Check354Part41
+import Check354Part42
+import Check354Part43
+import Check354Part44
+import Check354Part45
+import Check354Part46
+import Check354Part47
+import Check354Part48
+import Check354Part49
+import Check354Part50
+import Check354Part51
+import Check354Part52
+import Check354Part53
+import Check354Part54
+import Check354Part55
+import Check354Part56
+import Check354Part57
+import Check354Part58
+import Check354Part59
+import Check354Part60
+import Check354Part61
+import Check354Part62
+import Check354Part63
+import Check354Part64
+import Check354Part65
+import Check354Part66
+import Check354Part67
+import Check354Part68
+import Check354Part69
+import Check354Part70
+import Check354Part71
+import Check354Part72
+import Check354Part73
+import Check354Part74
+import Check354Part75
+import Check354Part76
+import Check354Part77
+import Check354Part78
+import Check354Part79
+import Check354Part80
+import Check354Part81
+import Check354Part82
+import Check354Part83
+import Check354Part84
 
 /-! Assembly of the (3,5,4) closure from the kernel layer checks. -/
 set_option autoImplicit false
@@ -53,11 +102,11 @@ theorem check_layer0 : checkLayer 3 layer0 layer1 = true :=
 theorem check_layer1 : checkLayer 4 layer1 layer2 = true :=
   check_layer1_chunk0
 theorem check_layer2 : checkLayer 5 layer2 layer3 = true := by
-  simp [layer2, checkLayer_append, check_layer2_chunk0, check_layer2_chunk1, check_layer2_chunk2, check_layer2_chunk3, check_layer2_chunk4, check_layer2_chunk5, check_layer2_chunk6]
+  simp [layer2, checkLayer_append, check_layer2_chunk0, check_layer2_chunk1, check_layer2_chunk2, check_layer2_chunk3, check_layer2_chunk4, check_layer2_chunk5, check_layer2_chunk6, check_layer2_chunk7, check_layer2_chunk8, check_layer2_chunk9, check_layer2_chunk10, check_layer2_chunk11, check_layer2_chunk12, check_layer2_chunk13, check_layer2_chunk14, check_layer2_chunk15, check_layer2_chunk16, check_layer2_chunk17]
 theorem check_layer3 : checkLayer 6 layer3 layer4 = true := by
-  simp [layer3, checkLayer_append, check_layer3_chunk0, check_layer3_chunk1, check_layer3_chunk2, check_layer3_chunk3, check_layer3_chunk4, check_layer3_chunk5, check_layer3_chunk6, check_layer3_chunk7, check_layer3_chunk8, check_layer3_chunk9, check_layer3_chunk10, check_layer3_chunk11, check_layer3_chunk12, check_layer3_chunk13, check_layer3_chunk14]
+  simp [layer3, checkLayer_append, check_layer3_chunk0, check_layer3_chunk1, check_layer3_chunk2, check_layer3_chunk3, check_layer3_chunk4, check_layer3_chunk5, check_layer3_chunk6, check_layer3_chunk7, check_layer3_chunk8, check_layer3_chunk9, check_layer3_chunk10, check_layer3_chunk11, check_layer3_chunk12, check_layer3_chunk13, check_layer3_chunk14, check_layer3_chunk15, check_layer3_chunk16, check_layer3_chunk17, check_layer3_chunk18, check_layer3_chunk19, check_layer3_chunk20, check_layer3_chunk21, check_layer3_chunk22, check_layer3_chunk23, check_layer3_chunk24, check_layer3_chunk25, check_layer3_chunk26, check_layer3_chunk27, check_layer3_chunk28, check_layer3_chunk29, check_layer3_chunk30, check_layer3_chunk31, check_layer3_chunk32, check_layer3_chunk33, check_layer3_chunk34, check_layer3_chunk35]
 theorem check_layer4 : checkLayer 7 layer4 layer5 = true := by
-  simp [layer4, checkLayer_append, check_layer4_chunk0, check_layer4_chunk1, check_layer4_chunk2, check_layer4_chunk3, check_layer4_chunk4, check_layer4_chunk5, check_layer4_chunk6, check_layer4_chunk7, check_layer4_chunk8, check_layer4_chunk9, check_layer4_chunk10, check_layer4_chunk11]
+  simp [layer4, checkLayer_append, check_layer4_chunk0, check_layer4_chunk1, check_layer4_chunk2, check_layer4_chunk3, check_layer4_chunk4, check_layer4_chunk5, check_layer4_chunk6, check_layer4_chunk7, check_layer4_chunk8, check_layer4_chunk9, check_layer4_chunk10, check_layer4_chunk11, check_layer4_chunk12, check_layer4_chunk13, check_layer4_chunk14, check_layer4_chunk15, check_layer4_chunk16, check_layer4_chunk17, check_layer4_chunk18, check_layer4_chunk19, check_layer4_chunk20, check_layer4_chunk21, check_layer4_chunk22, check_layer4_chunk23, check_layer4_chunk24, check_layer4_chunk25, check_layer4_chunk26, check_layer4_chunk27, check_layer4_chunk28]
 
 /-! ## Assembly: no (3,5,4) packet -/
 
