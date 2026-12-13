@@ -82,8 +82,9 @@ and aligned case above.
 - `(4,5,4)`: 11510 two-middle chain leaves, two structured LP survivors
   with forced equal gaps in exploration; generalised enumeration unfinished.
 - Aligned `(3,5,3)`: as `(4,6,3)` with anchors `x3=N`, `x9=2N` and the
-  exceptional `N` menu removed, 8731 two-middle chain leaves; band/anchor
-  LP and generalised menus unfinished.
+  exceptional `N` menu removed, 8731 two-middle chain leaves, all
+  band/anchor LP-infeasible in exploration; generalised menus with at
+  least three middle terms unfinished.
 
 Next flip: a faster generalised enumerator (pattern pruning plus
 translated-missing budget during row search) or a uniform collision-charge
