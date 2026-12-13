@@ -277,15 +277,16 @@ def covering_layers(lo, hi, centers, bits, creqs):
     for t in centers:
         rows = []
         for Q in rows_for(lo, hi, t):
-            rows.append((Q, left_count(lo, Q), right_count(hi, Q),
-                         compress_mask(bits, combined_mask(Q))))
+            mq = compress_mask(bits, combined_mask(Q))
+            rows.append((Q, left_count(lo, Q), right_count(hi, Q), mq,
+                         [req for req in creqs if req & mq]))
         row_layers.append(rows)
     states = [(0, 0, (0,) * 12, 0)]
     state_layers = [states]
     for k, t in enumerate(centers):
         rem = len(centers) - k - 1
         succ = []
-        for Q, lc, rc, mq in row_layers[k]:
+        for Q, lc, rc, mq, _ in row_layers[k]:
             fq = front_of(Q)
             for s in states:
                 l, r = s[0] + lc, s[1] + rc
@@ -318,8 +319,9 @@ def lean_triple(p):
 
 
 def lean_rowd(row):
-    Q, lc, rc, mq = row
-    return (f"([{', '.join(lean_triple(p) for p in Q)}], {lc}, {rc}, {mq})")
+    Q, lc, rc, mq, row_certs = row
+    return (f"([{', '.join(lean_triple(p) for p in Q)}], {lc}, {rc}, {mq}, "
+            f"{lean_nat_list(row_certs)})")
 
 
 def lean_dstate(s):
@@ -372,12 +374,29 @@ def emit(outdir, witnesses, selected, reqs):
         f.write("import RowData\n")
         f.write(HEADER.split("\n", 1)[1])
         for k, states in enumerate(state_layers):
-            f.write(f"def layer354_{k} : List DState := "
-                    f"[{', '.join(lean_dstate(s) for s in states)}]\n")
+            groups = {}
+            for st in states:
+                groups.setdefault((st[0], st[1]), []).append(st)
+            group_list = sorted(groups.items())
+            f.write(f"def layerGroups354_{k} : "
+                    f"List (Nat × Nat × List DState) := ["
+                    + ", ".join(
+                        f"({l}, {r}, "
+                        f"[{', '.join(lean_dstate(st) for st in sts)}])"
+                        for (l, r), sts in group_list)
+                    + "]\n")
+            if k == 0:
+                f.write(f"def layer354_0 : List DState := "
+                        f"[{', '.join(lean_dstate(s) for s in states)}]\n")
+            else:
+                f.write(f"def layer354_{k} : List DState := "
+                        f"layerGroups354_{k}.flatMap fun g => g.2.2\n")
         steps = ", ".join(
-            f"({len(centers) - k - 1}, rowsD354_{t}, layer354_{k + 1})"
+            f"({len(centers) - k - 1}, rowsD354_{t}, layer354_{k + 1}, "
+            f"layerGroups354_{k + 1})"
             for k, t in enumerate(centers))
-        f.write("def steps354 : List (Nat × List RowD × List DState) := "
+        f.write("def steps354 : List (Nat × List RowD × List DState × "
+                "List (Nat × Nat × List DState)) := "
                 f"[{steps}]\n")
         f.write("end Erdos650ThirteenClosure\n")
 
@@ -387,8 +406,12 @@ def emit(outdir, witnesses, selected, reqs):
     for k, t in enumerate(centers):
         rem = len(centers) - k - 1
         A, B = state_layers[k], state_layers[k + 1]
-        trials_per_state = max(1, len(row_layers[k]) * max(1, len(B)))
-        chunk_len = max(1, min(25, 150000 // trials_per_state))
+        group_sizes = {}
+        for st in B:
+            group_sizes[(st[0], st[1])] = group_sizes.get((st[0], st[1]), 0) + 1
+        max_group = max(group_sizes.values(), default=1)
+        trials_per_state = max(1, len(row_layers[k]) * max_group)
+        chunk_len = max(1, min(50, 150000 // trials_per_state))
         chunks = [A[i:i + chunk_len] for i in range(0, len(A), chunk_len)] or [[]]
         layer_chunks.append(chunks)
         for ci, chunk in enumerate(chunks):
@@ -400,7 +423,7 @@ def emit(outdir, witnesses, selected, reqs):
                 f.write(f"theorem chunk354_{k}_{ci} : checkLayerD cfg354 {rem} "
                         f"rowsD354_{t} "
                         f"[{', '.join(lean_dstate(s) for s in chunk)}] "
-                        f"layer354_{k + 1} = true := by decide +kernel\n")
+                        f"layerGroups354_{k + 1} = true := by decide +kernel\n")
                 f.write("end Erdos650ThirteenClosure\n")
 
     with open(outdir / "SearchDecision.lean", "w") as f:
@@ -412,17 +435,17 @@ def emit(outdir, witnesses, selected, reqs):
             chunks = layer_chunks[k]
             if len(chunks) == 1 and chunks[0] == state_layers[k]:
                 f.write(f"theorem check354_{k} : checkLayerD cfg354 {rem} "
-                        f"rowsD354_{t} layer354_{k} layer354_{k + 1} = true "
-                        f":= chunk354_{k}_0\n")
+                        f"rowsD354_{t} layer354_{k} layerGroups354_{k + 1} "
+                        f"= true := chunk354_{k}_0\n")
             else:
                 concat = " ++ ".join(
                     f"[{', '.join(lean_dstate(s) for s in chunk)}]"
                     for chunk in chunks)
                 f.write(f"theorem check354_{k} : checkLayerD cfg354 {rem} "
-                        f"rowsD354_{t} layer354_{k} layer354_{k + 1} = true "
-                        f":= by\n")
+                        f"rowsD354_{t} layer354_{k} layerGroups354_{k + 1} "
+                        f"= true := by\n")
                 f.write(f"  show checkLayerD cfg354 {rem} rowsD354_{t} "
-                        f"({concat}) layer354_{k + 1} = true\n")
+                        f"({concat}) layerGroups354_{k + 1} = true\n")
                 have = "; ".join(
                     f"have h{ci} := chunk354_{k}_{ci}"
                     for ci in range(len(chunks)))
@@ -436,7 +459,7 @@ def emit(outdir, witnesses, selected, reqs):
             t = centers[k]
             rem = len(centers) - k - 1
             expr = (f"checkLayerD cfg354 {rem} rowsD354_{t} layer354_{k} "
-                    f"layer354_{k + 1} && ({expr})")
+                    f"layerGroups354_{k + 1} && ({expr})")
         f.write("theorem checkSteps354 : checkSteps cfg354 steps354 "
                 "layer354_0 = true := by\n")
         f.write(f"  show ({expr}) = true\n")
