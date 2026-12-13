@@ -202,12 +202,15 @@ theorem collision_sieve {E : Finset Cell} {L T R : Finset ℤ}
     2*t*E.card≤min L.card R.card*(L.card*R.card-E.card)+T.card*(t*(t+1)) := by
   have htotal := fiber_total E sumKey T hT
   have hcoll := collisions_total E sumKey T hT
-  have hs := Finset.sum_le_sum (s := T)
-    (fun d _ => convex_nat t (fiber E sumKey d).card)
-  rw [← Finset.mul_sum,Finset.sum_add_distrib,← htotal,← hcoll] at hs
-  simp only [Finset.sum_const,nsmul_eq_mul] at hs
-  have hu := collision_upper hE hinj
-  omega
+  calc
+    2*t*E.card = ∑ d∈T, 2*t*(fiber E sumKey d).card := by
+      rw [htotal, Finset.mul_sum]
+    _ ≤ ∑ d∈T, ((fiber E sumKey d).card*((fiber E sumKey d).card-1)+t*(t+1)) :=
+      Finset.sum_le_sum (fun d _ => convex_nat t (fiber E sumKey d).card)
+    _ = (collisions E sumKey).card+T.card*(t*(t+1)) := by
+      rw [Finset.sum_add_distrib, ← hcoll]
+      simp [nsmul_eq_mul]
+    _ ≤ _ := Nat.add_le_add_right (collision_upper hE hinj) _
 
 #print axioms offPairs_card
 #print axioms fiber_total
