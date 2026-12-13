@@ -468,7 +468,7 @@ theorem advance_sound {t : Nat} {A B : Layer} {s : State}
   have helig : eligible t s ri = true := by
     unfold eligible
     simp only [Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq]
-    refine ⟨?_, ?_, ?_, ?_, hacc.1, hacc.2.1, hacc.2.2, hfree_adv⟩ <;>
+    refine ⟨⟨⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, hacc.1⟩, hacc.2.1⟩, hacc.2.2⟩, hfree_adv⟩ <;>
       simp only [hri, rowInfoOf] <;> omega
   -- extract the dominating state from the layer check
   obtain ⟨g, hgA, hsg⟩ := hs
