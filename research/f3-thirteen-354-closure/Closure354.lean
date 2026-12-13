@@ -378,14 +378,14 @@ theorem no_packet {x : Nat → ℤ} {rows : Nat → List Triple}
   have hcov3' : Covers s3 ((rows 3 ++ rows 4) ++ rows 5) := by
     simpa using hcov3
   obtain ⟨s4, hmem4, hcov4⟩ := advance_sound check_layer3 hmem3 (by decide) (hgen 6)
-    hcov3' (by simp only [List.nil_append, leftCount_append, rightCount_append]; omega)
+    hcov3' (by simp only [leftCount_append, rightCount_append]; omega)
     (step 6 (by decide) ((rows 3 ++ rows 4) ++ rows 5) (by
       intro p hp
       simp only [List.mem_append] at hp ⊢
       rcases hp with (h | h) | h
       · exact Or.inl (Or.inl (Or.inl (Or.inl h)))
       · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
-      · exact Or.inl (Or.inl (Or.inr h)))) (by
+      · exact Or.inl (Or.inl (Or.inr h))) (by
       intro p hp
       simp only [List.mem_append] at hp
       rcases hp with (h | h) | h <;> rw [hcenter _ p h] <;> decide)).2.1
@@ -395,7 +395,7 @@ theorem no_packet {x : Nat → ℤ} {rows : Nat → List Triple}
       rcases hp with (h | h) | h
       · exact Or.inl (Or.inl (Or.inl (Or.inl h)))
       · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
-      · exact Or.inl (Or.inl (Or.inr h)))) (by
+      · exact Or.inl (Or.inl (Or.inr h))) (by
       intro p hp
       simp only [List.mem_append] at hp
       rcases hp with (h | h) | h <;> rw [hcenter _ p h] <;> decide)).1
@@ -405,14 +405,14 @@ theorem no_packet {x : Nat → ℤ} {rows : Nat → List Triple}
       rcases hp with (h | h) | h
       · exact Or.inl (Or.inl (Or.inl (Or.inl h)))
       · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
-      · exact Or.inl (Or.inl (Or.inr h)))) (by
+      · exact Or.inl (Or.inl (Or.inr h))) (by
       intro p hp
       simp only [List.mem_append] at hp
       rcases hp with (h | h) | h <;> rw [hcenter _ p h] <;> decide)).2.2
   have hcov4' : Covers s4 (((rows 3 ++ rows 4) ++ rows 5) ++ rows 6) := by
     simpa using hcov4
   obtain ⟨s5, hmem5, -⟩ := advance_sound check_layer4 hmem4 (by decide) (hgen 7)
-    hcov4' (by simp only [List.nil_append, leftCount_append, rightCount_append]; omega)
+    hcov4' (by simp only [leftCount_append, rightCount_append]; omega)
     (step 7 (by decide) (((rows 3 ++ rows 4) ++ rows 5) ++ rows 6) (by
       intro p hp
       simp only [List.mem_append] at hp ⊢
@@ -420,7 +420,7 @@ theorem no_packet {x : Nat → ℤ} {rows : Nat → List Triple}
       · exact Or.inl (Or.inl (Or.inl (Or.inl h)))
       · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
       · exact Or.inl (Or.inl (Or.inr h))
-      · exact Or.inl (Or.inr h)))) (by
+      · exact Or.inl (Or.inr h)) (by
       intro p hp
       simp only [List.mem_append] at hp
       rcases hp with ((h | h) | h) | h <;> rw [hcenter _ p h] <;> decide)).2.1
@@ -431,7 +431,7 @@ theorem no_packet {x : Nat → ℤ} {rows : Nat → List Triple}
       · exact Or.inl (Or.inl (Or.inl (Or.inl h)))
       · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
       · exact Or.inl (Or.inl (Or.inr h))
-      · exact Or.inl (Or.inr h)))) (by
+      · exact Or.inl (Or.inr h)) (by
       intro p hp
       simp only [List.mem_append] at hp
       rcases hp with ((h | h) | h) | h <;> rw [hcenter _ p h] <;> decide)).1
@@ -442,7 +442,7 @@ theorem no_packet {x : Nat → ℤ} {rows : Nat → List Triple}
       · exact Or.inl (Or.inl (Or.inl (Or.inl h)))
       · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
       · exact Or.inl (Or.inl (Or.inr h))
-      · exact Or.inl (Or.inr h)))) (by
+      · exact Or.inl (Or.inr h)) (by
       intro p hp
       simp only [List.mem_append] at hp
       rcases hp with ((h | h) | h) | h <;> rw [hcenter _ p h] <;> decide)).2.2
