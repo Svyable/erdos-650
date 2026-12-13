@@ -39,7 +39,7 @@ theorem excl354 {L M R : Finset ℤ} {E F : Finset Edge}
       unfold layer354_0
       simp
     · intro i hi
-      have h0 : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0].getD i 0 = 0 := by
+      have h0 : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0][i]?.getD 0 = 0 := by
         interval_cases i <;> rfl
       simp [frontOf, h0]
   · decide
@@ -82,8 +82,12 @@ theorem excl354 {L M R : Finset ℤ} {E F : Finset Edge}
       rw [← genRow354_eq]; exact hgen t
     exact (genRow_bounds hgen_t p hpt).2.2.2.1
   · show leftCount 3 [] + leftCount 3 ([3, 4, 5, 6, 7].flatMap rows) = 13
+    simp only [leftCount, List.filter_nil, List.length_nil, Nat.zero_add]
+    simp only [Erdos650Twelve.UnbalancedRank.leftCount] at hleft
     exact hleft
   · show rightCount 8 [] + rightCount 8 ([3, 4, 5, 6, 7].flatMap rows) = 13
+    simp only [rightCount, List.filter_nil, List.length_nil, Nat.zero_add]
+    simp only [Erdos650Twelve.UnbalancedRank.rightCount] at hright
     exact hright
   · intro p hp q hq hpq
     exact hcompat p hp q hq hpq
