@@ -123,7 +123,7 @@ theorem reflected_divisibility {C k N a z : ℤ} (hC : a∣C) :
   · rintro ⟨hl,hu,hd⟩
     have h := Int.dvd_sub hC hd
     have he : C-(C-z)=z := by omega
-    rw [he] boundaryMarks h
+    rw [he] at h
     exact ⟨by omega,by omega,h⟩
 
 #print axioms reflected_left
