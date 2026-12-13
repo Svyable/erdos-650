@@ -705,6 +705,13 @@ def checkLayerD (cfg : Cfg) (rem : Nat) (rows : List RowD)
         (fun u => dominates u (advanceD s row))
     else true
 
+theorem checkLayerD_append (cfg : Cfg) (rem : Nat) (rows : List RowD)
+    (A B : List DState) (groups : List (Nat × Nat × List DState)) :
+    checkLayerD cfg rem rows (A ++ B) groups =
+      (checkLayerD cfg rem rows A groups &&
+        checkLayerD cfg rem rows B groups) := by
+  simp [checkLayerD, List.all_append]
+
 theorem getD_map_range (f : Nat → Nat) {i : Nat} (hi : i < 12) :
     ((List.range 12).map f).getD i 0 = f i := by
   rw [List.getD_eq_getElem?_getD, List.getElem?_map,
