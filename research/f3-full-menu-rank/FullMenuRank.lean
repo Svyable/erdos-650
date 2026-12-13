@@ -25,7 +25,7 @@ theorem progression_rank_distance {S G : Finset ℤ} {k N a u : ℤ}
       dsimp [w]
       push_cast
       ring
-    rw [Nat.succ_eq_add_one,hs] at hhi ⊢
+    rw [hs] at hhi ⊢
     have hnon : 0≤(n:ℤ)*a := mul_nonneg (by positivity) ha0.le
     have hwlo : k<w := by dsimp [w]; omega
     have hwhi : w<k+3*N := by omega
