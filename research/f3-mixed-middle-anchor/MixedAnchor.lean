@@ -265,27 +265,24 @@ theorem mixed_anchor_sieve {S G U X : Finset ℤ} {k N : ℤ}
         min (l + spp) r * ((l + spp) * r - S.card) + m * t * (t + 1)) := by
   classical
   dsimp only
-  set L := leftBand G k N with hL
-  set M := middleBand G k N with hM
-  set R := rightBand G k N with hR
-  set T := M.image (fun t : ℤ => 2 * t) with hT
-  have hTcard : T.card = M.card :=
+  have hTcard : ((middleBand G k N).image (fun t : ℤ => 2 * t)).card =
+      (middleBand G k N).card :=
     Finset.card_image_of_injective _ (fun x y h => by omega)
-  have hband : L.card + M.card + R.card = G.card := bands_card hG
+  have hband : (leftBand G k N).card + (middleBand G k N).card + (rightBand G k N).card = G.card := bands_card hG
   have hScard : S.card = U.card + X.card := by
     rw [hS, Finset.card_union_of_disjoint hdisj]
   have hsubU : U ⊆ S := by rw [hS]; exact Finset.subset_union_left
   have hsubX : X ⊆ S := by rw [hS]; exact Finset.subset_union_right
   -- Membership helpers for the three bands.
-  have memL : ∀ {a z : ℤ}, a ∈ S → k < z → z ≤ k + N → a ∣ z → z ∈ L := by
+  have memL : ∀ {a z : ℤ}, a ∈ S → k < z → z ≤ k + N → a ∣ z → z ∈ leftBand G k N := by
     intro a z ha hz1 hz2 hdvd
     exact Finset.mem_filter.mpr ⟨hcover a ha z hz1 (by omega) hdvd, hz1, hz2⟩
   have memM : ∀ {a z : ℤ}, a ∈ S → k + N < z → z ≤ k + 2 * N → a ∣ z →
-      z ∈ M := by
+      z ∈ middleBand G k N := by
     intro a z ha hz1 hz2 hdvd
     exact Finset.mem_filter.mpr ⟨hcover a ha z (by omega) (by omega) hdvd, hz1, hz2⟩
   have memR : ∀ {a z : ℤ}, a ∈ S → k + 2 * N < z → z < k + 3 * N → a ∣ z →
-      z ∈ R := by
+      z ∈ rightBand G k N := by
     intro a z ha hz1 hz2 hdvd
     exact Finset.mem_filter.mpr ⟨hcover a ha z (by omega) hz2 hdvd, hz1, hz2⟩
   -- Second / penultimate marks come only from mixed labels.
@@ -323,9 +320,9 @@ theorem mixed_anchor_sieve {S G U X : Finset ℤ} {k N : ℤ}
     le_trans (Finset.card_le_card hsecond_sub) Finset.card_image_le
   have hspp_le : (penultSet S G k N).card ≤ X.card :=
     le_trans (Finset.card_le_card hpenult_sub) Finset.card_image_le
-  have hsp_m : (secondSet S G k N).card ≤ M.card :=
+  have hsp_m : (secondSet S G k N).card ≤ (middleBand G k N).card :=
     Finset.card_le_card Finset.inter_subset_right
-  have hspp_m : (penultSet S G k N).card ≤ M.card :=
+  have hspp_m : (penultSet S G k N).card ≤ (middleBand G k N).card :=
     Finset.card_le_card Finset.inter_subset_right
   have hsp_pos : 1 ≤ X.card → 1 ≤ (secondSet S G k N).card ∧
       1 ≤ (penultSet S G k N).card := by
@@ -354,21 +351,18 @@ theorem mixed_anchor_sieve {S G U X : Finset ℤ} {k N : ℤ}
     (fun a ha => hreg a (hsubU ha))
     (fun a ha => hUuniq a ha)
   dsimp only at hU
-  have hTcard' : ((middleBand G k N).image (fun t : ℤ => 2 * t)).card =
-      (middleBand G k N).card :=
-    Finset.card_image_of_injective _ (fun x y h => by omega)
-  rw [hTcard'] at hU
+  rw [hTcard] at hU
   obtain ⟨-, hU1, hU2, hU3, hUsieve⟩ := hU
   -- Left-anchor grid.
-  set R' := R ∪ secondSet S G k N with hR'
-  have hR'card : R'.card = R.card + (secondSet S G k N).card := by
+  set R' := rightBand G k N ∪ secondSet S G k N with hR'
+  have hR'card : R'.card = (rightBand G k N).card + (secondSet S G k N).card := by
     rw [hR', Finset.card_union_of_disjoint]
     exact Disjoint.mono_right Finset.inter_subset_right
       (Disjoint.symm middle_right_disjoint)
   set EL := S.image (leftCell k N) with hEL
   have hELcard : EL.card = S.card :=
     Finset.card_image_of_injective _ (leftCell_inj k N)
-  have hELsub : EL ⊆ L ×ˢ R' := by
+  have hELsub : EL ⊆ leftBand G k N ×ˢ R' := by
     intro e he
     obtain ⟨a, haS, rfl⟩ := Finset.mem_image.mp he
     obtain ⟨f1, f2, f3, f4, f5, f6, f7, f8, f9⟩ :=
@@ -382,7 +376,7 @@ theorem mixed_anchor_sieve {S G U X : Finset ℤ} {k N : ℤ}
           ⟨Finset.mem_image.mpr ⟨a, haS, rfl⟩, memM haS f7 hy f9⟩
       · apply Finset.mem_union_left
         exact memR haS (show k + 2 * N < firstMiddle k N a + a by omega) f8 f9
-  have hELsum : ∀ e ∈ EL, sumKey e ∈ T := by
+  have hELsum : ∀ e ∈ EL, sumKey e ∈ (middleBand G k N).image (fun t : ℤ => 2 * t) := by
     intro e he
     obtain ⟨a, haS, rfl⟩ := Finset.mem_image.mp he
     obtain ⟨f1, f2, f3, -⟩ := firstMiddle_spec (hlabels a haS) (hreg a haS)
@@ -402,22 +396,24 @@ theorem mixed_anchor_sieve {S G U X : Finset ℤ} {k N : ℤ}
   rw [hELcard, hTcard] at hL2
   rw [hELcard, hR'card, hTcard] at hL3
   have hLsieve : ∀ t : ℕ, 2 * t * S.card ≤
-      min L.card (R.card + (secondSet S G k N).card) *
-        (L.card * (R.card + (secondSet S G k N).card) - S.card) +
-        M.card * t * (t + 1) := by
+      min (leftBand G k N).card ((rightBand G k N).card + (secondSet S G k N).card) *
+        ((leftBand G k N).card * ((rightBand G k N).card + (secondSet S G k N).card) - S.card) +
+        (middleBand G k N).card * t * (t + 1) := by
     intro t
     have h := collision_sieve hELsub hELinj hELsum t
-    rwa [hELcard, hR'card, hTcard] at h
+    rw [hELcard, hR'card, hTcard] at h
+    rwa [show (middleBand G k N).card * (t * (t + 1)) =
+      (middleBand G k N).card * t * (t + 1) from (Nat.mul_assoc _ _ _).symm] at h
   -- Right-anchor grid.
-  set L' := L ∪ penultSet S G k N with hL'
-  have hL'card : L'.card = L.card + (penultSet S G k N).card := by
+  set L' := leftBand G k N ∪ penultSet S G k N with hL'
+  have hL'card : L'.card = (leftBand G k N).card + (penultSet S G k N).card := by
     rw [hL', Finset.card_union_of_disjoint]
     exact Disjoint.mono_right Finset.inter_subset_right
       (Disjoint.symm left_middle_disjoint)
   set ER := S.image (rightCell k N) with hER
   have hERcard : ER.card = S.card :=
     Finset.card_image_of_injective _ (rightCell_inj k N)
-  have hERsub : ER ⊆ L' ×ˢ R := by
+  have hERsub : ER ⊆ L' ×ˢ rightBand G k N := by
     intro e he
     obtain ⟨a, haS, rfl⟩ := Finset.mem_image.mp he
     obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9⟩ :=
@@ -429,9 +425,9 @@ theorem mixed_anchor_sieve {S G U X : Finset ℤ} {k N : ℤ}
         exact Finset.mem_inter.mpr
           ⟨Finset.mem_image.mpr ⟨a, haS, rfl⟩, memM haS hx g5 g6⟩
       · apply Finset.mem_union_left
-        exact memL haS g4 (by omega) g6
+        exact memL haS g4 (show lastMiddle k N a - a ≤ k + N by omega) g6
     · exact memR haS g7 g8 g9
-  have hERsum : ∀ e ∈ ER, sumKey e ∈ T := by
+  have hERsum : ∀ e ∈ ER, sumKey e ∈ (middleBand G k N).image (fun t : ℤ => 2 * t) := by
     intro e he
     obtain ⟨a, haS, rfl⟩ := Finset.mem_image.mp he
     obtain ⟨g1, g2, g3, -⟩ := lastMiddle_spec (hlabels a haS) (hreg a haS)
@@ -451,12 +447,14 @@ theorem mixed_anchor_sieve {S G U X : Finset ℤ} {k N : ℤ}
   rw [hERcard, hL'card, hTcard] at hR2
   rw [hERcard, hTcard] at hR3
   have hRsieve : ∀ t : ℕ, 2 * t * S.card ≤
-      min (L.card + (penultSet S G k N).card) R.card *
-        ((L.card + (penultSet S G k N).card) * R.card - S.card) +
-        M.card * t * (t + 1) := by
+      min ((leftBand G k N).card + (penultSet S G k N).card) (rightBand G k N).card *
+        (((leftBand G k N).card + (penultSet S G k N).card) * (rightBand G k N).card - S.card) +
+        (middleBand G k N).card * t * (t + 1) := by
     intro t
     have h := collision_sieve hERsub hERinj hERsum t
-    rwa [hERcard, hL'card, hTcard] at h
+    rw [hERcard, hL'card, hTcard] at h
+    rwa [show (middleBand G k N).card * (t * (t + 1)) =
+      (middleBand G k N).card * t * (t + 1) from (Nat.mul_assoc _ _ _).symm] at h
   exact ⟨hband, hScard, hsp_le, hsp_m, hspp_le, hspp_m, hsp_pos,
     hU1, hU2, hU3, hUsieve, hL1, hL2, hL3, hLsieve, hR1, hR2, hR3, hRsieve⟩
 
