@@ -490,14 +490,10 @@ def emit(outdir, witnesses, selected, reqs):
                         f"= true := by\n")
                 f.write(f"  show checkLayerD cfg354 {rem} rowsD354_{t} "
                         f"({concat}) layerGroups354_{k + 1} = true\n")
-                have = "; ".join(
-                    f"have h{ci} := chunk354_{k}_{ci}"
-                    for ci in range(len(chunks)))
-                f.write(f"  {have}\n")
-                f.write("  unfold checkLayerD at *\n")
-                f.write("  simp [List.all_append, "
-                        + ", ".join(f"h{ci}" for ci in range(len(chunks)))
-                        + "]\n")
+                rw = ", ".join(
+                    ["checkLayerD_append"] * (len(chunks) - 1)
+                    + [f"chunk354_{k}_{ci}" for ci in range(len(chunks))])
+                f.write(f"  rw [{rw}]\n")
         expr = "layer354_5.isEmpty"
         for k in reversed(range(len(centers))):
             t = centers[k]
