@@ -1,0 +1,98 @@
+name: Open 3N three-projection counterexample
+on:
+  pull_request:
+    paths:
+      - 'research/f3-three-projections/**'
+      - 'research/f3-triangles/F3Nine.lean'
+      - '.github/workflows/f3-three-projection-counterexample.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - run: |
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          echo "Source HEAD: $HEAD_SHA"
+          python3 research/f3-three-projections/replay.py > normal.txt
+          python3 -O research/f3-three-projections/replay.py > optimized.txt
+          diff -u normal.txt optimized.txt
+          cat normal.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Install pinned Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+      - name: Check exact canonical definitions and certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$PWD"
+          math="$root/mathlib-pinned"
+          w="$(mktemp -d)"
+          test "$(git -C "$math" rev-parse HEAD)" = 0df444a360eaa60ab8c11dca51a86af692955474
+          cat > "$w/Imports.lean" <<'EOF'
+          import Mathlib.Algebra.Order.Archimedean.Real.Basic
+          import Mathlib.Combinatorics.Hall.Basic
+          import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+          import Mathlib.Data.Finset.Sort
+          import Mathlib.Data.Finset.Card
+          import Mathlib.Data.Finset.Prod
+          import Mathlib.Data.Finset.Max
+          import Mathlib.Tactic.IntervalCases
+          import Mathlib.Tactic.Linarith
+          import Mathlib.Tactic.NormNum
+          import Mathlib.Tactic.Ring
+          import Mathlib.Tactic.Positivity
+          import Mathlib.Tactic.GCongr
+          import Mathlib.Tactic.FinCases
+          import Mathlib.Tactic.LinearCombination
+          import Mathlib.Tactic.Tauto
+          import Mathlib.Tactic.Push
+          import Mathlib.Tactic.ByContra
+          import Mathlib.Tactic.Contrapose
+          EOF
+          sed 's/^import Mathlib\.Tactic$/import Imports/' research/f3-triangles/F3Nine.lean > "$w/F3Nine.lean"
+          cp research/f3-three-projections/ThreeProjections.lean "$w/"
+          mapfile -t modules < <(awk '/^import Mathlib\./{print $2}' "$w"/{Imports,F3Nine}.lean | sort -u)
+          (cd "$math" && lake exe cache get "${modules[@]}")
+          cd "$w"
+          export LEAN_PATH="$w:$math/.lake/build/lib/lean"
+          for l in "$math"/.lake/packages/*/.lake/build/lib/lean; do
+            export LEAN_PATH="$LEAN_PATH:$l"
+          done
+          pin=leanprover/lean4:v4.33.1
+          elan run "$pin" lean --version | grep -F 'version 4.33.1'
+          if grep -En '\b(sorry|admit|native_decide)\b|^[[:space:]]*(axiom|constant)[[:space:]]' ThreeProjections.lean; then exit 1; fi
+          for mod in Imports F3Nine ThreeProjections; do
+            elan run "$pin" lean -DwarningAsError=true -o "$mod.olean" "$mod.lean" 2>&1 | tee "$mod.log"
+          done
+          python3 - <<'PY'
+          import pathlib,re
+          names={'labels_card','marks_card','row_check','exhaust_three','labels_subset','cover_offsets','good33_le32','f3_33_le_32','not_good33'}
+          allowed={'propext','Classical.choice','Quot.sound'}
+          log=pathlib.Path('ThreeProjections.log').read_text()
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",log)
+          if len(rows)!=len(names) or {n.split('.')[-1] for n,_ in rows}!=names:
+              raise SystemExit(('audit names',rows))
+          for n,ax in rows:
+              if not {s.strip() for s in ax.split(',') if s.strip()} <= allowed:
+                  raise SystemExit(('unexpected axiom',n,ax))
+          print('AXIOM_AUDIT_PASS',len(rows))
+          PY
+          echo THREE_PROJECTION_EXIT=0
