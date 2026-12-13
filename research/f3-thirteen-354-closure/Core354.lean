@@ -470,6 +470,49 @@ theorem covers_of_dominates {u s : State} {P : List Triple}
 def CertFreePattern (P : List Triple) : Prop :=
   ∀ c ∈ certs, ¬ (Sub c.1 (certMaskOf P) ∧ Sub c.2 (edgeMaskOf P))
 
+theorem pack_sL {l r f0 f1 f2 mask em : Nat} (hl : l < 16) :
+    sL (l + 16 * r + 256 * f0 + 4096 * f1 + 65536 * f2 +
+      1048576 * mask + 144115188075855872 * em) = l := by
+  unfold sL; omega
+
+theorem pack_sR {l r f0 f1 f2 mask em : Nat} (hl : l < 16) (hr : r < 16) :
+    sR (l + 16 * r + 256 * f0 + 4096 * f1 + 65536 * f2 +
+      1048576 * mask + 144115188075855872 * em) = r := by
+  unfold sR; omega
+
+theorem pack_sF0 {l r f0 f1 f2 mask em : Nat}
+    (hl : l < 16) (hr : r < 16) (hf0 : f0 < 16) :
+    sF0 (l + 16 * r + 256 * f0 + 4096 * f1 + 65536 * f2 +
+      1048576 * mask + 144115188075855872 * em) = f0 := by
+  unfold sF0; omega
+
+theorem pack_sF1 {l r f0 f1 f2 mask em : Nat}
+    (hl : l < 16) (hr : r < 16) (hf0 : f0 < 16) (hf1 : f1 < 16) :
+    sF1 (l + 16 * r + 256 * f0 + 4096 * f1 + 65536 * f2 +
+      1048576 * mask + 144115188075855872 * em) = f1 := by
+  unfold sF1; omega
+
+theorem pack_sF2 {l r f0 f1 f2 mask em : Nat}
+    (hl : l < 16) (hr : r < 16) (hf0 : f0 < 16) (hf1 : f1 < 16)
+    (hf2 : f2 < 16) :
+    sF2 (l + 16 * r + 256 * f0 + 4096 * f1 + 65536 * f2 +
+      1048576 * mask + 144115188075855872 * em) = f2 := by
+  unfold sF2; omega
+
+theorem pack_sMask {l r f0 f1 f2 mask em : Nat}
+    (hl : l < 16) (hr : r < 16) (hf0 : f0 < 16) (hf1 : f1 < 16)
+    (hf2 : f2 < 16) (hm : mask < 137438953472) :
+    sMask (l + 16 * r + 256 * f0 + 4096 * f1 + 65536 * f2 +
+      1048576 * mask + 144115188075855872 * em) = mask := by
+  unfold sMask; omega
+
+theorem pack_sEMask {l r f0 f1 f2 mask em : Nat}
+    (hl : l < 16) (hr : r < 16) (hf0 : f0 < 16) (hf1 : f1 < 16)
+    (hf2 : f2 < 16) (hm : mask < 137438953472) :
+    sEMask (l + 16 * r + 256 * f0 + 4096 * f1 + 65536 * f2 +
+      1048576 * mask + 144115188075855872 * em) = em := by
+  unfold sEMask; omega
+
 theorem advance_sound {t : Nat} {A B : Layer} {s : State}
     {P Q : List Triple}
     (hcert : checkLayer t A B = true) (hs : memLayer s A)
@@ -491,11 +534,11 @@ theorem advance_sound {t : Nat} {A B : Layer} {s : State}
   have hlQ := hQb.1
   have hrQ := hQb.2.1
   have hfrontQ0 : front Q 0 ≤ 11 :=
-    front_le (fun q hq => le_of_lt (hQb.2.2 q hq).2.2)
+    front_le (fun q hq => by have hz := (hQb.2.2 q hq).2.2; omega)
   have hfrontQ1 : front Q 1 ≤ 11 :=
-    front_le (fun q hq => le_of_lt (hQb.2.2 q hq).2.2)
+    front_le (fun q hq => by have hz := (hQb.2.2 q hq).2.2; omega)
   have hfrontQ2 : front Q 2 ≤ 11 :=
-    front_le (fun q hq => le_of_lt (hQb.2.2 q hq).2.2)
+    front_le (fun q hq => by have hz := (hQb.2.2 q hq).2.2; omega)
   have hcm := certMaskOf_lt Q
   have hem := edgeMaskOf_lt Q
   have hmin0 := minZ_le Q 0
@@ -541,19 +584,25 @@ theorem advance_sound {t : Nat} {A B : Layer} {s : State}
   have hemLor : (sEMask s ||| riEMask ri) < 64 :=
     lor_lt_64 hsEM (by rw [hriEM]; exact hem)
   have hadvL : sL (advance s ri) = sL s + riL ri := by
-    unfold advance sL; omega
+    unfold advance; exact pack_sL (by omega)
   have hadvR : sR (advance s ri) = sR s + riR ri := by
-    unfold advance sR; omega
+    unfold advance; exact pack_sR (by omega) (by omega)
   have hadvF0 : sF0 (advance s ri) = max (sF0 s) (riF0 ri) := by
-    unfold advance sF0; omega
+    unfold advance; exact pack_sF0 (by omega) (by omega) (by omega)
   have hadvF1 : sF1 (advance s ri) = max (sF1 s) (riF1 ri) := by
-    unfold advance sF1; omega
+    unfold advance
+    exact pack_sF1 (by omega) (by omega) (by omega) (by omega)
   have hadvF2 : sF2 (advance s ri) = max (sF2 s) (riF2 ri) := by
-    unfold advance sF2; omega
+    unfold advance
+    exact pack_sF2 (by omega) (by omega) (by omega) (by omega) (by omega)
   have hadvMask : sMask (advance s ri) = sMask s ||| riCMask ri := by
-    unfold advance sMask; omega
+    unfold advance
+    exact pack_sMask (by omega) (by omega) (by omega) (by omega)
+      (by omega) hmaskLor
   have hadvEM : sEMask (advance s ri) = sEMask s ||| riEMask ri := by
-    unfold advance sEMask; omega
+    unfold advance
+    exact pack_sEMask (by omega) (by omega) (by omega) (by omega)
+      (by omega) hmaskLor
   -- eligibility of the actual transition
   have hacc : sF0 s < riMin0 ri ∧ sF1 s < riMin1 ri ∧
       sF2 s < riMin2 ri := by
