@@ -1,0 +1,67 @@
+name: f3 chain profile and bounded search
+on:
+  push:
+    paths:
+      - 'research/f3-crt-counterexample/ChainProfile.lean'
+      - 'research/f3-crt-counterexample/chain_*'
+      - 'research/f3-crt-counterexample/CHAIN.md'
+      - '.github/workflows/f3-chain-saturation.yml'
+  pull_request:
+    paths:
+      - 'research/f3-crt-counterexample/ChainProfile.lean'
+      - 'research/f3-crt-counterexample/chain_*'
+      - 'research/f3-crt-counterexample/CHAIN.md'
+      - '.github/workflows/f3-chain-saturation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bounded-search:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - working-directory: research/f3-crt-counterexample
+        run: |
+          set -euo pipefail
+          python3 -O chain_profiles.py
+          g++ -O3 chain_search.cpp -o /tmp/f3-chain-search
+          /tmp/f3-chain-search 14 | tee /tmp/f3-search.log
+          grep -Fx 'NO bounded gadget L=14 pairs=13887237 exact queries=722 nodes=2174' /tmp/f3-search.log
+  kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
+        with:
+          lake-package-directory: research/f3-crt-counterexample
+          auto-config: 'false'
+          build: 'false'
+          test: 'false'
+          lint: 'false'
+          use-mathlib-cache: 'true'
+          use-github-cache: 'false'
+      - working-directory: research/f3-crt-counterexample
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env lean -DwarningAsError=true ChainProfile.lean 2>&1 | tee /tmp/chain-axioms.log
+          python3 - <<'PY'
+          import re
+          s=open('/tmp/chain-axioms.log').read()
+          allow={'propext','Quot.sound','Classical.choice'}
+          for n in ['profile14','profile15','missing_corners','rank5_id','collision_WV','collision_WS','collision_VS']:
+              name='Erdos650ChainProfile.'+n
+              m=re.search(r"'"+re.escape(name)+r"' depends on axioms:\s*\[([^\]]*)\]",s)
+              if not m:
+                  if "'"+name+"' does not depend on any axioms" in s: continue
+                  raise SystemExit("missing axiom report "+name)
+              if {x.strip() for x in m[1].split(',') if x.strip()}-allow: raise SystemExit("nonstandard axiom "+name)
+              print('PASS',name)
+          PY
