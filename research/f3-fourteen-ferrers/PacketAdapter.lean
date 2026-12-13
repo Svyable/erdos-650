@@ -1,4 +1,5 @@
 import Ferrers
+import ProfileFourteen
 import DenseFive
 import Mathlib.Tactic.IntervalCases
 
@@ -126,7 +127,9 @@ theorem rankOf_lt {G : Finset ℤ} {v : ℤ} (hv : v ∈ G) : rankOf G v < G.car
   apply Finset.card_lt_card
   refine Finset.ssubset_iff_subset_ne.mpr ⟨Finset.filter_subset _ _, ?_⟩
   intro hEq
-  have hmem : v ∈ G.filter (fun u => u < v) := hEq ▸ hv
+  have hmem : v ∈ G.filter (fun u => u < v) := by
+    rw [hEq]
+    exact hv
   exact lt_irrefl v (Finset.mem_filter.mp hmem).2
 
 theorem rankOf_lt_rankOf {G : Finset ℤ} {u v : ℤ} (hu : u ∈ G) (h : u < v) :
@@ -161,7 +164,7 @@ theorem eq_of_rankOf_eq {G : Finset ℤ} {u v : ℤ} (hu : u ∈ G) (hv : v ∈ 
 theorem le_of_rankOf_le {G : Finset ℤ} {u v : ℤ} (hu : u ∈ G) (hv : v ∈ G)
     (h : rankOf G u ≤ rankOf G v) : u ≤ v := by
   by_contra hcon
-  push_neg at hcon
+  push Not at hcon
   exact absurd h (not_le_of_gt (rankOf_lt_rankOf hv hcon))
 
 /-- The mark of rank `i`, when it exists. -/
@@ -179,7 +182,7 @@ theorem rankVal_rankOf {G : Finset ℤ} {v : ℤ} (hv : v ∈ G) :
 theorem exists_rankOf_eq {G : Finset ℤ} {i : ℕ} (hi : i < G.card) :
     ∃ v ∈ G, rankOf G v = i := by
   by_contra hcon
-  push_neg at hcon
+  push Not at hcon
   have hinj : Set.InjOn (rankOf G) G :=
     fun u hu v hv he => eq_of_rankOf_eq hu hv he
   have hcard : (G.image (rankOf G)).card = G.card :=
@@ -259,7 +262,9 @@ theorem rankOf_left_lt {L M R : Finset ℤ} {v : ℤ}
       · exact absurd huv (not_lt_of_gt (hLM v hv u huM))
     · exact absurd huv (not_lt_of_gt (left_lt_right hLM hMR hM v hv u huR))
   · intro hEq
-    have hmem : v ∈ (L ∪ M ∪ R).filter (fun u => u < v) := hEq ▸ hv
+    have hmem : v ∈ (L ∪ M ∪ R).filter (fun u => u < v) := by
+      rw [hEq]
+      exact hv
     exact lt_irrefl v (Finset.mem_filter.mp hmem).2
 
 theorem rankOf_middle {L M R : Finset ℤ} {v : ℤ}
@@ -284,8 +289,9 @@ theorem rankOf_middle {L M R : Finset ℤ} {v : ℤ}
         · exact huLM
         · exact absurd huv (not_lt_of_gt (hMR v hv u huR))
       · intro hEq
-        have hmem : v ∈ (L ∪ M ∪ R).filter (fun u => u < v) :=
-          hEq ▸ Finset.mem_union_right _ hv
+        have hmem : v ∈ (L ∪ M ∪ R).filter (fun u => u < v) := by
+          rw [hEq]
+          exact Finset.mem_union_right _ hv
         exact lt_irrefl v (Finset.mem_filter.mp hmem).2
     rwa [Finset.card_union_of_disjoint (disjoint_left_middle hLM)] at hlt
 
@@ -435,7 +441,7 @@ theorem packetRow_antichain {L M R : Finset ℤ} {E F : Finset Edge}
   obtain ⟨u', v', hu'G, hv'G, -, -, hsum', rfl, -, -, -⟩ := packetRow_spec h hq
   have huu : u < u' := by
     by_contra hcon
-    push_neg at hcon
+    push Not at hcon
     exact absurd hlt (not_lt_of_ge (rankOf_le_rankOf hcon))
   have hvv : v' < v := by omega
   exact rankOf_lt_rankOf hv'G hvv
@@ -582,7 +588,7 @@ theorem packet_compatible {L M R : Finset ℤ} {E F : Finset Edge}
   obtain ⟨u', v', hu'G, hv'G, -, -, hsum', rfl, -, -, -⟩ :=
     packetRow_spec h ((hB q).mp hq)
   by_contra hcon
-  push_neg at hcon
+  push Not at hcon
   obtain ⟨h1, h2⟩ := hcon
   have huu : u' ≤ u := le_of_rankOf_le hu'G huG h1
   have hvv : v' ≤ v := le_of_rankOf_le hv'G hvG h2
@@ -679,7 +685,10 @@ theorem packet_left_gap_inj {L M R : Finset ℤ} {E F : Finset Edge}
     exact h2
   have hpair : (u, t₁) = (u', t₂) :=
     h.gap_left (u, t₁) (huE huL) (u', t₂) (huE' huL') hgap'
-  obtain ⟨huu, htt⟩ := Prod.ext_iff.mp hpair
+  have huu : u = u' := congrArg Prod.fst hpair
+  have htt : t₁ = t₂ := congrArg Prod.snd hpair
+  show rankOf (L ∪ M ∪ R) u = rankOf (L ∪ M ∪ R) u' ∧
+    rankOf (L ∪ M ∪ R) t₁ = rankOf (L ∪ M ∪ R) t₂
   exact ⟨by rw [huu], by rw [htt]⟩
 
 /-! ## Membership in the finite `(5,3,5)` packet enumeration -/
@@ -811,17 +820,17 @@ theorem geometry_535_false {L M R : Finset ℤ} {E F : Finset Edge}
     omega
   have ht5lt6 : t5 < t6 := by
     by_contra hcon
-    push_neg at hcon
+    push Not at hcon
     have hle := rankOf_le_rankOf hcon
     omega
   have ht5lt7 : t5 < t7 := by
     by_contra hcon
-    push_neg at hcon
+    push Not at hcon
     have hle := rankOf_le_rankOf hcon
     omega
   have ht6lt7 : t6 < t7 := by
     by_contra hcon
-    push_neg at hcon
+    push Not at hcon
     have hle := rankOf_le_rankOf hcon
     omega
   have hMeq : M = {t5, t6, t7} := by
@@ -911,7 +920,7 @@ theorem geometry_535_false {L M R : Finset ℤ} {E F : Finset Edge}
       exact hright
     have hgen : A ∈ genRow n (List.range n) 13 := by
       apply mem_genRow _ hApair
-      · rcases hn with rfl | rfl | rfl <;> decide
+      · rcases hn with hn | hn | hn <;> rw [hn] <;> decide
       · intro p hp
         obtain ⟨u, v, huG, hvG, hut, htv, -, rfl, hstrip, -, -⟩ :=
           packetRow_spec h ((hAmem p).mp hp)
@@ -980,10 +989,10 @@ theorem geometry_535_false {L M R : Finset ℤ} {E F : Finset Edge}
         2 * rankVal (L ∪ M ∪ R) p.2.1 := by
     intro p hp
     rcases List.mem_append.mp hp with hp | hp
-    · exact packet_ap h ht5G hAmem p hp
     · rcases List.mem_append.mp hp with hp | hp
+      · exact packet_ap h ht5G hAmem p hp
       · exact packet_ap h ht6G hBmem p hp
-      · exact packet_ap h ht7G hCmem p hp
+    · exact packet_ap h ht7G hCmem p hp
   have hinj : ∀ p ∈ A ++ B ++ C, ∀ q ∈ A ++ B ++ C,
       p.1 < 5 → q.1 < 5 →
       rankVal (L ∪ M ∪ R) p.2.1 - rankVal (L ∪ M ∪ R) p.1 =
@@ -1000,22 +1009,22 @@ theorem geometry_535_false {L M R : Finset ℤ} {E F : Finset Edge}
           (by omega) (by omega) hgap
       exact Prod.ext h1 h2
     rcases List.mem_append.mp hp with hp | hp
-    · rcases List.mem_append.mp hq with hq | hq
-      · exact key t5 t5 A A hAmem hAmem hp hq
-      · rcases List.mem_append.mp hq with hq | hq
-        · exact key t5 t6 A B hAmem hBmem hp hq
-        · exact key t5 t7 A C hAmem hCmem hp hq
     · rcases List.mem_append.mp hp with hp | hp
       · rcases List.mem_append.mp hq with hq | hq
-        · exact key t6 t5 B A hBmem hAmem hp hq
         · rcases List.mem_append.mp hq with hq | hq
+          · exact key t5 t5 A A hAmem hAmem hp hq
+          · exact key t5 t6 A B hAmem hBmem hp hq
+        · exact key t5 t7 A C hAmem hCmem hp hq
+      · rcases List.mem_append.mp hq with hq | hq
+        · rcases List.mem_append.mp hq with hq | hq
+          · exact key t6 t5 B A hBmem hAmem hp hq
           · exact key t6 t6 B B hBmem hBmem hp hq
-          · exact key t6 t7 B C hBmem hCmem hp hq
+        · exact key t6 t7 B C hBmem hCmem hp hq
+    · rcases List.mem_append.mp hq with hq | hq
       · rcases List.mem_append.mp hq with hq | hq
         · exact key t7 t5 C A hCmem hAmem hp hq
-        · rcases List.mem_append.mp hq with hq | hq
-          · exact key t7 t6 C B hCmem hBmem hp hq
-          · exact key t7 t7 C C hCmem hCmem hp hq
+        · exact key t7 t6 C B hCmem hBmem hp hq
+      · exact key t7 t7 C C hCmem hCmem hp hq
   exact dense_packet_false (rankVal (L ∪ M ∪ R)) A B C
     hAchoice hBchoice hCchoice hacc hap hinj
 
