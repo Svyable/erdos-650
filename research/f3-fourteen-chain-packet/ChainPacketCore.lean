@@ -30,7 +30,7 @@ theorem farkas_sound {ι : Type*} (s : Finset ι) (y g : ι → ℚ) (t : ι)
     (hyt : 0 < y t) (hgt : 0 < g t) :
     0 < ∑ i ∈ s, y i * g i := by
   have h1 : y t * g t ≤ ∑ i ∈ s, y i * g i :=
-    Finset.single_le_sum (fun i hi => mul_nonneg (hy i hi) (hg i hi)) ht
+    Finset.single_le_sum (f := fun i => y i * g i) (fun i hi => mul_nonneg (hy i hi) (hg i hi)) ht
   exact lt_of_lt_of_le (mul_pos hyt hgt) h1
 
 /-- Two disjoint translated pairs, each hitting the missing-cell set,
