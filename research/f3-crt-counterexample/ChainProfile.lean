@@ -68,8 +68,9 @@ theorem missing_corners (A : Finset Cell) (hA : 14 ≤ A.card)
     rw [← hmeet]
     exact Finset.mem_inter.mpr ⟨(Finset.mem_sdiff.mp hxP).1, (Finset.mem_sdiff.mp hxQ).1⟩
   have hc : corners.card = 2 := by decide
-  have hlow := Finset.card_le_card hsP
-  exact Finset.eq_of_subset_of_card_le hsub (by omega)
+  have hlow : (topPath \\ A).card ≤ D.card := Finset.card_le_card hsP
+  have hlow' : 2 ≤ D.card := le_trans hP' hlow
+  exact Finset.eq_of_subset_of_card_le hsub (by rw [hc]; exact hlow')
 
 /-- A full five-slot strictly ordered path must use the ranks in order. -/
 theorem rank5_id (f : Fin 5 → Fin 5) (h : StrictMono f) (i : Fin 5) :
@@ -78,7 +79,17 @@ theorem rank5_id (f : Fin 5 → Fin 5) (h : StrictMono f) (i : Fin 5) :
   have h12 := h (show (1 : Fin 5) < 2 by decide)
   have h23 := h (show (2 : Fin 5) < 3 by decide)
   have h34 := h (show (3 : Fin 5) < 4 by decide)
-  fin_cases i <;> apply Fin.ext <;> omega
+  have e0 : (f 0).val = 0 := by omega
+  have e1 : (f 1).val = 1 := by omega
+  have e2 : (f 2).val = 2 := by omega
+  have e3 : (f 3).val = 3 := by omega
+  have e4 : (f 4).val = 4 := by omega
+  fin_cases i
+  · exact Fin.ext e0
+  · exact Fin.ext e1
+  · exact Fin.ext e2
+  · exact Fin.ext e3
+  · exact Fin.ext e4
 
 /-- The three possible orientations of the two equal-sized pools.
 Rank equality gives a repeated code, contrary to injectivity. -/
