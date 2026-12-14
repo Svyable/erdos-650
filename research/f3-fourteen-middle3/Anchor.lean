@@ -17,8 +17,8 @@ private lemma price (T : Marks) : 2*(pairs T).card + T.card ≤ T.card*T.card :=
     rcases mem_union.mp he with h|h
     · obtain ⟨p,l⟩ := mem_filter.mp h
       exact mem_offDiag.mpr ⟨(mem_product.mp p).1,(mem_product.mp p).2,l.ne⟩
-    obtain ⟨⟨x,y⟩,h,rfl⟩ := mem_image.mp h
-    obtain ⟨p,l⟩ := mem_filter.mp h
+    obtain ⟨⟨x,y⟩,hpair,rfl⟩ := mem_image.mp h
+    obtain ⟨p,l⟩ := mem_filter.mp hpair
     exact mem_offDiag.mpr ⟨(mem_product.mp p).2,(mem_product.mp p).1,l.ne.symm⟩
   have dis : Disjoint (pairs T) R := by
     rw [disjoint_left]
@@ -110,8 +110,11 @@ private lemma mass (h : Data k N D A) (ha : a ∈ D) (m : ℕ) (fit : (m:ℤ)*a 
     exact mem_filter.mpr ⟨h.covers _ ha _ d (by unfold f;omega) (by unfold f;omega),d⟩
   have inj : Function.Injective f := by
     intro i j e
-    have t := Int.mul_right_cancel p.ne' (show (i:ℤ)*a=(j:ℤ)*a from Int.add_left_cancel e)
-    omega
+    have t : (i:ℤ)*a=(j:ℤ)*a := Int.add_left_cancel e
+    rcases lt_trichotomy (i:ℤ) (j:ℤ) with l|l|l
+    · have := Int.mul_lt_mul_of_pos_right l p;omega
+    · omega
+    · have := Int.mul_lt_mul_of_pos_right l p;omega
   have b := card_le_card sub
   rwa [card_image_of_injective _ inj,card_range] at b
 
@@ -148,13 +151,13 @@ private lemma topBound (h : Data k N D A) (p : 0 < a) (q : N < 6*a) :
         have v := Int.mul_lt_mul_of_pos_left (show j<i by omega) p
         omega
       have g := Int.mul_le_mul_of_nonneg_left (show i+2≤j by omega) p.le
-      rw [Int.mul_add,Int.mul_two] at g
+      rw [Int.mul_add] at g
       have f : j=i+2 := by
         by_contra bad
         have v := Int.mul_le_mul_of_nonneg_left (show i+3≤j by omega) p.le
         rw [Int.mul_add] at v
         omega
-      rw [f,Int.mul_add,Int.mul_two] at ej
+      rw [f,Int.mul_add] at ej
       omega
     constructor
     · have sub : T ⊆ {x,x+a} := by
@@ -181,7 +184,7 @@ theorem Data.sixteen (h : Data k N D A) (ha : a ∈ D) (marks : A.card ≤ 15)
     have mid : bandM k N (part a A) = part a (bandM k N A) := by
       ext x; simp [bandM,part,and_assoc,and_comm,and_left_comm]
     have right : bandR k N (part a A) = part a (bandR k N A) := by
-      ext x; simp [bandR,part,and_assoc,and_comm,and_left_comm]
+      ext x; simp [bandR,part,and_assoc,and_comm]
     rw [left,mid,right] at bc
     omega
   let T := A \ part a A
