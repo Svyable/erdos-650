@@ -30,6 +30,16 @@ theorem WideRanked.layout (h : WideRanked k D A x n L H strict)
     rw [(hf a).2,(hf d).2] at t
     exact congrArg f (Subtype.ext t)
 
+theorem Layout.model {S : Family} (h : Layout x n L H strict S) :
+    Model x n L H strict S :=
+  ⟨h.frame,fun b hb => ⟨_,(h.fit b hb).real⟩,h.distinct⟩
+
+theorem Layout.survives {S : Family} (h : Layout x n L H strict S) :
+    Search n L H strict (if strict then n else n+1) S ∧ ¬ Clash n S := by
+  have c := h.model.candidate
+  exact ⟨⟨h.size,c.uniqueL,c.uniqueR,c.shape,fun _ _ _ _ _ _ a b =>
+    (c.order _ _ _ (.inl a) _ _ _ (.inl b)).1⟩,h.model.noClash⟩
+
 def Coverage : Prop :=
   ∀ n L H : ℕ, n ≤ 15 → 0 < L → L < H → H < n →
     ∀ (s : Bool) (S : Family) (x : ℕ → ℤ), ¬ Layout x n L H s S
@@ -186,3 +196,5 @@ end PacketRanks.Sixteen
 #print axioms PacketRanks.Sixteen.rankWindow
 #print axioms PacketRanks.Sixteen.deficit
 #print axioms PacketRanks.Sixteen.matching_of_coverage
+#print axioms PacketRanks.Sixteen.Layout.model
+#print axioms PacketRanks.Sixteen.Layout.survives

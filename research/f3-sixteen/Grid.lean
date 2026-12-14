@@ -64,7 +64,7 @@ theorem three_middle (h : Data k N D A) (ha : a ∈ D)
   have eqM : bandM k N (part a A) = part a (bandM k N A) := by
     ext z; simp [part,bandM,and_assoc,and_comm,and_left_comm]
   have eqR : bandR k N (part a A) = part a (bandR k N A) := by
-    ext z; simp [part,bandR,and_assoc,and_comm,and_left_comm]
+    ext z; simp [part,bandR,and_assoc,and_comm]
   rw [eqL,eqM,eqR] at count
   have low : 3*a < N := by
     by_contra! small
@@ -93,7 +93,17 @@ theorem three_middle (h : Data k N D A) (ha : a ∈ D)
   have := grid_cap h ha marks many low
   omega
 
+theorem stride_floor (h : Data k N D A) (ha : a ∈ D)
+    (marks : A.card ≤ 15) (many : A.card ≤ D.card) : 3*N ≤ 10*a := by
+  by_contra! bad
+  obtain ⟨p,_⟩ := h.bounds a ha
+  obtain ⟨_,lo,hi,_,dv⟩ := across k a p
+  have cap := grid_cap h ha marks many (by omega)
+  have := run_grid h ha _ dv lo 10 (by norm_num; linarith)
+  omega
+
 end PacketRanks.Sixteen
+#print axioms PacketRanks.Sixteen.stride_floor
 #print axioms PacketRanks.Sixteen.run_grid
 #print axioms PacketRanks.Sixteen.grid_cap
 #print axioms PacketRanks.Sixteen.three_middle

@@ -13,7 +13,7 @@ cd "$w"
 export LEAN_PATH="$w:$m/.lake/build/lib/lean"
 for d in "$m"/.lake/packages/*/.lake/build/lib/lean; do export LEAN_PATH="$LEAN_PATH:$d"; done
 if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' *.lean; then exit 1; fi
-mods=(WindowBudget PacketRanks PacketRules PacketClosure PacketWindow Wide Reduction PinnedDefinitions ThreePools ApexAdapter GadgetCRT FinalGadgets Apex Charge Grid)
+mods=(WindowBudget PacketRanks PacketRules PacketClosure PacketWindow Charge Grid Wide Reduction PinnedDefinitions ThreePools ApexAdapter GadgetCRT FinalGadgets Apex)
 failure=0
 for mod in "${mods[@]}"; do
   echo "Checking $mod"
