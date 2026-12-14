@@ -34,7 +34,8 @@ jobs:
       - name: Fetch pinned imports
         working-directory: mathlib-pinned
         run: |
-          lake exe cache get Mathlib.Tactic Mathlib.Algebra.Order.Archimedean.Real.Basic Mathlib.Combinatorics.Hall.Finite Mathlib.Data.Finset.Sort Mathlib.Order.Lattice.Nat
+          mapfile -t deps < <(awk '/^(public )?import Mathlib\./ {print $NF}' ../research/f3-crt-counterexample/{PinnedDefinitions,ThreePools,ApexAdapter,GadgetCRT,FinalGadgets}.lean ../research/f3-sixteen-coverage/*.lean | sort -u)
+          lake exe cache get "${deps[@]}"
       - name: Verify semantic bridge
         shell: bash
         run: |
@@ -54,7 +55,7 @@ jobs:
           python3 - <<'PY'
           import pathlib, re
           rows = re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)", "\n".join(p.read_text() for p in pathlib.Path(".").glob("*.log")))
-          expected = {"WindowBudget.Data.deficient16","WindowBudget.Data.adjacencyFour","PacketSixteen.Equal.sound","PacketSixteen.Ranked.block","PacketSixteen.deficit","PacketSixteen.matching_of_coverage","SixteenApex.good_of_coverage","SixteenApex.exact_of_coverage","SixteenApex.first_failure_of_coverage"}
+          expected = {"PacketSixteen.width_rectangle","PacketSixteen.control_core","PacketSixteen.Shorter.sound","WindowBudget.Data.deficient16","WindowBudget.Data.adjacencyFour","PacketSixteen.Equal.sound","PacketSixteen.Ranked.block","PacketSixteen.deficit","PacketSixteen.matching_of_coverage","SixteenApex.good_of_coverage","SixteenApex.exact_of_coverage","SixteenApex.first_failure_of_coverage"}
           assert expected <= {n for n,_ in rows}
           for name, ax in rows:
               assert {a.strip() for a in ax.split(",") if a.strip()} <= {"propext","Classical.choice","Quot.sound"}, (name,ax)
