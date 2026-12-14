@@ -11,7 +11,8 @@ lemma flip_mem {z : ℤ} (hz : z ∈ marks o N D) :
   obtain ⟨d,hd,p,b,v⟩ := mark.mp hz
   refine mark.mpr ⟨d,hd,by omega,by omega,?_⟩
   rw [show reflect o N + (3*N-z) = -(o+z) by unfold reflect; omega]
-  exact dvd_neg.mpr v
+  obtain ⟨a,e⟩ := v
+  exact ⟨-a,by rw [e,Int.mul_neg]⟩
 
 theorem Circuit.flip (h : Circuit o N D) : Circuit (reflect o N) N D := by
   have le (k : ℤ) : (marks k N D).card ≤ (marks (reflect k N) N D).card := by
@@ -36,6 +37,7 @@ lemma flip_left (o N : ℤ) (D : Pool) :
     obtain ⟨m,b⟩ := mem_filter.mp hz
     have t := flip_mem m
     rw [show reflect (reflect o N) N = o by unfold reflect; omega] at t
+    change 3*N-z ∈ insert (2*N) (right N (marks o N D))
     by_cases e : 3*N-z = 2*N
     · exact mem_insert.mpr (.inl e)
     exact mem_insert.mpr (.inr (mem_filter.mpr ⟨t,by omega⟩))
@@ -61,8 +63,10 @@ lemma bands (N : ℤ) (A : Pool) (np : 0 < N) :
   have two : (mid N A).card + (right N A).card = U.card := by
     have eq : U.filter (fun z => ¬ z ≤ 2*N) = right N A := by
       ext z
-      simp only [U,right,mem_filter]
-      omega
+      by_cases hz : z ∈ A
+      · simp only [U,right,mem_filter,hz,true_and]
+        omega
+      · simp [U,right,hz]
     have t := card_filter_add_card_filter_not (s := U) (fun z => z ≤ 2*N)
     rw [eq] at t
     simpa only [U,mid,filter_filter] using t
@@ -115,7 +119,7 @@ theorem Circuit.fits (h : Circuit o N D) (cap : D.card ≤ 16)
       have e : lastHit o d (2*N) = 2*N := by omega
       rw [e,eq] at u
       apply safe (eq ▸ hd)
-      have t := Int.dvd_sub u (Int.dvd_mul_left N 2)
+      have t := Int.dvd_sub u (Int.dvd_mul_left 2 N)
       rwa [Int.add_sub_cancel] at t
     exact ⟨mem_filter.mpr ⟨mark.mpr ⟨d,sub hd,by omega,by omega,u⟩,by omega,v⟩,
       mem_filter.mpr ⟨mark.mpr ⟨d,sub hd,by omega,z,(shift u).1⟩,w⟩⟩
@@ -134,7 +138,7 @@ theorem Circuit.fits (h : Circuit o N D) (cap : D.card ≤ 16)
     have a : N ∈ L := mem_filter.mpr
       ⟨mark.mpr ⟨N,h.max_mem,p,by omega,Int.dvd_add an (dvd_refl _)⟩,le_rfl⟩
     have b : 2*N ∈ M := mem_filter.mpr
-      ⟨mark.mpr ⟨N,h.max_mem,by omega,by omega,Int.dvd_add an (Int.dvd_mul_left N 2)⟩,
+      ⟨mark.mpr ⟨N,h.max_mem,by omega,by omega,Int.dvd_add an (Int.dvd_mul_left 2 N)⟩,
         by omega,le_rfl⟩
     have more : (right N (marks (reflect o N) N D)).card ≤ (L.erase N).card := by
       apply card_le_card_of_injOn (fun z => 3*N-z)
@@ -142,6 +146,7 @@ theorem Circuit.fits (h : Circuit o N D) (cap : D.card ≤ 16)
         obtain ⟨u,v⟩ := mem_filter.mp hz
         have t := flip_mem u
         rw [show reflect (reflect o N) N = o by unfold reflect; omega] at t
+        change 3*N-z ∈ L.erase N
         exact mem_erase.mpr ⟨by omega,mem_filter.mpr ⟨t,by omega⟩⟩
       · intro x _ y _ eq
         dsimp at eq
