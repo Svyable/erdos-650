@@ -91,7 +91,8 @@ theorem deficit {V : Type} {U : Finset V} {k N : ℤ} {a : V → ℤ}
       unfold x at eq
       have e : a (b p) = a (b q) := by rw [hg p,hg q] at eq; omega
       have u : Fin.castLE bad p = Fin.castLE bad q := g.injective (Subtype.ext (inj e))
-      exact Fin.ext (congrArg Fin.val u)
+      have hv := congrArg Fin.val u
+      exact Fin.ext hv
   obtain ⟨M,bnd,y,m⟩ := small_model model
   exact ⟨n,bad,G,M,m.pos,bnd,y,m⟩
 
