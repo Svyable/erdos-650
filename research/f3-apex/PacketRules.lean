@@ -73,7 +73,7 @@ lemma Model.ap (h : Model x n L H strict S) {i t j : ℕ} (p : Extended S i t j)
     obtain ⟨_,_,_,_,_,_,_,e⟩ := q.shape
     obtain ⟨_,_,_,_⟩ := q.ap
     rcases trip with ⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩ <;>
-      rcases e with ⟨_,_,_⟩|⟨_,_,_⟩|⟨_,_,_,_,_⟩|⟨_,_,_,_,_⟩ <;> omega
+      rcases e with ⟨_,_,_⟩|⟨_,_,_⟩|⟨_,_,_,_,_⟩ <;> omega
   · obtain ⟨a,q⟩ := h.blocks b hb
     obtain ⟨_,_,_,_,_,_,_,_⟩ := q.shape
     obtain ⟨_,_,e3,_⟩ := q.ap

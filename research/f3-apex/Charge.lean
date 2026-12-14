@@ -17,8 +17,10 @@ theorem pair_count (U : Marks) : 2*(pairs U).card + U.card ≤ U.card*U.card := 
   have dis : Disjoint P Q := by
     rw [disjoint_left]
     intro p hp hq
-    obtain ⟨q,hq,rfl⟩ := mem_image.mp hq
-    exact (mem_filter.mp hp).2.not_ge (mem_filter.mp hq).2.le
+    obtain ⟨q,hqq,rfl⟩ := mem_image.mp hq
+    have g : q.1 < q.2 := (mem_filter.mp hqq).2
+    have f : q.2 < q.1 := (mem_filter.mp hp).2
+    omega
   have dis' : Disjoint (P ∪ Q) T := by
     rw [disjoint_left]
     intro p hp ht
@@ -38,10 +40,16 @@ theorem pair_count (U : Marks) : 2*(pairs U).card + U.card ≤ U.card*U.card := 
         exact mem_product.mpr (mem_product.mp (mem_filter.mp hq).1).symm
     · obtain ⟨z,hz,rfl⟩ := mem_image.mp h
       exact mem_product.mpr ⟨hz,hz⟩
-  have eq : Q.card = P.card := card_image_of_injective Prod.swap (fun _ _ h => by
-    simpa using congrArg Prod.swap h)
-  have et : T.card = U.card := card_image_of_injective (fun z => (z,z))
-    (fun _ _ h => congrArg Prod.fst h)
+  have eq : Q.card = P.card := by
+    unfold Q
+    apply card_image_of_injective
+    intro i j h
+    simpa using congrArg Prod.swap h
+  have et : T.card = U.card := by
+    unfold T
+    apply card_image_of_injective
+    intro i j h
+    exact congrArg Prod.fst h
   have z := card_le_card sub
   rw [card_union_of_disjoint dis',card_union_of_disjoint dis,eq,et,card_product] at z
   change 2*P.card + U.card ≤ _
@@ -193,7 +201,7 @@ theorem Data.noFour (d : Data k N D A) (ha : a ∈ D)
   have pa := (d.bounds a ha).1
   obtain ⟨_,l,r,_,dx⟩ := across k a pa
   have total : (part a A).card + (A.filter (fun z => ¬ a ∣ z)).card = A.card :=
-    card_filter_add_card_filter_not _ _
+    card_filter_add_card_filter_not (fun z => a ∣ z)
   have cap : 3*N ≤ 16*a := by
     by_contra! t
     have := run d ha _ dx l 16 (by norm_num; omega)

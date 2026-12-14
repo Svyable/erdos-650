@@ -1,4 +1,4 @@
-import WindowBudget
+import Charge
 
 /-! Rank packets obtained from actual windows. All indices in a packet are
 zero-based. Each label keeps both triples, so matching is part of the data. -/
@@ -31,8 +31,7 @@ def Shape (n L H : ℕ) (strict : Bool) (b : Block) : Prop :=
   (strict = true → b.u ≠ H-1) ∧
   ((b.u = b.v ∧ b.t = b.j ∧ b.s = b.i) ∨
    (b.u < b.v ∧ b.t = b.v ∧ b.s = b.u) ∨
-   (b.u < b.t ∧ b.t = b.s ∧ b.s < b.v ∧ 0 < b.i ∧ b.j+1 < n) ∨
-   (b.u < b.t ∧ b.t < b.s ∧ b.s < b.v ∧ 1 < b.i ∧ b.j+2 < n))
+   (b.u < b.t ∧ b.t = b.s ∧ b.s < b.v ∧ 0 < b.i ∧ b.j+1 < n))
 
 def Long (b : Block) := b.u < b.t ∧ b.t = b.s ∧ b.s < b.v
 
@@ -69,6 +68,7 @@ structure Ranked (k : ℤ) (D A : Marks) (x : ℕ → ℤ) (n L H : ℕ) (strict
   frame : Frame x n L H strict
   data : Data k (x n) D A
   labels : A.card ≤ D.card
+  marks : A.card ≤ 15
   rank : ∀ z ∈ A, ∃ i, i < n ∧ x i = z-k
   removed : strict = true → x n ∉ D
 
@@ -110,31 +110,12 @@ theorem Ranked.block (h : Ranked k D A x n L H strict) (ha : a ∈ D) :
     omega
   have du : a ∣ E.2 := (across (k+x n) a p).2.2.2.2
   have dv : a ∣ F.1 := (across (k+2*x n) a p).2.2.2.1
-  by_cases far : E.2+2*a < F.1
-  · have get (y : ℤ) (dy : a ∣ y) (lo : k < y) (hi : y < k+3*x n) :=
-      h.rank y (d.covers a ha y dy lo hi)
-    have d2 := Int.dvd_mul_left 2 a
-    have d3 := Int.dvd_mul_left 3 a
+  have far : ¬ E.2+2*a < F.1 := by
+    intro long
     have sep := Int.le_of_dvd (by omega : 0 < F.1-(E.2+2*a))
-      (Int.dvd_sub dv (Int.dvd_add du d2))
-    obtain ⟨t,tr,tx⟩ := get _ (Int.dvd_add du (dvd_refl a)) (by omega) (by omega)
-    obtain ⟨s,sr,sx⟩ := get _ (Int.dvd_sub dv (dvd_refl a)) (by omega) (by omega)
-    obtain ⟨w,wr,wx⟩ := get _ (Int.dvd_sub du d2) (by omega) (by omega)
-    obtain ⟨z,zr,zx⟩ := get _ (Int.dvd_add dv d2) (by omega) (by omega)
-    obtain ⟨y,yr,yx⟩ := get _ (Int.dvd_sub du d3) (by omega) (by omega)
-    obtain ⟨r,rr,rx⟩ := get _ (Int.dvd_add dv d3) (by omega) (by omega)
-    have yw : y < w := f.reflect yr (by omega)
-    have wi : w < i := f.reflect wr (by omega)
-    have jz : j < z := f.reflect jr (by omega)
-    have zr' : z < r := f.reflect zr (by omega)
-    have ut : u < t := f.reflect ur (by omega)
-    have ts : t < s := f.reflect tr (by omega)
-    have sv : s < v := f.reflect sr (by omega)
-    refine ⟨⟨i,u,t,s,v,j⟩,⟨?_,⟨p,q,lt⟩,?_,?_⟩⟩
-    · exact ⟨il,lu,by dsimp; omega,vh,hj,jr,anchor,
-        Or.inr (.inr (.inr ⟨ut,ts,sv,by dsimp; omega,by dsimp; omega⟩))⟩
-    · dsimp only; omega
-    · intro g; simp [Long] at g; omega
+      (Int.dvd_sub dv (Int.dvd_add du (Int.dvd_mul_left 2 a)))
+    have bound := d.noFour ha h.marks h.labels E.2 du ue
+    omega
   have small : (part a (bandM k (x n) A)).card ≤ 3 := by
     have sub : part a (bandM k (x n) A) ⊆ ({E.2,E.2+a,F.1} : Marks) := by
       intro y hy
@@ -180,7 +161,7 @@ theorem Ranked.block (h : Ranked k D A x n L H strict) (ha : a ∈ D) :
     have ut : u < t := f.reflect ur (by omega)
     have tv : t < v := f.reflect tr (by omega)
     refine ⟨⟨i,u,t,t,v,j⟩,⟨?_,⟨p,q,lt⟩,?_,?_⟩⟩
-    · exact ⟨il,lu,by dsimp; omega,vh,hj,jr,anchor,Or.inr (.inr (.inl ⟨ut,rfl,tv,by dsimp; omega,by dsimp; omega⟩))⟩
+    · exact ⟨il,lu,by dsimp; omega,vh,hj,jr,anchor,Or.inr (.inr ⟨ut,rfl,tv,by dsimp; omega,by dsimp; omega⟩)⟩
     · dsimp only; omega
     · exact fun _ => ⟨w,z,wi,jz,zr,by dsimp; omega,by dsimp; omega⟩
 

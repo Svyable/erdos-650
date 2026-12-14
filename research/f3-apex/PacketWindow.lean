@@ -40,7 +40,7 @@ private lemma boundary (x : ℕ → ℤ) (inc : ∀ i j, i < j → j < n → x i
 
 theorem rankWindow (d : Data k N D A) (pos : D.Nonempty)
     (inside : A ⊆ Ioo k (k+3*N)) (size : A.card = n)
-    (many : n ≤ D.card)
+    (small : n ≤ 15) (many : n ≤ D.card)
     (omitN : strict = true → N ∉ D)
     (anchor : strict = true → k+N ∈ A ∧ k+2*N ∈ A) :
     ∃ x L H, Ranked k D A x n L H strict := by
@@ -80,7 +80,7 @@ theorem rankWindow (d : Data k N D A) (pos : D.Nonempty)
     · rw [q] at jx; omega
     have := inc j (L-1) (by omega) (by omega)
     omega
-  refine ⟨x,L,H,⟨⟨pl,lh,Hn⟩,inc,?_,?_,?_⟩,xn.symm ▸ d,by omega,rank,?_⟩
+  refine ⟨x,L,H,⟨⟨pl,lh,Hn⟩,inc,?_,?_,?_⟩,xn.symm ▸ d,by omega,by omega,rank,?_⟩
   · have := bounds 0 (by omega)
     have := bounds (n-1) (by omega)
     omega
@@ -123,7 +123,7 @@ theorem deficit (size : D.card ≤ 16) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N)
       E.card = (if s then n else n+1) ∧ (s = true → N ∉ E) ∧
       (s = true → k+N ∈ A ∧ k+2*N ∈ A) by
     obtain ⟨s,E,d,p,sz,remN,anc⟩ := aux
-    obtain ⟨x,L,H,r⟩ := rankWindow d p inside rfl (by change n ≤ _; split_ifs at sz <;> omega) remN anc
+    obtain ⟨x,L,H,r⟩ := rankWindow d p inside rfl small (by change n ≤ _; split_ifs at sz <;> omega) remN anc
     obtain ⟨S,t,u⟩ := r.escape
     rw [sz] at t
     exact ⟨n,L,H,small,r.frame.sizes.1,r.frame.sizes.2.1,r.frame.sizes.2.2,s,S,t,u⟩
