@@ -21,8 +21,25 @@ inductive Equal (S : Family) : ℕ → ℕ → ℕ → ℕ → Prop where
   | half {i t j a b c} :
       Equal S i t t j → Equal S a b b c → Equal S i j a c → Equal S i t a b
 
+/-- Strict comparisons between gaps, including the two-cut width constraint.
+Signed endpoints keep the swap rule valid even for overlapping intervals. -/
+inductive Shorter (n : ℕ) (S : Family) : ℕ → ℕ → ℕ → ℕ → Prop where
+  | width {b d : Block} : b ∈ S → d ∈ S → Shorter n S b.i b.u d.i d.j
+  | nested {i j a b : ℕ} : a ≤ i → j ≤ b → (a < i ∨ j < b) → i < n → b < n →
+      Shorter n S i j a b
+  | move {i j a b c d e f : ℕ} :
+      Equal S i j c d → Shorter n S i j a b → Equal S a b e f → Shorter n S c d e f
+  | swap {i j a b : ℕ} : Shorter n S i j a b → Shorter n S i a j b
+  | chain {i j a b c d : ℕ} :
+      Shorter n S i j a b → Shorter n S a b c d → Shorter n S i j c d
+  | add {i j k a b c : ℕ} :
+      Shorter n S i j a b → Shorter n S j k b c → Shorter n S i k a c
+  | half {i j k a b c : ℕ} :
+      Equal S i j j k → Equal S a b b c → Shorter n S i k a c → Shorter n S i j a b
+
 /-- Each contradiction can be checked using ranks alone. -/
 inductive Clash (n : ℕ) (S : Family) : Prop where
+  | cycle {i j : ℕ} : Shorter n S i j i j → Clash n S
   | nested {i j a b} : Equal S i j a b → a ≤ i → j ≤ b → (a < i ∨ j < b) →
       i < j → b < n → Clash n S
   | left {i j a b} : Equal S i j a b → First S i j → First S a b →
@@ -44,9 +61,42 @@ theorem Equal.sound {i j a b : ℕ} (e : Equal S i j a b) (h : Model x n L H str
   | ap t => have := h.ap (.inl t); omega
   | _ => omega
 
+theorem Shorter.sound {i j a b : ℕ} (e : Shorter n S i j a b)
+    (h : Model x n L H strict S) : x j - x i < x b - x a := by
+  induction e with
+  | @width b d hb hd =>
+    obtain ⟨g,r⟩ := h.blocks b hb
+    obtain ⟨_,q⟩ := h.blocks d hd
+    obtain ⟨di,_,_,_,dj,dn,_,_⟩ := q.shape
+    have := h.frame.le (show d.i ≤ L-1 by omega) (show L-1 < n by
+      obtain ⟨_,_,_⟩ := h.frame.sizes
+      omega)
+    have := h.frame.le dj dn
+    have := r.step.2.1
+    have := r.ap.1
+    obtain ⟨_,_,_,_⟩ := h.frame.cuts
+    omega
+  | @nested i j a b u v w hi hb =>
+    have := h.frame.le u hi
+    have := h.frame.le v hb
+    rcases w with l|r
+    · have := h.frame.increasing a i l hi
+      omega
+    · have := h.frame.increasing j b r hb
+      omega
+  | move l _ r ih =>
+    rw [← l.sound h,← r.sound h]
+    exact ih
+  | half l r _ ih =>
+    have := l.sound h
+    have := r.sound h
+    omega
+  | _ => omega
+
 theorem Model.noClash (h : Model x n L H strict S) : ¬ Clash n S := by
   intro c
   cases c with
+  | cycle e => exact (lt_irrefl _ (e.sound h))
   | @nested i j a b e u v w lt hi =>
     have := e.sound h
     have := h.frame.le u (by omega)
@@ -86,8 +136,41 @@ theorem rectangle {i a t u v j b : ℕ}
   have long : Equal S i j a b := (.cross (.ap q) (Equal.ap r).symm)
   exact .left (.half (.ap p) (.ap s) long) f g ne
 
+
+/-- The two triples with common midpoint force precisely the crossed gap.
+The left step cannot contain an entire two-cut span. -/
+theorem width_rectangle {i t j a b : ℕ} {d : Block}
+    (p : Triple S i t j) (q : Triple S a t b) (f : First S i b)
+    (hd : d ∈ S) (l : a ≤ d.i) (r : d.j ≤ j) (hi : d.i < n) (hj : j < n) :
+    Clash n S := by
+  have eq : Equal S i b a j := .cross (.ap p) (Equal.ap q).symm
+  obtain ⟨c,hc,ci,cu⟩ := f
+  have w : Shorter n S i b d.i d.j := by
+    rw [← ci,← cu]
+    exact .width hc hd
+  have e : Shorter n S a j d.i d.j := .move eq w (.refl _ _)
+  by_cases el : a = d.i
+  · by_cases er : d.j = j
+    · rw [el,←er] at e
+      exact .cycle e
+    exact .cycle (.chain e (.nested l r (.inr (lt_of_le_of_ne r er)) hi hj))
+  exact .cycle (.chain e (.nested l r (.inl (lt_of_le_of_ne l el)) hi hj))
+
+/-- Four members of the width-free 15-mark control already contradict the cuts. -/
+theorem control_core
+    (p : Block.mk 2 5 10 2 5 10 ∈ S)
+    (q : Block.mk 3 5 8 5 8 10 ∈ S)
+    (f : Block.mk 2 8 12 2 8 12 ∈ S)
+    (d : Block.mk 4 7 10 4 7 10 ∈ S) : Clash 15 S := by
+  exact width_rectangle (i:=2) (t:=5) (j:=10) (a:=3) (b:=8)
+    ⟨_,p,.inl ⟨rfl,rfl,rfl⟩⟩ ⟨_,q,.inl ⟨rfl,rfl,rfl⟩⟩ ⟨_,f,rfl,rfl⟩
+    d (by decide) (by decide) (by decide) (by decide)
+
 end PacketSixteen
+#print axioms PacketSixteen.width_rectangle
+#print axioms PacketSixteen.control_core
 #print axioms PacketSixteen.Equal.sound
+#print axioms PacketSixteen.Shorter.sound
 #print axioms PacketSixteen.Model.noClash
 #print axioms PacketSixteen.Ranked.escape
 #print axioms PacketSixteen.rectangle
