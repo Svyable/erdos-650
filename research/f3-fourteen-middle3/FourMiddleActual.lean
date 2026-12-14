@@ -36,7 +36,6 @@ theorem symmetric_555_window
   obtain ⟨⟨c,hc⟩,⟨d,hd'⟩⟩ := h.cuts
   obtain ⟨hleftCount,hrightCount,hleftCut,_,hrightCut⟩ :=
     budgets (h.window ha) c d hne
-  dsimp only at hleftCount hrightCount hleftCut hrightCut
   have hleft :
       (part a (bandL k N A)).card *
         (part a (bandM k N A)).card + 16 ≤
