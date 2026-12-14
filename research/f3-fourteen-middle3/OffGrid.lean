@@ -113,7 +113,7 @@ lemma Data.four (h : Data k N D A) (ha : a ∈ D)
   have eqM : bandM k N (part a A) = part a (bandM k N A) := by
     ext; simp [part,bandM,and_assoc,and_left_comm,and_comm]
   have eqR : bandR k N (part a A) = part a (bandR k N A) := by
-    ext; simp [part,bandR,and_assoc,and_left_comm,and_comm]
+    ext; simp [part,bandR,and_assoc,and_comm]
   rw [eqL,eqM,eqR] at size
   refine ⟨?_,by omega⟩
   by_contra! bad
@@ -159,7 +159,7 @@ lemma ratio_mem (p : 0<a) (l : 3*a<N) (u : 3*N≤16*a)
     ∃ i ∈ ratios a N, 2*b=i*a := by
   rcases e with ab|⟨ab,s⟩
   · obtain ⟨j,hj⟩ := ab
-    rw [Int.mul_comm] at hj
+    rw [Int.mul_comm a j] at hj
     have lo : 0<j := by
       by_contra! t
       have := Int.mul_le_mul_of_nonneg_right t p.le
@@ -173,7 +173,7 @@ lemma ratio_mem (p : 0<a) (l : 3*a<N) (u : 3*N≤16*a)
     rcases cases with rfl|rfl|rfl|rfl|rfl <;> unfold ratios <;> split <;> try split
     all_goals simp only [mem_insert,mem_singleton]; omega
   · obtain ⟨j,hj⟩ := ab
-    rw [Int.mul_comm] at hj
+    rw [Int.mul_comm a j] at hj
     have lo : 5≤j := by
       by_contra! t
       have := Int.mul_le_mul_of_nonneg_right (show j≤4 by omega) p.le
@@ -187,11 +187,10 @@ lemma ratio_mem (p : 0<a) (l : 3*a<N) (u : 3*N≤16*a)
     rcases cases with rfl|rfl|rfl|rfl|rfl|rfl <;> unfold ratios <;> split <;> try split
     all_goals simp only [mem_insert,mem_singleton]; omega
 
-theorem Data.at_most_three_of_fifteen (h : Data k N D A) (ha : a ∈ D)
+theorem Data.sparse (h : Data k N D A) (ha : a ∈ D)
     (marks : A.card ≤ 15) (labels : A.card ≤ D.card) :
-    (part a (bandM k N A)).card ≤ 3 := by
-  by_contra! bad
-  obtain ⟨low,grid⟩ := h.four ha bad
+    (low : 3*a<N) : (part a A).card ≤ 9 := by
+  by_contra! grid
   have sum : (part a A).card + (outside a A).card = A.card :=
     card_filter_add_card_filter_not (fun x => a ∣ x)
   have high : 3*N ≤ 16*a := by
@@ -220,7 +219,25 @@ theorem Data.at_most_three_of_fifteen (h : Data k N D A) (ha : a ∈ D)
     have cases : S.card=0 ∨ S.card=1 ∨ S.card=2 ∨ S.card=3 ∨ S.card=4 ∨ S.card=5 := by omega
     rcases cases with c|c|c|c|c|c <;> rw [c] at pairs sum <;> omega
 
+theorem Data.step_lower (h : Data k N D A) (ha : a ∈ D)
+    (marks : A.card ≤ 15) (labels : A.card ≤ D.card) : 3*N ≤ 10*a := by
+  by_contra! fit
+  have := (h.bounds a ha).1
+  have := h.grid_lower ha 10 fit
+  have := h.sparse ha marks labels (by omega)
+  omega
+
+theorem Data.at_most_three_of_fifteen (h : Data k N D A) (ha : a ∈ D)
+    (marks : A.card ≤ 15) (labels : A.card ≤ D.card) :
+    (part a (bandM k N A)).card ≤ 3 := by
+  by_contra! bad
+  obtain ⟨low,grid⟩ := h.four ha bad
+  have := h.sparse ha marks labels low
+  omega
+
 end WindowBudget
+#print axioms WindowBudget.Data.sparse
+#print axioms WindowBudget.Data.step_lower
 #print axioms WindowBudget.pool_size
 #print axioms WindowBudget.Data.decode
 #print axioms WindowBudget.Data.grid_lower
