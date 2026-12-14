@@ -1,15 +1,71 @@
 # Uniform matching in open intervals of length 3N
 
-For every integer m ≥ 9, every m-element subset of [1,N] and every real x ≥ 1,
-one can match at least **⌈√(10m−11)⌉** different labels to different multiples
-inside (x,x+3N). The formal conclusion is
-`Erdos650Three.f3_square_ten : 10*m ≤ (f3 m)^2 + 11` under this size hypothesis.
-For example, 100 labels guarantee 32 matches and 1,000 guarantee 100.
-The bound improves the elementary leading constant in
-[ThreeGap](../THREEGAP.md). The arithmetic-projection approach gives a
-larger exponent. The optimal law and priority remain open here.
+Take any m-element set of labels in [1,N] and a real x ≥ 1. Match distinct
+labels to distinct multiples inside the open interval (x,x+3N). Write f₃(m)
+for the largest universally guaranteed matching size.
 
-## Why the constant improves
+| Checked theorem | Range | Conclusion |
+| --- | --- | --- |
+| [f3_square_ten](Matching.lean) | m ≥ 9 | 10m ≤ f₃(m)² + 11 |
+| [f3_power](Power.lean) | m ≥ 6 | 6424(m−1)⁶ ≤ f₃(m)¹¹ |
+
+The first improves the elementary leading constant in [ThreeGap](../THREEGAP.md).
+The second makes the arithmetic-projection argument quantitative. Both
+hold on the same input, so take the larger rounded lower bound.
+
+| Labels | Square-root bound | Projection bound |
+| ---: | ---: | ---: |
+| 100 | 32 | 28 |
+| 1,000 | 100 | 97 |
+| 10,000 | 317 | 338 |
+| 1,000,000 | 3,163 | 4,159 |
+
+The last entry is also a direct Lean proof of `Good 1000000 4159`.
+
+## Why the power bound holds
+
+[PathCount](PathCount.lean) and [Projection](Projection.lean) formalize the
+three-projection method of [Katz and Tao, §3](https://arxiv.org/abs/math/9906097).
+Keep the separate sizes of the first, last and middle pools A, B, C.
+With q distinct steps the resulting estimate is
+
+    q⁶ ≤ (|A| |B|)⁴ |C|³.
+
+The proof counts pairs of progressions with a common first point, forming
+a set V with q² ≤ |A| |V|. On V, the three projections are the pair of
+midpoints, the pair of last points, and the first midpoint together with
+the second last point. Count paths of three successive equalities of these
+projections. Cauchy–Schwarz with inverse fiber sizes gives the exact lower
+bound |V|⁴ / (|C|³ |B|³) when the pools are nonempty. A path is determined
+by its initial vertex, the common first point at the third vertex and
+the first last point at the fourth vertex. Hence at most |V| |A| |B|
+paths exist. Eliminating |V| gives the estimate.
+
+Apply this twice to the bands of cardinalities L, M, R described below.
+The first cut uses pools of sizes L, ≤ M+R, M and the second uses
+≤ L+M, R, M. Thus for g = L+M+R and X = min(L(M+R),(L+M)R),
+
+    q⁶ ≤ X⁴ M³,       4X + M² ≤ g².
+
+The [weighted polynomial inequality](Optimize.lean) gives
+11¹¹ X⁸ M⁶ ≤ 6912(4X+M²)¹¹. The remainder factors as (3X−2M²)²
+times a polynomial with nonnegative coefficients. Since 6912·6424² ≤ 11¹¹,
+we get 6424 q⁶ ≤ g¹¹. This integer constant rounds down the real
+optimization threshold 6424.7747… for these two inequalities.
+
+Only the endpoint label N may be lost. Hence a subset of size s with g
+neighbors satisfies 6424(s−1)⁶ ≤ g¹¹. At any deficient Hall subset,
+g ≤ s−1, so (m−1)g ≤ (s−1)(g+m−s). Raising to the sixth power and
+using g ≤ g+m−s transfers the same constant to the padded Hall bound.
+
+The [earlier repo note](https://github.com/Svyable/erdos-650/tree/bfc8a771e4aab19f3aedba6b7496f86d72a370a4/research/f3-lemm-seventeen)
+suggested the asymptotic Katz–Tao transfer. The separate pool sizes,
+two-cut optimization and full Lean matching proof are the focus here.
+[Farnamfar](https://arxiv.org/abs/2611.19594) reports a stronger
+sum-difference exponent via entropy certificates. This proof uses the
+classical 11/6 exponent. The exact matching law and priority remain open.
+
+## Why the square-root constant improves
 
 Fix a Hall subset. Round x down to k and retain just the integers strictly
 between k and k+3N. Let g be the size of their neighborhood and L, M, R

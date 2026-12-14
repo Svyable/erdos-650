@@ -19,9 +19,12 @@ cp ../f3-twelve-extrema/Extremal.lean ../f3-twelve-actual/Regular.lean *.lean "$
 cd "$w"
 export LEAN_PATH="$w:${LEAN_PATH:-}"
 if grep -nE '\b(sorry|admit|axiom|native_decide|sorryAx|unsafe)\b' *.lean; then exit 1; fi
-mods=(Extremal Regular Sweep Statement Matching)
+mods=(Extremal Regular Sweep Statement Matching PathCount Projection Optimize Bands Power)
 names=(Erdos650Twelve.Sweep.{sweep,geometry_ten,regular_ten,window_ten}
-  Erdos650Twelve.nat_square_ten Erdos650Three.{neighborhood_ten,padded,good_ten,f3_square_ten})
+  Erdos650Twelve.nat_square_ten Erdos650Three.{neighborhood_ten,padded,good_ten,f3_square_ten}
+  ThreeCuts.{twins,paths,projection,optimize}
+  Erdos650Twelve.{band_projection,regular_projection,window_projection}
+  Erdos650Three.{neighborhood_power,power_deficit,good_power,f3_power,f3_both,million})
 for m in "${mods[@]}"; do
   lean -j2 -s65536 -DwarningAsError=true -o "$m.olean" "$m.lean" | tee -a log
 done

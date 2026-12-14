@@ -8,11 +8,13 @@ set_option warningAsError true
 namespace Erdos650Twelve
 
 /-- The integer cast follows the regular adapter in Regular.lean. -/
-theorem nat_square_ten (S G : Finset ℕ) (k N : ℕ)
+theorem nat_apply (P : ℕ → ℕ → Prop)
+    (bound : ∀ {S G : Finset ℤ} {k N : ℤ}, Erdos650Twelve.Window S G k N → P S.card G.card)
+    (S G : Finset ℕ) (k N : ℕ)
     (ha : ∀ a∈S, 0<a ∧ a≤N)
     (hG : ∀ z∈G, k<z ∧ z<k+3*N)
     (hclosed : ∀ a∈S, ∀ z : ℕ, k<z → z<k+3*N → a∣z → z∈G) :
-    10*S.card ≤ G.card^2 + 11 := by
+    P S.card G.card := by
   classical
   let cast : ℕ → ℤ := fun a => a
   have hinj : Function.Injective cast := by
@@ -48,8 +50,15 @@ theorem nat_square_ten (S G : Finset ℕ) (k N : ℕ)
         rw [ht]
         exact hd)
       exact Finset.mem_image.mpr ⟨t,hclosed b hb t hk hu hdt,ht⟩
-  have h := Sweep.window_ten hwin
+  have h := bound hwin
   rwa [hH,hT] at h
+
+theorem nat_square_ten (S G : Finset ℕ) (k N : ℕ)
+    (ha : ∀ a∈S, 0<a ∧ a≤N)
+    (hG : ∀ z∈G, k<z ∧ z<k+3*N)
+    (hclosed : ∀ a∈S, ∀ z : ℕ, k<z → z<k+3*N → a∣z → z∈G) :
+    10*S.card ≤ G.card^2 + 11 := by
+  exact nat_apply (fun s g => 10*s ≤ g^2 + 11) Sweep.window_ten S G k N ha hG hclosed
 
 #print axioms nat_square_ten
 end Erdos650Twelve
@@ -58,9 +67,12 @@ namespace Erdos650Three
 
 /-- Use the canonical real-window Hall transport of F3Nine.lean,
 with the uniform quadratic estimate on every subset. -/
-theorem neighborhood_ten (N : ℕ) (A : Finset ℕ) (hA : A⊆Finset.Icc 1 N)
+theorem neighborhood_apply (P : ℕ → ℕ → Prop)
+    (bound : ∀ {S G : Finset ℤ} {k N : ℤ}, Erdos650Twelve.Window S G k N → P S.card G.card)
+    (mono : ∀ s g j, g ≤ j → P s g → P s j)
+    (N : ℕ) (A : Finset ℕ) (hA : A⊆Finset.Icc 1 N)
     (x : ℝ) (hx : 1≤x) (S : Finset A) :
-    10*S.card ≤ (S.biUnion fun a => Neighbors N x a.val).card^2 + 11 := by
+    P S.card (S.biUnion fun a => Neighbors N x a.val).card := by
   classical
   let B := S.image Subtype.val
   let X := ⌊x⌋₊
@@ -80,7 +92,7 @@ theorem neighborhood_ten (N : ℕ) (A : Finset ℕ) (hA : A⊆Finset.Icc 1 N)
   have hcover : ∀ a∈B, ∀ b, X<b → b<X+3*N → a∣b → b∈G := by
     intro a ha b hb hb' hd
     exact Finset.mem_biUnion.mpr ⟨a,ha,Finset.mem_filter.mpr ⟨Finset.mem_Ioo.mpr ⟨hb,hb'⟩,hd⟩⟩
-  have hBG := Erdos650Twelve.nat_square_ten B G X N hB hG hcover
+  have hBG := Erdos650Twelve.nat_apply P bound B G X N hB hG hcover
   have hsub : G⊆S.biUnion (fun a => Neighbors N x a.val) := by
     intro b hb
     obtain ⟨a,ha,hba⟩ := Finset.mem_biUnion.mp hb
@@ -91,7 +103,13 @@ theorem neighborhood_ten (N : ℕ) (A : Finset ℕ) (hA : A⊆Finset.Icc 1 N)
     have hhi' : (b:ℝ)<(X:ℝ)+3*(N:ℝ) := by exact_mod_cast hhi
     exact Finset.mem_biUnion.mpr ⟨i,hi,mem_neighbors.mpr ⟨⟨by linarith,by linarith⟩,hdiv⟩⟩
   rw [hBcard] at hBG
-  exact hBG.trans (Nat.add_le_add_right (Nat.pow_le_pow_left (Finset.card_le_card hsub) 2) _)
+  exact mono _ _ _ (Finset.card_le_card hsub) hBG
+
+theorem neighborhood_ten (N : ℕ) (A : Finset ℕ) (hA : A⊆Finset.Icc 1 N)
+    (x : ℝ) (hx : 1≤x) (S : Finset A) :
+    10*S.card ≤ (S.biUnion fun a => Neighbors N x a.val).card^2 + 11 := by
+  exact neighborhood_apply (fun s g => 10*s ≤ g^2+11) Erdos650Twelve.Sweep.window_ten
+    (fun _ _ _ h e => e.trans (Nat.add_le_add_right (Nat.pow_le_pow_left h 2) _)) N A hA x hx S
 
 open Finset
 
@@ -184,7 +202,10 @@ theorem padded {A : Finset ℕ} {r : ℕ} (hr : r ≤ A.card) (T : A → Finset 
       rwa [← he,Nat.add_sub_cancel_left]
     exact False.elim ((mem_range.mp h).not_ge (high i))
 
-theorem good_ten {m r : ℕ} (hr : r ≤ m) (goal : (r-1)^2+11 < 10*m) : Good m r := by
+theorem good_apply {m r : ℕ} (hr : r ≤ m) (P : ℕ → ℕ → Prop)
+    (bound : ∀ {S G : Finset ℤ} {k N : ℤ}, Erdos650Twelve.Window S G k N → P S.card G.card)
+    (mono : ∀ s g j, g ≤ j → P s g → P s j)
+    (pay : ∀ {s g : ℕ}, s ≤ m → 0 < g → P s g → s ≤ g + (m-r)) : Good m r := by
   classical
   intro N A ha hc x hx
   subst m
@@ -194,8 +215,8 @@ theorem good_ten {m r : ℕ} (hr : r ≤ m) (goal : (r-1)^2+11 < 10*m) : Good m 
     · obtain ⟨v,hv⟩ := hs
       have hv' := mem_Icc.mp (ha v.property)
       obtain ⟨b,hb⟩ := pos_neighbors hv'.1 hv'.2 hx
-      exact deficit hr (by simpa using card_le_univ S)
-        (card_pos.mpr ⟨b,mem_biUnion.mpr ⟨v,hv,hb⟩⟩) (neighborhood_ten N A ha x hx S) goal
+      exact pay (by simpa using card_le_univ S)
+        (card_pos.mpr ⟨b,mem_biUnion.mpr ⟨v,hv,hb⟩⟩) (neighborhood_apply P bound mono N A ha x hx S)
     simp [not_nonempty_iff_eq_empty.mp hs]
   obtain ⟨a,b,hi,hj,he⟩ := padded hr _ h
   refine ⟨a,b,hi,hj,?_,?_,?_⟩
@@ -209,6 +230,11 @@ theorem good_ten {m r : ℕ} (hr : r ≤ m) (goal : (r-1)^2+11 < 10*m) : Good m 
     obtain ⟨v,hv,hh⟩ := he i
     rw [hv]
     exact (mem_neighbors.mp hh).2
+
+theorem good_ten {m r : ℕ} (hr : r ≤ m) (goal : (r-1)^2+11 < 10*m) : Good m r := by
+  exact good_apply hr (fun s g => 10*s ≤ g^2+11) Erdos650Twelve.Sweep.window_ten
+    (fun _ _ _ h e => e.trans (Nat.add_le_add_right (Nat.pow_le_pow_left h 2) _))
+    (fun hs hg e => deficit hr hs hg e goal)
 
 /-- Equivalently, f₃(m) is at least the ceiling of √(10m−11) for m ≥ 9. -/
 theorem f3_square_ten (m : ℕ) (hm : 9 ≤ m) : 10*m ≤ (f3 m)^2 + 11 := by
