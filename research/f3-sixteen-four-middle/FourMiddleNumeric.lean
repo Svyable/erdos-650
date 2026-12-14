@@ -114,7 +114,18 @@ theorem symmetric_555_rigidity {left middle right : Nat}
     Nat.mul_le_mul_right right hy
   omega
 
+/-- The symmetric sixteen-label profile has precisely zero numeric slack
+when a middle label has four multiples. Not an arithmetic-window witness. -/
+theorem symmetric_budget_sharp :
+    2 * (4 - 1) * (4 - 1) + 2 * 16 = 5 * (5 + 5) := by decide
+
+/-- A fifth middle multiple is impossible even as a numeric profile. -/
+theorem symmetric_budget_five_impossible :
+    ¬ (2 * (5 - 1) * (5 - 1) + 2 * 16 ≤ 5 * (5 + 5)) := by decide
+
 #print axioms Erdos650FourMiddle.middle_at_most_four
 #print axioms Erdos650FourMiddle.middle_at_most_three
 #print axioms Erdos650FourMiddle.four_middle_shapes
 #print axioms Erdos650FourMiddle.symmetric_555_rigidity
+#print axioms Erdos650FourMiddle.symmetric_budget_sharp
+#print axioms Erdos650FourMiddle.symmetric_budget_five_impossible
