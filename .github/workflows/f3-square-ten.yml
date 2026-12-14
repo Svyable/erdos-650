@@ -1,0 +1,45 @@
+name: Open 3N uniform matching bounds
+on:
+  push:
+    branches: ['research/f3-square-ten']
+  pull_request:
+    paths:
+      - 'research/f3-square-ten/**'
+      - 'research/f3-triangles/F3Nine.lean'
+      - 'research/f3-twelve-extrema/Extremal.lean'
+      - 'research/f3-twelve-actual/Regular.lean'
+      - '.github/workflows/f3-square-ten.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  certificates:
+    runs-on: ubuntu-latest
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: leanprover-community/mathlib4
+          ref: fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Install Lean 4.36.0
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.36.0
+      - name: Verify uniform matching bounds
+        working-directory: mathlib-pinned
+        run: |
+          set -euo pipefail
+          d=../research
+          mapfile -t imports < <(awk '/^import Mathlib[.]/{print $2}' "$d"/{f3-twelve-extrema/Extremal.lean,f3-twelve-actual/Regular.lean,f3-square-ten/*.lean} | sort -u)
+          lake exe cache get "${imports[@]}"
+          lake env bash "$d/f3-square-ten/check.sh"
