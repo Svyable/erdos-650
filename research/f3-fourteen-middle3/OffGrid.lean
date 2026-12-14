@@ -171,7 +171,7 @@ lemma ratio_mem (p : 0<a) (l : 3*a<N) (u : 3*N≤16*a)
     have cases : j=1 ∨ j=2 ∨ j=3 ∨ j=4 ∨ j=5 := by omega
     refine ⟨2*j,?_,by rw [Int.mul_assoc,← hj]⟩
     rcases cases with rfl|rfl|rfl|rfl|rfl <;> unfold ratios <;> split <;> try split
-    all_goals simp only [mem_insert,mem_singleton]; omega
+    all_goals first | decide | omega
   · obtain ⟨j,hj⟩ := ab
     rw [Int.mul_comm a j] at hj
     have lo : 5≤j := by
@@ -185,10 +185,10 @@ lemma ratio_mem (p : 0<a) (l : 3*a<N) (u : 3*N≤16*a)
     refine ⟨j,?_,hj⟩
     have cases : j=5 ∨ j=6 ∨ j=7 ∨ j=8 ∨ j=9 ∨ j=10 := by omega
     rcases cases with rfl|rfl|rfl|rfl|rfl|rfl <;> unfold ratios <;> split <;> try split
-    all_goals simp only [mem_insert,mem_singleton]; omega
+    all_goals first | decide | omega
 
 theorem Data.sparse (h : Data k N D A) (ha : a ∈ D)
-    (marks : A.card ≤ 15) (labels : A.card ≤ D.card) :
+    (marks : A.card ≤ 15) (labels : A.card ≤ D.card)
     (low : 3*a<N) : (part a A).card ≤ 9 := by
   by_contra! grid
   have sum : (part a A).card + (outside a A).card = A.card :=

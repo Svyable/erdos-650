@@ -187,7 +187,79 @@ theorem matching_sixteen (h : Coverage16) (k N : ℤ) (D : Marks)
       ∀ a : D, k < f a ∧ f a < k+3*N ∧ a.val ∣ f a := by
   exact matchingThrough (by decide) h k N D size bound
 
+/-- A label below 3N/10 cannot belong to any Hall-deficient subfamily
+of size at most sixteen. The deleted N is always above this cutoff. -/
+theorem deficit_large (size : D.card ≤ 16) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N)
+    (bad : (D.biUnion (Multiples k N)).card < D.card) :
+    ∀ a ∈ D, 3*N ≤ 10*a := by
+  let A := D.biUnion (Multiples k N)
+  change A.card < D.card at bad
+  have d : Data k N (D.erase N) A := by
+    refine ⟨fun a ha => bound a (mem_of_mem_erase ha),fun h => (notMem_erase _ _ h).elim,?_⟩
+    intro a ha z dvd lo hi
+    exact mem_biUnion.mpr ⟨a,mem_of_mem_erase ha,mem_filter.mpr ⟨mem_Ioo.mpr ⟨lo,hi⟩,dvd⟩⟩
+  have many : A.card ≤ (D.erase N).card := by
+    by_cases e : N ∈ D
+    · rw [card_erase_of_mem e]; omega
+    · rw [erase_eq_of_notMem e]; omega
+  intro a ha
+  by_cases e : a=N
+  · have := (bound a ha).1
+    omega
+  exact d.step_lower (mem_erase.mpr ⟨e,ha⟩) (by omega) many
+
+def CanMatch (k N : ℤ) (D : Marks) :=
+  ∃ f : D → ℤ, Function.Injective f ∧
+    ∀ a : D, k < f a ∧ f a < k+3*N ∧ a.val ∣ f a
+
+/-- Exact deletion at the same origin and scale. A new matching may
+reassign the large labels when the small labels are restored. -/
+theorem strip_small (k N : ℤ) (D : Marks) (size : D.card ≤ 16)
+    (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N) :
+    CanMatch k N D ↔ CanMatch k N (D.filter fun a => 3*N ≤ 10*a) := by
+  let G := D.filter fun a => 3*N ≤ 10*a
+  constructor
+  · rintro ⟨f,inj,hf⟩
+    let e : G → D := fun a => ⟨a.val,(mem_filter.mp a.property).1⟩
+    exact ⟨fun a => f (e a),fun _ _ t => Subtype.ext (congrArg Subtype.val (inj t)),
+      fun a => hf (e a)⟩
+  · intro h
+    change CanMatch k N G at h
+    obtain ⟨g,inj,hg⟩ := h
+    let t : D → Marks := fun a => Multiples k N a.val
+    have hall (U : Finset D) : U.card ≤ (U.biUnion t).card := by
+      let B := U.image Subtype.val
+      have sub : B ⊆ D := by
+        intro a ha
+        obtain ⟨b,_,rfl⟩ := mem_image.mp ha
+        exact b.property
+      have eq : B.biUnion (Multiples k N) = U.biUnion t := by
+        ext z
+        simp [B,t]
+      have card : B.card = U.card := card_image_of_injective _ Subtype.val_injective
+      by_contra! w
+      rw [←eq,←card] at w
+      have large := deficit_large ((card_le_card sub).trans size)
+        (fun a ha => bound a (sub ha)) w
+      let e : B → G := fun a => ⟨a.val,mem_filter.mpr ⟨sub a.property,large _ a.property⟩⟩
+      have le : B.card ≤ (B.biUnion (Multiples k N)).card := by
+        have hcard : B.attach.card = B.card := by simp
+        rw [← hcard]
+        apply card_le_card_of_injOn (fun a => g (e a))
+        · intro a _
+          obtain ⟨lo,hi,dvd⟩ := hg (e a)
+          exact mem_biUnion.mpr ⟨a.val,a.property,mem_filter.mpr ⟨mem_Ioo.mpr ⟨lo,hi⟩,dvd⟩⟩
+        · intro a _ b _ t'
+          exact Subtype.ext (congrArg Subtype.val (inj t'))
+      exact (not_lt_of_ge le) w
+    obtain ⟨f,fi,hf⟩ := (all_card_le_biUnion_card_iff_existsInjective' t).mp hall
+    refine ⟨f,fi,fun a => ?_⟩
+    obtain ⟨v,d⟩ := mem_filter.mp (hf a)
+    exact ⟨(mem_Ioo.mp v).1,(mem_Ioo.mp v).2,d⟩
+
 end PacketRanks
+#print axioms PacketRanks.deficit_large
+#print axioms PacketRanks.strip_small
 #print axioms PacketRanks.deficitThrough
 #print axioms PacketRanks.matchingThrough
 #print axioms PacketRanks.matching_sixteen
