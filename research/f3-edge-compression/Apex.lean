@@ -29,7 +29,7 @@ theorem good_of_coverage {r m : ℕ} (cover : Coverage r) (hm : r ≤ m) : Good 
   have inj : Function.Injective a := fun _ _ h => e.injective (Subtype.ext h)
   have ai : Function.Injective (fun i => (a i : ℤ)) := by
     intro i j h
-    exact inj (by exact_mod_cast h)
+    exact inj (Int.ofNat_inj.mp h)
   have bound (i) : 0 < (a i : ℤ) ∧ (a i : ℤ) ≤ (N : ℤ) := by
     have := mem_Icc.mp (hA (mem i))
     omega

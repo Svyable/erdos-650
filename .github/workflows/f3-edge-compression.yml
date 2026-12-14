@@ -29,10 +29,11 @@ jobs:
         working-directory: research/f3-crt-counterexample
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
           lake build GadgetUpward650
           cp ../f3-edge-compression/*.lean .
           export LEAN_PATH=".:$(lake env printenv LEAN_PATH)"
-          for m in Shrink GraphDeficit HallGraph Apex Peel; do
+          for m in Shrink GraphDeficit HallGraph Apex Peel GapThreshold; do
             ! grep -nE '\b(sorry|admit|native_decide|axiom)\b' "$m.lean" || exit 1
             lean -DwarningAsError=true -o "$m.olean" "$m.lean" | tee "$m.log"
             grep -q 'depends on axioms' "$m.log"
@@ -44,6 +45,7 @@ jobs:
                   raise SystemExit(group)
           PY
           done
-          for m in Shrink GraphDeficit HallGraph Apex Peel; do
+          for m in Shrink GraphDeficit HallGraph Apex Peel GapThreshold; do
+            echo "Replaying $m"
             leanchecker --fresh "$m"
           done
