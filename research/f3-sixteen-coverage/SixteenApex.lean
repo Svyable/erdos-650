@@ -34,10 +34,11 @@ theorem good_of_coverage (cover : PacketSixteen.Coverage) {m : ℕ} (hm : m ≤ 
     Good m m := by
   classical
   intro N A hA size x hx
-  let D : Finset ℤ := A.image (fun a => (a : ℤ))
+  let D : Finset ℤ := A.image (fun a : ℕ => (a : ℤ))
   have castInj : Function.Injective (fun a : ℕ => (a : ℤ)) := by
     intro a b h
-    exact_mod_cast h
+    change (a : ℤ) = (b : ℤ) at h
+    omega
   have ds : D.card = m := (card_image_of_injective _ castInj).trans size
   have bd (a : ℤ) (ha : a ∈ D) : 0 < a ∧ a ≤ (N : ℤ) := by
     obtain ⟨v,hv,rfl⟩ := mem_image.mp ha
@@ -69,6 +70,7 @@ theorem good_of_coverage (cover : PacketSixteen.Coverage) {m : ℕ} (hm : m ≤ 
   · intro i
     obtain ⟨v,hv,eq⟩ := mem_image.mp (e i).property
     change (e i).val.toNat ∈ A
+    change (v : ℤ) = (e i).val at eq
     rw [←eq,Int.toNat_natCast]
     exact hv
   · intro i
