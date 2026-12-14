@@ -64,11 +64,13 @@ jobs:
                  Path("FourMiddleActual.log").read_text())
           for name in ["Erdos650FourMiddleActual.symmetric_555_window",
                        "Erdos650FourMiddleActual.symmetric_555_cut_saturation",
+                       "Erdos650FourMiddleActual.three_peak_mod_four",
+                       "Erdos650FourMiddleActual.residue_peak_class",
                        "WindowBudget.Data.budget"]:
               m = re.search(rf"'{re.escape(name)}' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)", log)
               assert m, name
               axioms = {a.strip() for a in (m.group(1) or "").split(",") if a.strip()}
               assert axioms <= {"propext", "Classical.choice", "Quot.sound"}, (name, axioms)
           assert "sorryAx" not in log
-          print("ACTUAL_WINDOW_EXIT=0; 3 standard-axiom audits")
+          print("ACTUAL_WINDOW_EXIT=0; 5 standard-axiom audits")
           PY
