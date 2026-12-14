@@ -13,7 +13,7 @@ cd "$w"
 export LEAN_PATH="$w:$m/.lake/build/lib/lean"
 for d in "$m"/.lake/packages/*/.lake/build/lib/lean; do export LEAN_PATH="$LEAN_PATH:$d"; done
 if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' *.lean; then exit 1; fi
-mods=(WindowBudget PacketRanks PacketRules PacketClosure PacketWindow Charge Grid Wide Reduction PinnedDefinitions ThreePools ApexAdapter GadgetCRT FinalGadgets Apex)
+mods=(WindowBudget PacketRanks PacketRules PacketClosure PacketWindow Charge Grid Wide Reduction PinnedDefinitions ThreePools ApexAdapter GadgetCRT FinalGadgets Apex Barrier)
 failure=0
 for mod in "${mods[@]}"; do
   echo "Checking $mod"
@@ -23,8 +23,8 @@ test "$failure" = 0
 python3 - <<'PY'
 import pathlib,re
 log=pathlib.Path('audit.log').read_text()
-names=[l.split()[-1] for f in ['Grid','Charge','Wide','Reduction','Apex'] for l in pathlib.Path(f+'.lean').read_text().splitlines() if l.startswith('#print axioms')]
-assert len(names)>=8
+names=[l.split()[-1] for f in ['Barrier','Grid','Charge','Wide','Reduction','Apex'] for l in pathlib.Path(f+'.lean').read_text().splitlines() if l.startswith('#print axioms')]
+assert len(names)==20
 for name in names+['Erdos650Three.f3_seventeen_lt']:
     m=re.search("'"+re.escape(name)+r"' depends on axioms: \[([^\]]*)\]",log)
     assert m and set(m[1].split(', ')) <= {'propext','Classical.choice','Quot.sound'},name
