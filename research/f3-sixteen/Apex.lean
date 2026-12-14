@@ -10,10 +10,10 @@ theorem good_of_coverage (h : Coverage) {m : ℕ} (hm : m ≤ 16) : Good m m := 
   classical
   intro N A sub size x hx
   let k := ⌊x⌋₊
-  let D := A.image (fun a => (a : ℤ))
+  let D := A.image (fun a : ℕ => (a : ℤ))
   have card : D.card = m := by
     unfold D
-    rw [card_image_of_injective _ (by intro i j e; exact_mod_cast e),size]
+    rw [card_image_of_injective _ (Int.ofNat_injective),size]
   have bounds : ∀ a ∈ D, 0 < a ∧ a ≤ (N : ℤ) := by
     intro a ha
     obtain ⟨b,hb,rfl⟩ := mem_image.mp ha
