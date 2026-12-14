@@ -52,10 +52,11 @@ jobs:
           export LEAN_PATH="$w:$root/mathlib-pinned/.lake/build/lib/lean"
           for d in "$root"/mathlib-pinned/.lake/packages/*/.lake/build/lib/lean; do export LEAN_PATH="$LEAN_PATH:$d"; done
           if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' *.lean; then exit 1; fi
-          for m in WindowBudget PacketRanks PacketRules PacketClosure Window16 PacketSearchCert PacketPool PinnedDefinitions ThreePools ApexAdapter GadgetCRT FinalGadgets Threshold ThresholdReplay; do
+          for m in WindowBudget PacketRanks PacketRules PacketClosure Window16 PacketSearchCert PacketPool PinnedDefinitions ThreePools ApexAdapter GadgetCRT FinalGadgets Threshold ThresholdReplay FourthMiddleAdjacency; do
             elan run leanprover/lean4:v4.33.1 lean --trust=0 -DwarningAsError=true -o "$m.olean" "$m.lean" | tee "$m.log"
           done
           grep -F "'PacketRanks.assembled_first_failure' depends on axioms: [propext, Classical.choice, Quot.sound]" ThresholdReplay.log
+          grep -F "'PacketRanks.fourth_middle_adjacency' depends on axioms: [propext, Classical.choice, Quot.sound]" FourthMiddleAdjacency.log
           g++ -std=c++17 -O3 -Wall -Wextra -Werror "$root/research/f3-threshold17-certificate/gap15full.cpp" -o "$w/gap15"
           "$w/gap15" --controls
 
