@@ -1,0 +1,47 @@
+name: f3 edge compression
+on:
+  push:
+    paths:
+      - research/f3-edge-compression/**
+      - .github/workflows/f3-edge-compression.yml
+  pull_request:
+    paths:
+      - research/f3-edge-compression/**
+      - .github/workflows/f3-edge-compression.yml
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: research/f3-crt-counterexample
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Compile, audit and replay
+        working-directory: research/f3-crt-counterexample
+        run: |
+          set -euo pipefail
+          cp ../f3-edge-compression/*.lean .
+          export LEAN_PATH=".:$(lake env printenv LEAN_PATH)"
+          for m in Shrink GraphDeficit Apex; do
+            test -e "$m.lean" || continue
+            ! grep -nE '\b(sorry|admit|native_decide|axiom)\b' "$m.lean" || exit 1
+            lean -DwarningAsError=true -o "$m.olean" "$m.lean" | tee "$m.log"
+            grep -q 'depends on axioms' "$m.log"
+            python3 - "$m.log" <<'PY'
+          import re, sys
+          lines = open(sys.argv[1]).read()
+          for group in re.findall(r'depends on axioms: \[([^\]]*)\]',lines):
+              if set(group.split(', ')) - {'propext', 'Classical.choice', 'Quot.sound'}:
+                  raise SystemExit(group)
+          PY
+            leanchecker --fresh "$m"
+          done
