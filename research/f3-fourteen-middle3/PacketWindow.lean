@@ -93,11 +93,53 @@ theorem rankWindow (d : Data k N D A) (pos : D.Nonempty)
   · rw [xn]
     exact omitN
 
+/-- A comparison table for directed differences. All slots that matter
+are below n. Ties are two weak comparisons. -/
+def Table (n : ℕ) (S : Family) (r : ℕ → ℕ → ℕ → ℕ → Prop) : Prop :=
+  (∀ i < n, ∀ j < n, ∀ a < n, ∀ b < n, r i j a b ∨ r a b i j) ∧
+  (∀ i < n, ∀ j < n, ∀ a < n, ∀ b < n, ∀ c < n, ∀ d < n,
+    r i j a b → r a b c d → r i j c d) ∧
+  (∀ i < n, ∀ j < n, ∀ a < n, ∀ b < n, r i j a b ↔ r i a j b) ∧
+  (∀ i < n, ∀ j < n, ∀ a < n, ∀ b < n, ∀ c < n, ∀ d < n,
+    r i j a b → r j c b d → r i c a d ∧ (r a d i c → r a b i j ∧ r b d j c)) ∧
+  (∀ i < n, ∀ j < n, ∀ a < n, r a i a j ↔ i ≤ j) ∧
+  (∀ i t j, Extended S i t j → r i t t j ∧ r t j i t) ∧
+  (∀ b ∈ S, ∀ c ∈ S, r b.i b.u c.i c.u → r c.i c.u b.i b.u → b=c) ∧
+  (∀ b ∈ S, Long b → ∃ w < b.i, ∃ z < n, b.j < z ∧
+    r w b.i b.i b.u ∧ r b.i b.u w b.i ∧ r b.v b.j b.j z ∧ r b.j z b.v b.j)
+
+theorem Model.table {x : ℕ → ℤ} {S : Family} (h : Model x n L H strict S) :
+    Table n S (fun i j a b => x j - x i ≤ x b - x a) := by
+  refine ⟨?_,?_,?_,?_,?_,?_,?_,?_⟩
+  · intros;omega
+  · intros;omega
+  · intros;omega
+  · intros;omega
+  · intro i hi j hj a _
+    constructor
+    · intro u
+      by_contra! g
+      have := h.frame.increasing j i g hi
+      omega
+    · intro v
+      have := h.frame.le v hj
+      omega
+  · intro i t j p
+    have := h.ap p
+    omega
+  · intro b hb c hc e f
+    exact h.unique b hb c hc (by omega)
+  intro b hb g
+  obtain ⟨a,q⟩ := h.blocks b hb
+  obtain ⟨w,z,wi,jz,zn,l,r⟩ := q.extra g
+  obtain ⟨u,_,_,v⟩ := q.ap
+  exact ⟨w,wi,z,zn,jz,by omega,by omega,by omega,by omega⟩
+
 /-- A bounded, rank-only covering problem for all Hall sizes up to sixteen. -/
 def Coverage : Prop :=
   ∀ n L H : ℕ, n ≤ 15 → 0 < L → L < H → H < n →
     ∀ (strict : Bool) (S : Family), Search n L H strict (if strict then n else n+1) S →
-      Clash n S
+      Candidate n L H strict S → (∃ r, Table n S r) → Clash n S
 
 def Multiples (k N a : ℤ) : Marks := (Ioo k (k+3*N)).filter (fun z => a ∣ z)
 
@@ -106,7 +148,7 @@ allowing the ambient marked set to retain unused multiples. -/
 theorem deficit (size : D.card ≤ 16) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N)
     (bad : (D.biUnion (Multiples k N)).card < D.card) :
     ∃ n L H, n ≤ 15 ∧ 0 < L ∧ L < H ∧ H < n ∧
-      ∃ (s : Bool) (S : Family), Search n L H s (if s then n else n+1) S ∧ ¬ Clash n S := by
+      ∃ (s : Bool) (S : Family), Search n L H s (if s then n else n+1) S ∧ Candidate n L H s S ∧ (∃ r, Table n S r) ∧ ¬ Clash n S := by
   let A := D.biUnion (Multiples k N)
   let n := A.card
   change n < D.card at bad
@@ -124,9 +166,13 @@ theorem deficit (size : D.card ≤ 16) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N)
       (s = true → k+N ∈ A ∧ k+2*N ∈ A) by
     obtain ⟨s,E,d,p,sz,remN,anc⟩ := aux
     obtain ⟨x,L,H,r⟩ := rankWindow d p inside rfl small (by change n ≤ _; split_ifs at sz <;> omega) remN anc
-    obtain ⟨S,t,u⟩ := r.escape
+    obtain ⟨S,t,u⟩ := r.model
     rw [sz] at t
-    exact ⟨n,L,H,small,r.frame.sizes.1,r.frame.sizes.2.1,r.frame.sizes.2.2,s,S,t,u⟩
+    have c := u.candidate
+    have search : Search n L H s (if s then n else n+1) S :=
+      ⟨t,c.uniqueL,c.uniqueR,c.shape,fun _ _ _ _ _ _ a b =>
+        (c.order _ _ _ (.inl a) _ _ _ (.inl b)).1⟩
+    exact ⟨n,L,H,small,r.frame.sizes.1,r.frame.sizes.2.1,r.frame.sizes.2.2,s,S,search,c,⟨_,u.table⟩,u.noClash⟩
   by_cases exc : N ∈ B ∧ N ∣ k
   · have np := (bound N (sub exc.1)).1
     have an : k+N ∈ A ∧ k+2*N ∈ A :=
@@ -158,9 +204,9 @@ theorem matching_of_coverage (h : Coverage) (k N : ℤ) (D : Marks)
     have card : B.card = U.card := card_image_of_injective _ Subtype.val_injective
     by_contra! w
     rw [←eq,←card] at w
-    obtain ⟨n,L,H,hn,lp,lh,hr,s,S,r,c⟩ :=
+    obtain ⟨n,L,H,hn,lp,lh,hr,s,S,r,ca,tbl,c⟩ :=
       deficit ((card_le_card sub).trans size) (fun a ha => bound a (sub ha)) w
-    exact c (h n L H hn lp lh hr s S r)
+    exact c (h n L H hn lp lh hr s S r ca tbl)
   obtain ⟨f,inj,hf⟩ := (all_card_le_biUnion_card_iff_existsInjective' t).mp hall
   refine ⟨f,inj,fun a => ?_⟩
   obtain ⟨v,d⟩ := mem_filter.mp (hf a)
@@ -170,3 +216,4 @@ end PacketRanks
 #print axioms PacketRanks.rankWindow
 #print axioms PacketRanks.deficit
 #print axioms PacketRanks.matching_of_coverage
+#print axioms PacketRanks.Model.table
