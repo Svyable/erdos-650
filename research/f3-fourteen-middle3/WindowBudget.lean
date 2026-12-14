@@ -280,9 +280,8 @@ theorem Data.thirteen (h : Data k N D A) (ha : a ∈ D)
 /-- The first and last middle multiples are the two inner cut endpoints.
 Their distance gives exactly the three possible adjacency patterns.
 In the third case there is an extra mark on each outer side. -/
-theorem Data.adjacency (h : Data k N D A) (ha : a ∈ D)
-    (marks : (bandL k N A).card + (bandM k N A).card + (bandR k N A).card ≤ 13)
-    (labels : 13 ≤ D.card) :
+theorem Data.adjacencyOfSmall (h : Data k N D A) (ha : a ∈ D)
+    (small : (part a (bandM k N A)).card ≤ 3) :
     let u := (edge (k+N) a).2
     let v := (edge (k+2*N) a).1
     let Y := part a (bandM k N A)
@@ -317,7 +316,7 @@ theorem Data.adjacency (h : Data k N D A) (ha : a ∈ D)
       omega
   have hu : u ∈ Y := (mem _).mpr ⟨du,by omega,by omega⟩
   have hv : v ∈ Y := (mem _).mpr ⟨dv,by omega,by omega⟩
-  have cap : Y.card ≤ 3 := h.thirteen ha marks labels
+  have cap : Y.card ≤ 3 := small
   by_cases same : u=v
   · left
     refine ⟨same,?_⟩
@@ -360,6 +359,17 @@ theorem Data.adjacency (h : Data k N D A) (ha : a ∈ D)
     w.left _ (Int.dvd_sub du dv2) (by omega) (by omega),
     w.right _ (Int.dvd_add dv dv2) (by omega) (by omega)⟩)
 
+theorem Data.adjacency (h : Data k N D A) (ha : a ∈ D)
+    (marks : (bandL k N A).card + (bandM k N A).card + (bandR k N A).card ≤ 13)
+    (labels : 13 ≤ D.card) :
+    let u := (edge (k+N) a).2
+    let v := (edge (k+2*N) a).1
+    let Y := part a (bandM k N A)
+    (u=v ∧ Y={u}) ∨
+    (v=u+a ∧ Y={u,v}) ∨
+    (v=u+2*a ∧ Y={u,u+a,v} ∧ u-2*a ∈ bandL k N A ∧ v+2*a ∈ bandR k N A) :=
+  h.adjacencyOfSmall ha (h.thirteen ha marks labels)
+
 #print axioms WindowBudget.Data.adjacency
 
 lemma band_count (k N : ℤ) (A : Marks) :
@@ -378,6 +388,22 @@ lemma band_count (k N : ℤ) (A : Marks) :
   rw [← card_union_of_disjoint d,← card_union_of_disjoint e]
   apply card_le_card
   exact union_subset (union_subset (filter_subset _ _) (filter_subset _ _)) (filter_subset _ _)
+
+/-- A Hall failure with at most thirteen marks has at least as many
+active labels as marks, even after deleting the exceptional label. -/
+theorem Data.deficient (h : Data k N D A) (ha : a ∈ D) (marks : A.card ≤ 13)
+    (labels : A.card ≤ D.card) : (part a (bandM k N A)).card ≤ 3 := by
+  by_contra! bad
+  have z := h.budget ha 3 (by omega)
+  have cap : ∀ m t : Fin 14, m.val+t.val ≤ 13 → m.val*t.val < 18+2*(m.val+t.val) := by
+    decide
+  have := band_count k N A
+  have := cap ⟨(bandM k N A).card,by omega⟩
+    ⟨(bandL k N A).card+(bandR k N A).card,by omega⟩ (by dsimp; omega)
+  dsimp at this
+  omega
+
+#print axioms WindowBudget.Data.deficient
 
 /-- Direct size test requiring no profile data. -/
 theorem Data.small (h : Data k N D A) (ha : a ∈ D) (marks : A.card ≤ 13)
