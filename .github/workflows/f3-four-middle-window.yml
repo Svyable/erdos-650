@@ -1,0 +1,74 @@
+name: F3 sixteen-label actual-window rigidity
+on:
+  push:
+    paths:
+      - "research/f3-fourteen-middle3/FourMiddleActual.lean"
+      - ".github/workflows/f3-four-middle-window.yml"
+  pull_request:
+    paths:
+      - "research/f3-fourteen-middle3/FourMiddleActual.lean"
+      - ".github/workflows/f3-four-middle-window.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - name: Assert exact source head
+        run: |
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          echo "ACTUAL_WINDOW_HEAD=$HEAD_SHA"
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Install pinned Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+      - name: Fetch pinned Mathlib imports
+        working-directory: mathlib-pinned
+        run: |
+          lake exe cache get Mathlib.Data.Finset.Card Mathlib.Data.Finset.Prod Mathlib.Data.Finset.Max
+      - name: Audit real-window theorem and saturation
+        shell: bash
+        run: |
+          set -euo pipefail
+          m="$PWD/mathlib-pinned"
+          test "$(git -C "$m" rev-parse HEAD)" = 0df444a360eaa60ab8c11dca51a86af692955474
+          w=$(mktemp -d)
+          cp research/f3-fourteen-middle3/{WindowBudget,FourMiddleActual}.lean "$w/"
+          cd "$w"
+          export LEAN_PATH="$w:$m/.lake/build/lib/lean"
+          for d in "$m"/.lake/packages/*/.lake/build/lib/lean; do export LEAN_PATH="$LEAN_PATH:$d"; done
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' *.lean; then exit 1; fi
+          for mod in WindowBudget FourMiddleActual; do
+            elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true -o "$mod.olean" "$mod.lean" | tee "$mod.log"
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          log = (Path("WindowBudget.log").read_text() + "\n" +
+                 Path("FourMiddleActual.log").read_text())
+          for name in ["Erdos650FourMiddleActual.symmetric_555_window",
+                       "Erdos650FourMiddleActual.symmetric_555_cut_saturation",
+                       "WindowBudget.Data.budget"]:
+              m = re.search(rf"'{re.escape(name)}' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)", log)
+              assert m, name
+              axioms = {a.strip() for a in (m.group(1) or "").split(",") if a.strip()}
+              assert axioms <= {"propext", "Classical.choice", "Quot.sound"}, (name, axioms)
+          assert "sorryAx" not in log
+          print("ACTUAL_WINDOW_EXIT=0; 3 standard-axiom audits")
+          PY
