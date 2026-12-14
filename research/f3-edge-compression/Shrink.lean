@@ -21,11 +21,13 @@ private theorem code {V : Type} (s : Finset V) (b : ℕ → V → ℕ)
     obtain ⟨c,hc,he⟩ := ih
     refine ⟨fun t => 5 * c t + b t a, ?_, ?_⟩
     · intro t
+      change 5 * c t + b t a < 5 ^ (insert a s).card
       rw [card_insert_of_notMem ha, pow_succ]
       have := hb t a
       have := hc t
       omega
     · intro t u h i hi
+      change 5 * c t + b t a = 5 * c u + b u a at h
       have := hb t a
       have := hb u a
       rcases mem_insert.mp hi with rfl | hi
@@ -42,6 +44,7 @@ theorem reduce {V : Type} [Fintype V] (x : V → ℤ) (N : ℤ)
   let B := 5 ^ Fintype.card V
   have castB : (B : ℤ) = (5 : ℤ) ^ Fintype.card V := by simp [B]
   rw [← castB] at large
+  have nonneg : 0 ≤ (B : ℤ) := Int.natCast_nonneg _
   have pos : 0 < N := by omega
   let r (t : ℕ) (i : V) := ((t : ℤ) * x i) % N
   let b (t : ℕ) (i : V) := (5 * r t i / N).toNat
