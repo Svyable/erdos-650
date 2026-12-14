@@ -1,4 +1,4 @@
-import WindowBudget
+import OffGrid
 
 /-! Rank packets obtained from actual windows. All indices in a packet are
 zero-based. Each label keeps both triples, so matching is part of the data. -/
@@ -68,7 +68,7 @@ structure Ranked (k : ℤ) (D A : Marks) (x : ℕ → ℤ) (n L H : ℕ) (strict
   frame : Frame x n L H strict
   data : Data k (x n) D A
   labels : A.card ≤ D.card
-  marks : A.card ≤ 13
+  marks : A.card ≤ 15
   rank : ∀ z ∈ A, ∃ i, i < n ∧ x i = z-k
   removed : strict = true → x n ∉ D
 
@@ -108,7 +108,7 @@ theorem Ranked.block (h : Ranked k D A x n L H strict) (ha : a ∈ D) :
     have := lt e
     rw [eq] at ux
     omega
-  have adj := d.adjacencyOfSmall ha (d.deficient ha h.marks h.labels)
+  have adj := d.adjacencyOfSmall ha (d.at_most_three_of_fifteen ha h.marks h.labels)
   change (E.2 = F.1 ∧ _) ∨ (F.1 = E.2 + a ∧ _) ∨
     (F.1 = E.2 + 2*a ∧ _ = ({E.2,E.2+a,F.1} : Marks) ∧ _ ∧ _) at adj
   rcases adj with ⟨same,_⟩|⟨two,_⟩|⟨three,mid,pre,post⟩
