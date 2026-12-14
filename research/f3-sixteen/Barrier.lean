@@ -1,4 +1,4 @@
-import PacketClosure
+import Cut
 import Mathlib.Tactic
 
 /-! The fourteen-label gap-only coverage statement becomes false at sixteen. -/
@@ -110,38 +110,17 @@ theorem no_clash : ¬ Clash 15 S := by
     rw [distinct u hu v hv h] at ne
     exact ne rfl
 
-/-- The same family violates the window inequalities for every realization,
-including realizations unrelated to the displayed coordinates. -/
-theorem no_model (x : ℕ → ℤ) : ¬ Model x 15 5 10 false S := by
+/-- Just three of the sixteen blocks suffice to exclude every realization. -/
+theorem violates : ¬ Dominance S := by
   intro h
-  have slopes' (b : Block) (hb : b ∈ S) :
-      x b.i + x b.t = 2*x b.u ∧ x b.s + x b.j = 2*x b.v ∧ x b.u-x b.i ≤ x 15 := by
-    obtain ⟨a,r⟩ := h.blocks b hb
-    obtain ⟨_,_,_,_⟩ := r.ap
-    have := r.step.2.1
-    omega
-  have e0 := slopes' ⟨4,7,10,4,7,10⟩ (by decide +kernel)
-  have e1 := slopes' ⟨4,8,11,4,8,11⟩ (by decide +kernel)
-  have e2 := slopes' ⟨4,6,8,8,9,11⟩ (by decide +kernel)
-  have e3 := slopes' ⟨4,9,12,4,9,12⟩ (by decide +kernel)
-  have e4 := slopes' ⟨3,7,11,3,7,11⟩ (by decide +kernel)
-  have e5 := slopes' ⟨3,5,8,5,8,10⟩ (by decide +kernel)
-  have e6 := slopes' ⟨3,9,13,3,9,13⟩ (by decide +kernel)
-  have e7 := slopes' ⟨2,8,12,2,8,12⟩ (by decide +kernel)
-  have e8 := slopes' ⟨2,5,10,2,5,10⟩ (by decide +kernel)
-  have e9 := slopes' ⟨2,9,14,2,9,14⟩ (by decide +kernel)
-  have e10 := slopes' ⟨1,8,13,1,8,13⟩ (by decide +kernel)
-  have e11 := slopes' ⟨1,7,12,1,7,12⟩ (by decide +kernel)
-  have e12 := slopes' ⟨1,5,11,1,5,11⟩ (by decide +kernel)
-  have e13 := slopes' ⟨0,7,14,0,7,14⟩ (by decide +kernel)
-  have e14 := slopes' ⟨0,6,13,0,6,13⟩ (by decide +kernel)
-  have e15 := slopes' ⟨0,5,12,0,5,12⟩ (by decide +kernel)
-  have lo : x 4 ≤ x 15 := h.frame.cuts.1
-  have hi : 2*x 15 < x 10 := h.frame.cuts.2.2.2
-  dsimp only at e0 e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15
-  linarith
+  exact h ⟨4,8,11,4,8,11⟩ (by decide +kernel) ⟨3,5,8,5,8,10⟩ (by decide +kernel)
+    ⟨1,5,11,1,5,11⟩ (by decide +kernel) (by decide) (.inr ⟨le_rfl,le_rfl⟩)
+
+theorem no_model (x : ℕ → ℤ) : ¬ Model x 15 5 10 false S :=
+  fun h => violates h.dominance
 
 end PacketRanks.Barrier
+#print axioms PacketRanks.Barrier.violates
 #print axioms PacketRanks.Barrier.rank_search
 #print axioms PacketRanks.Barrier.no_clash
 #print axioms PacketRanks.Barrier.no_model

@@ -63,3 +63,20 @@ This is a counterexample only to the rank-only coverage strategy.
 
 Run the dedicated sixteen-layout workflow for the pinned dependency
 checkouts, fatal warnings, axiom checks and kernel replay.
+
+## Three-block rejection rule
+
+Let the first triple of p have ranks (i,u,t), and the second triple of q
+have ranks (s,v,j). If v≤u, then
+
+    x(t)−x(s) = x(j)−x(i) + 2(x(u)−x(v)) > N.
+
+Indeed x(i)≤N and x(j)>2N. No marked cut edge of any r can contain
+[s,t], since all steps are ≤N. This is Dominance. The barrier uses
+(4,8,11) and (5,8,10) to force x(11)−x(5)>N. The block (1,5,11)
+requires that very gap to be ≤N.
+
+CutCoverage is an alternative sufficient finite premise. It asks that
+every ordered candidate respecting Dominance has a gap clash. We do
+not know that these tests alone suffice. The more flexible Coverage
+preserves the integer variables for further linear cuts.

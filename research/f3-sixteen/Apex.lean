@@ -1,4 +1,5 @@
 import Reduction
+import Cut
 import FinalGadgets
 import Mathlib.Data.Fintype.EquivFin
 
@@ -69,6 +70,21 @@ theorem first_failure_of_coverage (h : Coverage) :
     (show m ∈ {r : ℕ | Good m r} from good_of_coverage h (by omega))
   omega
 
+/-- Finite certificate target with an extra metric cut rule.
+This is a sufficient criterion. Its truth remains to be tested. -/
+def CutCoverage : Prop :=
+  ∀ n L H : ℕ, n ≤ 15 → 0 < L → L < H → H < n →
+    ∀ (s : Bool) (S : Family), Search n L H s (if s then n else n+1) S →
+      Candidate n L H s S → Dominance S → AnchorCut L H s S → Clash n S
+
+theorem first_failure_of_cuts (h : CutCoverage) :
+    IsLeast {m : ℕ | f3 m < m} 17 := by
+  apply first_failure_of_coverage
+  intro n L H hn lp lh hr s S x layout
+  exact layout.survives.2 (h n L H hn lp lh hr s S layout.survives.1
+    layout.model.candidate layout.model.dominance layout.model.anchorCut)
+
 end PacketRanks.Sixteen
+#print axioms PacketRanks.Sixteen.first_failure_of_cuts
 #print axioms PacketRanks.Sixteen.good_of_coverage
 #print axioms PacketRanks.Sixteen.first_failure_of_coverage

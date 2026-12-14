@@ -93,7 +93,7 @@ theorem WideRanked.block (h : WideRanked k D A x n L H strict) (ha : a ∈ D) :
     have tv : t<v := f.reflect tn (by omega)
     obtain ⟨w,wn,wx⟩ := tr (-1) (by omega) (by omega)
     obtain ⟨z,zn,zx⟩ := tr 5 (by omega) (by omega)
-    have wi : w<i := f.reflect wn (by omega)
+    have wi : w < i := f.reflect wn (by omega)
     have jz : j<z := f.reflect jr (by omega)
     refine ⟨⟨i,u,t,t,v,j⟩,⟨⟨?_,st,?_,?_⟩,bound,fun z _ _ => tr z⟩,eq1⟩
     · exact ⟨il,lu,by dsimp; omega,vh,hj,jr,anchor,Or.inr (.inr ⟨ut,rfl,tv,by dsimp; omega,by dsimp; omega⟩)⟩
