@@ -33,9 +33,11 @@ lemma account (c : Cut N L M E) (a : ℤ) (S : Marks) (g : ℤ → ℤ)
 
 /-- Match the first two and last two multiples across the window.
 Each matched pair costs one extra cell per off-grid middle mark. -/
-theorem outer_loss (w : Window k N a L M R) (c : Cut N L M E) (d : Cut N M R F)
+theorem outer_loss_tight (w : Window k N a L M R) (c : Cut N L M E) (d : Cut N M R F)
     (inside : ∀ y ∈ M, k+N < y) (wide : 3*a < N) :
-    2*M.card ≤ 2*(part a M).card + (holes E a L M).card + (holes F a M R).card := by
+    2*M.card ≤ 2*(part a M).card + (holes E a L M).card + (holes F a M R).card ∧
+    (2*M.card = 2*(part a M).card + (holes E a L M).card + (holes F a M R).card →
+      ∀ e ∈ holes E a L M ∪ holes F a M R, (e.1 ≤ k+N ∧ a ∣ e.1) ∨ (k+N < e.1 ∧ a ∣ e.2)) := by
   have p := w.pos
   let x := (edge k a).2
   let z := (edge (k+3*N-1) a).1
@@ -88,11 +90,37 @@ theorem outer_loss (w : Window k N a L M R) (c : Cut N L M E) (d : Cut N M R F)
     have h' := inside j (mem_sdiff.mp hj).1
     unfold charge at eq
     split_ifs at eq <;> simp only [Prod.mk.injEq] at eq <;> omega
-  have h := (card_le_card (union_subset one two)).trans (card_union_le (holes E a L M) (holes F a M R))
+  have sub := union_subset one two
+  have h := card_le_card sub
+  have upper : T.card ≤ (holes E a L M).card + (holes F a M R).card := card_union_le _ _
   rw [card_union_of_disjoint dis,card_image_of_injOn (inj x (z-a) (by omega)),
     card_image_of_injOn (inj (x+a) z (by omega))] at h
   have sz : U.card + (part a M).card = M.card := card_sdiff_add_card_eq_card (filter_subset _ _)
-  omega
+  refine ⟨by omega,?_⟩
+  intro tight pair extra
+  change pair ∈ T at extra
+  have eq := eq_of_subset_of_card_le sub (by
+    rw [card_union_of_disjoint dis,card_image_of_injOn (inj x (z-a) (by omega)),
+      card_image_of_injOn (inj (x+a) z (by omega))]
+    omega)
+  rw [← eq] at extra
+  change a ∣ x at dx
+  have dx' := Int.dvd_add dx (dvd_refl a)
+  change a ∣ z at dz
+  have dz' := Int.dvd_sub dz (dvd_refl a)
+  rcases mem_union.mp extra with e|e <;>
+    obtain ⟨i,hi,rfl⟩ := mem_image.mp e <;>
+    have hli := inside i (mem_sdiff.mp hi).1 <;>
+    unfold charge <;> split_ifs
+  · exact Or.inl ⟨by dsimp; omega,dx⟩
+  · exact Or.inr ⟨hli,dz'⟩
+  · exact Or.inl ⟨by dsimp; omega,dx'⟩
+  · exact Or.inr ⟨hli,dz⟩
+
+theorem outer_loss (w : Window k N a L M R) (c : Cut N L M E) (d : Cut N M R F)
+    (inside : ∀ y ∈ M, k+N < y) (wide : 3*a < N) :
+    2*M.card ≤ 2*(part a M).card + (holes E a L M).card + (holes F a M R).card :=
+  (outer_loss_tight w c d inside wide).1
 
 lemma span (w : Window k N a L M R) (four : 4 ≤ (part a M).card) : 3*a < N := by
   by_contra! small
@@ -122,11 +150,14 @@ lemma span (w : Window k N a L M R) (four : 4 ≤ (part a M).card) : 3*a < N := 
   change 4 ≤ Y.card at four
   omega
 
-theorem reinforced (w : Window k N a L M R) (c : Cut N L M E) (d : Cut N M R F)
+theorem tight_budget (w : Window k N a L M R) (c : Cut N L M E) (d : Cut N M R F)
     (inside : ∀ y ∈ M, k+N < y) (four : 4 ≤ (part a M).card) :
-    10 + 2*M.card + E.card + F.card ≤ M.card*(L.card+R.card) := by
+    10 + 2*M.card + E.card + F.card ≤ M.card*(L.card+R.card) ∧
+    (10 + 2*M.card + E.card + F.card = M.card*(L.card+R.card) →
+      (part a L).card = 3 ∧ (part a R).card = 3 ∧
+      (∀ e ∈ holes E a L M ∪ holes F a M R, (e.1 ≤ k+N ∧ a ∣ e.1) ∨ (k+N < e.1 ∧ a ∣ e.2))) := by
   have ne : (part a M).Nonempty := card_pos.mp (by omega)
-  have loss := outer_loss w c d inside (span w four)
+  obtain ⟨loss,sat⟩ := outer_loss_tight w c d inside (span w four)
   obtain ⟨hx,hz,_⟩ := budgets w c d ne
   let u := (edge (k+N) a).2
   obtain ⟨_,lo,hi,_,du⟩ := across (k+N) a w.pos
@@ -140,7 +171,12 @@ theorem reinforced (w : Window k N a L M R) (c : Cut N L M E) (d : Cut N M R F)
   have m1 := Nat.mul_le_mul_left (part a L).card four
   have m2 := Nat.mul_le_mul_right (part a R).card four
   rw [Nat.mul_add, Nat.mul_comm M.card L.card]
-  omega
+  refine ⟨by omega,fun _ => ⟨by omega,by omega,sat (by omega)⟩⟩
+
+theorem reinforced (w : Window k N a L M R) (c : Cut N L M E) (d : Cut N M R F)
+    (inside : ∀ y ∈ M, k+N < y) (four : 4 ≤ (part a M).card) :
+    10 + 2*M.card + E.card + F.card ≤ M.card*(L.card+R.card) :=
+  (tight_budget w c d inside four).1
 
 theorem Data.outer_budget (h : Data k N D A) (ha : a ∈ D)
     (four : 4 ≤ (part a (bandM k N A)).card) :
@@ -173,7 +209,146 @@ theorem Data.fourteen (h : Data k N D A) (ha : a ∈ D) (marks : A.card ≤ 14)
   have := h.residual ha (by omega) labels bad
   omega
 
+
+/-- Equality would force all cross-residue cells at the two extreme
+middle multiples. Alternating reflections then strictly decrease a mark. -/
+theorem Data.tight_outer (h : Data k N D A) (ha : a ∈ D)
+    (four : 4 ≤ (part a (bandM k N A)).card)
+    (eq : 10 + 2*(bandM k N A).card + 2*D.card =
+      (bandM k N A).card * ((bandL k N A).card + (bandR k N A).card)) :
+    (bandL k N A).card = 3 ∧ (bandR k N A).card = 3 := by
+  let L := bandL k N A
+  let M := bandM k N A
+  let R := bandR k N A
+  let E := D.image (edge (k+N))
+  let F := D.image (edge (k+2*N))
+  obtain ⟨⟨c,hc⟩,d,hd⟩ := h.cuts
+  have w := h.window ha
+  have ap := w.pos
+  have wide := span w four
+  obtain ⟨xl,xr,sat⟩ := (tight_budget w c d
+    (fun _ hy => (mem_filter.mp hy).2.1) four).2 (by rw [hc,hd]; omega)
+  let u := (edge (k+N) a).2
+  let v := (edge (k+2*N) a).1
+  obtain ⟨_,lo,hi,_,du⟩ := across (k+N) a w.pos
+  obtain ⟨hi',lo',_,dv,_⟩ := across (k+2*N) a w.pos
+  have bu : k+N < u ∧ u ≤ k+N+a := ⟨lo,hi⟩
+  have bv : k+2*N-a < v ∧ v ≤ k+2*N := by
+    have e := gap_edge (k+2*N) a
+    unfold gap at e
+    unfold v
+    omega
+  change a ∣ u at du
+  change a ∣ v at dv
+  have hu : u ∈ M := (w.middle u du).mpr ⟨bu.1,by omega⟩
+  have hv : v ∈ M := (w.middle v dv).mpr ⟨by omega,bv.2⟩
+  let X := L \ part a L
+  let Z := R \ part a R
+  have up (x : ℤ) (hx : x ∈ X) : 2*v-x ∈ Z := by
+    obtain ⟨l,n⟩ := mem_sdiff.mp hx
+    have sl := (mem_filter.mp l).2.2
+    have nd : ¬a ∣ x := fun e => n (mem_filter.mpr ⟨l,e⟩)
+    have used : (x,v) ∈ E := by
+      by_contra absent
+      have hole : (x,v) ∈ holes E a L M := by
+        refine mem_sdiff.mpr ⟨mem_product.mpr ⟨l,hv⟩,fun e => ?_⟩
+        exact n (mem_product.mp ((mem_union.mp e).resolve_right absent)).1
+      rcases sat (x,v) (mem_union.mpr (.inl hole)) with h'|h'
+      · exact nd h'.2
+      · exact (not_lt_of_ge sl) h'.1
+    obtain ⟨b,hb,eb⟩ := mem_image.mp used
+    have g := gap_edge (k+N) b
+    rw [eb] at g
+    change v-x = b at g
+    have db := (across (k+N) b (h.bounds b hb).1).2.2.2.2
+    rw [eb] at db
+    change b ∣ v at db
+    have p := h.bounds b hb
+    have top : 2*v-x < k+3*N := by
+      by_contra! big
+      have bn : b = N := by omega
+      subst b
+      apply h.active hb
+      rw [show v = k+2*N by omega] at db
+      simpa using Int.dvd_sub db (Int.dvd_mul_left 2 N)
+    have div : b ∣ 2*v-x := by rw [show 2*v-x=v+b by omega]; exact Int.dvd_add db (dvd_refl b)
+    have r : 2*v-x ∈ R := (h.window hb).right _ div (by omega) top
+    refine mem_sdiff.mpr ⟨r,fun m => nd ?_⟩
+    have dup : a ∣ 2*v := by rw [two_mul]; exact Int.dvd_add dv dv
+    simpa using Int.dvd_sub dup (mem_filter.mp m).2
+  have down (z : ℤ) (hz : z ∈ Z) : 2*u-z ∈ X := by
+    obtain ⟨r,n⟩ := mem_sdiff.mp hz
+    have sr := (mem_filter.mp r).2.1
+    have nd : ¬a ∣ z := fun e => n (mem_filter.mpr ⟨r,e⟩)
+    have used : (u,z) ∈ F := by
+      by_contra absent
+      have hole : (u,z) ∈ holes F a M R := by
+        refine mem_sdiff.mpr ⟨mem_product.mpr ⟨hu,r⟩,fun e => ?_⟩
+        exact n (mem_product.mp ((mem_union.mp e).resolve_right absent)).2
+      rcases sat (u,z) (mem_union.mpr (.inr hole)) with h'|h'
+      · exact (not_lt_of_ge h'.1) bu.1
+      · exact nd h'.2
+    obtain ⟨b,hb,eb⟩ := mem_image.mp used
+    have g := gap_edge (k+2*N) b
+    rw [eb] at g
+    change z-u = b at g
+    have db := (across (k+2*N) b (h.bounds b hb).1).2.2.2.1
+    rw [eb] at db
+    change b ∣ u at db
+    have p := h.bounds b hb
+    have div : b ∣ 2*u-z := by rw [show 2*u-z=u-b by omega]; exact Int.dvd_sub db (dvd_refl b)
+    have l : 2*u-z ∈ L := (h.window hb).left _ div (by omega) (by omega)
+    refine mem_sdiff.mpr ⟨l,fun m => nd ?_⟩
+    have dup : a ∣ 2*u := by rw [two_mul]; exact Int.dvd_add du du
+    simpa using Int.dvd_sub dup (mem_filter.mp m).2
+  have nil : ¬ X.Nonempty := by
+    intro ne
+    have descent : X.min' ne ≤ 2*u-(2*v-X.min' ne) := min'_le X _ (down _ (up _ (min'_mem X ne)))
+    omega
+  have nil' : ¬ Z.Nonempty := fun ⟨z,hz⟩ => nil ⟨_,down z hz⟩
+  have sx : X.card + (part a L).card = L.card := card_sdiff_add_card_eq_card (filter_subset _ _)
+  have sz : Z.card + (part a R).card = R.card := card_sdiff_add_card_eq_card (filter_subset _ _)
+  have : ¬ 0 < X.card := fun e => nil (card_pos.mp e)
+  have : ¬ 0 < Z.card := fun e => nil' (card_pos.mp e)
+  change (part a L).card = 3 at xl
+  change (part a R).card = 3 at xr
+  change L.card = 3 ∧ R.card = 3
+  omega
+
+/-- Four middle multiples can only survive after deletion of the
+exceptional label, and then only with six or seven middle marks. -/
+theorem Data.only_aligned_counts (h : Data k N D A) (ha : a ∈ D) (marks : A.card ≤ 15)
+    (labels : A.card ≤ D.card) (four : 4 ≤ (part a (bandM k N A)).card) :
+    A.card = 15 ∧ D.card = 15 ∧
+      ((bandM k N A).card = 6 ∨ (bandM k N A).card = 7) := by
+  have h1 := h.outer_budget ha four
+  have h2 := band_count k N A
+  obtain ⟨sz,opts⟩ := h.residual ha marks labels four
+  have strict : 10 + 2*(bandM k N A).card + 2*D.card <
+      (bandM k N A).card * ((bandL k N A).card + (bandR k N A).card) := by
+    apply lt_of_le_of_ne h1
+    intro e
+    obtain ⟨l,r⟩ := h.tight_outer ha four e
+    rw [l,r] at e
+    omega
+  have cap : ∀ m t : Fin 16, m.val+t.val ≤ 15 →
+      40 + 2*m.val < m.val*t.val →
+      (m.val = 6 ∨ m.val = 7) ∧ m.val*t.val ≤ 42+2*m.val := by decide
+  have := cap ⟨(bandM k N A).card,by omega⟩
+    ⟨(bandL k N A).card+(bandR k N A).card,by omega⟩ (by dsimp; omega) (by dsimp; omega)
+  dsimp at this
+  omega
+
+theorem Data.regular_sixteen (h : Data k N D A) (ha : a ∈ D) (marks : A.card ≤ 15)
+    (labels : A.card < D.card) : (part a (bandM k N A)).card ≤ 3 := by
+  by_contra! bad
+  have := h.only_aligned_counts ha marks labels.le bad
+  omega
+
 end WindowBudget
+#print axioms WindowBudget.Data.tight_outer
+#print axioms WindowBudget.Data.only_aligned_counts
+#print axioms WindowBudget.Data.regular_sixteen
 #print axioms WindowBudget.outer_loss
 #print axioms WindowBudget.reinforced
 #print axioms WindowBudget.Data.outer_budget
