@@ -34,6 +34,6 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Fetch imports
         working-directory: mathlib
-        run: lake exe cache get Mathlib.Tactic Mathlib.Combinatorics.Hall.Finite Mathlib.Data.Nat.ChineseRemainder Mathlib.Data.Int.Interval Mathlib.Data.Finset.Sort Mathlib.Data.Fintype.EquivFin Mathlib.Algebra.Order.Archimedean.Real.Basic
+        run: lake exe cache get Mathlib.Data.Finset.Interval Mathlib.Order.Lattice.Nat Mathlib.Data.Int.ModEq Mathlib.Data.Nat.Factorial.Basic Mathlib.Tactic Mathlib.Combinatorics.Hall.Finite Mathlib.Data.Nat.ChineseRemainder Mathlib.Data.Int.Interval Mathlib.Data.Finset.Sort Mathlib.Data.Fintype.EquivFin Mathlib.Algebra.Order.Archimedean.Real.Basic
       - name: Kernel proof and axiom audit
         run: bash research/f3-sixteen/replay.sh
