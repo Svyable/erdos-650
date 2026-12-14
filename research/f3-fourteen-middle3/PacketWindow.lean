@@ -221,7 +221,7 @@ theorem strip_small (k N : ℤ) (D : Marks) (size : D.card ≤ 16)
   constructor
   · rintro ⟨f,inj,hf⟩
     let e : G → D := fun a => ⟨a.val,(mem_filter.mp a.property).1⟩
-    exact ⟨fun a => f (e a),fun _ _ t => Subtype.ext (congrArg Subtype.val (inj t)),
+    exact ⟨fun a => f (e a),fun _ _ t => Subtype.ext (congrArg (fun z : D => z.val) (inj t)),
       fun a => hf (e a)⟩
   · intro h
     change CanMatch k N G at h
@@ -250,14 +250,58 @@ theorem strip_small (k N : ℤ) (D : Marks) (size : D.card ≤ 16)
           obtain ⟨lo,hi,dvd⟩ := hg (e a)
           exact mem_biUnion.mpr ⟨a.val,a.property,mem_filter.mpr ⟨mem_Ioo.mpr ⟨lo,hi⟩,dvd⟩⟩
         · intro a _ b _ t'
-          exact Subtype.ext (congrArg Subtype.val (inj t'))
+          exact Subtype.ext (congrArg (fun z : G => z.val) (inj t'))
       exact (not_lt_of_ge le) w
     obtain ⟨f,fi,hf⟩ := (all_card_le_biUnion_card_iff_existsInjective' t).mp hall
     refine ⟨f,fi,fun a => ?_⟩
     obtain ⟨v,d⟩ := mem_filter.mp (hf a)
     exact ⟨(mem_Ioo.mp v).1,(mem_Ioo.mp v).2,d⟩
 
+/-- No profile needs enumeration unless both cut grids can hold the labels. -/
+def Room (n L H : ℕ) (s : Bool) : Prop :=
+  let q := if s then n else n+1
+  q ≤ L * (H-L-(if s then 1 else 0)) ∧ q ≤ (H-L)*(n-H)
+
+theorem Search.room {s : Bool} {S : Family}
+    (p : Search n L H s (if s then n else n+1) S) : Room n L H s := by
+  have left : S.card ≤ ((range L) ×ˢ (range (H-L-(if s then 1 else 0)))).card := by
+    apply card_le_card_of_injOn (fun b : Block => (b.i,b.u-L))
+    · intro b hb
+      obtain ⟨il,lu,uv,vh,_,_,st,_⟩ := p.shape b hb
+      refine mem_product.mpr ⟨mem_range.mpr il,mem_range.mpr ?_⟩
+      change b.u-L < H-L-(if s then 1 else 0)
+      split
+      · next es => have := st es; omega
+      · omega
+    · intro b hb d hd eq
+      have lu := (p.shape b hb).2.1
+      have ld := (p.shape d hd).2.1
+      change (b.i,b.u-L) = (d.i,d.u-L) at eq
+      obtain ⟨i,u⟩ := Prod.mk.inj eq
+      exact p.uniqueL b hb d hd i (by omega)
+  have right : S.card ≤ ((range (H-L)) ×ˢ (range (n-H))).card := by
+    apply card_le_card_of_injOn (fun b : Block => (b.v-L,b.j-H))
+    · intro b hb
+      obtain ⟨_,lu,uv,vh,hj,jn,_⟩ := p.shape b hb
+      exact mem_product.mpr ⟨mem_range.mpr (show b.v-L < H-L by omega),
+        mem_range.mpr (show b.j-H < n-H by omega)⟩
+    · intro b hb d hd eq
+      obtain ⟨_,lu,uv,_,hj,_⟩ := p.shape b hb
+      obtain ⟨_,lu',uv',_,hj',_⟩ := p.shape d hd
+      change (b.v-L,b.j-H) = (d.v-L,d.j-H) at eq
+      obtain ⟨v,j⟩ := Prod.mk.inj eq
+      exact p.uniqueR b hb d hd (by omega) (by omega)
+  rw [p.count,card_product,card_range,card_range] at left right
+  exact ⟨left,right⟩
+
+theorem coverage_room (h : ∀ n L H : ℕ, n ≤ 15 → 0 < L → L < H → H < n →
+    ∀ (s : Bool) (S : Family), Room n L H s →
+      Search n L H s (if s then n else n+1) S → Clash n S) : Coverage16 :=
+  fun n L H hn l m r s S p => h n L H hn l m r s S p.room p
+
 end PacketRanks
+#print axioms PacketRanks.Search.room
+#print axioms PacketRanks.coverage_room
 #print axioms PacketRanks.deficit_large
 #print axioms PacketRanks.strip_small
 #print axioms PacketRanks.deficitThrough
