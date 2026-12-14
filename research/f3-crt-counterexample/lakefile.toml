@@ -1,6 +1,6 @@
 name = "erdos650CRTCounterexample"
 version = "0.1.0"
-defaultTargets = ["FinalGadgets", "KitComparison", "GadgetUpward650", "HallCircuit", "OuterSlots"]
+defaultTargets = ["FinalGadgets", "KitComparison", "GadgetUpward650", "HallCircuit", "OuterSlots", "FirstFailure"]
 
 [leanOptions]
 warningAsError = true
@@ -69,3 +69,6 @@ name = "HallCircuit"
 
 [[lean_lib]]
 name = "OuterSlots"
+
+[[lean_lib]]
+name = "FirstFailure"
