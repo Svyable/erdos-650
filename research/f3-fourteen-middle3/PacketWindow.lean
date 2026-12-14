@@ -135,11 +135,84 @@ theorem Model.table {x : ℕ → ℤ} {S : Family} (h : Model x n L H strict S) 
   obtain ⟨u,_,_,v⟩ := q.ap
   exact ⟨w,wi,z,zn,jz,by omega,by omega,by omega,by omega⟩
 
+/-- A footprint contains all ranks reached by the label. An interior
+step cannot be skipped, even if no cut records that step. -/
+def Footprints (n : ℕ) (S : Family) (r : ℕ → ℕ → ℕ → ℕ → Prop) : Prop :=
+  ∀ b ∈ S, ∃ P : Finset ℕ, P ⊆ range n ∧ P.card ≤ 9 ∧ b.i ∈ P ∧
+    (∀ i ∈ P, ∀ j ∈ P, i < j → r b.i b.u i j) ∧
+    (∀ i ∈ P, ∀ j < n, r b.i b.u i j → ∃ t ∈ P, i < t ∧ t ≤ j ∧
+        r i t b.i b.u ∧ r b.i b.u i t) ∧
+    (∀ i ∈ P, ∀ j < n, r b.i b.u j i → ∃ t ∈ P, j ≤ t ∧ t < i ∧
+        r t i b.i b.u ∧ r b.i b.u t i)
+
+theorem Ranked.footprints {x : ℕ → ℤ} {S : Family} (h : Ranked k D A x n L H strict)
+    (o : ∀ b ∈ S, ∃ a ∈ D, Realizes x n L H strict a b ∧ a ∣ x b.i + k) :
+    Footprints n S (fun i j a b => x j - x i ≤ x b - x a) := by
+  intro b hb
+  obtain ⟨a,ha,u,dv⟩ := o b hb
+  have step := u.ap.1
+  have pos := u.step.1
+  have f := h.frame
+  have ends := f.ends
+  have sizes := f.sizes
+  have bounds (i : ℕ) (hi : i < n) : 0 < x i ∧ x i < 3*x n := by
+    have := f.le (Nat.zero_le i) hi
+    have := f.le (show i ≤ n-1 by omega) (by omega)
+    omega
+  let P := (range n).filter fun i => a ∣ x i + k
+  have sub : P ⊆ range n := filter_subset _ _
+  have small (i : ℕ) (hi : i ∈ P) := mem_range.mp (sub hi)
+  have cap : P.card ≤ 9 := by
+    let g := fun i : ℕ => x i + k
+    have inj : Set.InjOn g ↑P := by
+      intro i hi j hj eq
+      unfold g at eq
+      exact f.inject (small i hi) (small j hj) (by omega)
+    have inc : P.image g ⊆ part a A := by
+      intro z hz
+      obtain ⟨i,hi,rfl⟩ := mem_image.mp hz
+      have p : a ∣ g i := (mem_filter.mp hi).2
+      have := bounds i (small i hi)
+      exact mem_filter.mpr ⟨h.data.covers a ha _ p (by unfold g;omega) (by unfold g;omega),p⟩
+    rw [← card_image_of_injOn inj]
+    exact (card_le_card inc).trans (h.data.markCap ha h.marks h.labels)
+  have reach (y : ℤ) (d : a ∣ y) (l : k < y) (r : y < k+3*x n) :
+      ∃ t ∈ P, x t = y-k := by
+    obtain ⟨t,tr,tx⟩ := h.rank y (h.data.covers a ha y d l r)
+    exact ⟨t,mem_filter.mpr ⟨mem_range.mpr tr,by rw [tx,Int.sub_add_cancel];exact d⟩,tx⟩
+  have bi : b.i < n := u.shape.1.trans (sizes.2.1.trans sizes.2.2)
+  refine ⟨P,sub,cap,mem_filter.mpr ⟨mem_range.mpr bi,dv⟩,?_,?_,?_⟩
+  · intro i hi j hj ij
+    have lt := f.increasing i j ij (small j hj)
+    have d : a ∣ (x j+k)-(x i+k) := Int.dvd_sub (mem_filter.mp hj).2 (mem_filter.mp hi).2
+    have := Int.le_of_dvd (by omega : 0 < (x j+k)-(x i+k)) d
+    omega
+  · intro i hi j hj large
+    have := bounds i (small i hi)
+    have := bounds j hj
+    obtain ⟨t,ht,tx⟩ := reach (x i+k+a) (Int.dvd_add (mem_filter.mp hi).2 (dvd_refl a))
+      (by omega) (by omega)
+    have le : t ≤ j := by
+      by_contra! bad
+      have := f.increasing j t bad (small t ht)
+      omega
+    exact ⟨t,ht,f.reflect (small i hi) (by omega),le,by omega,by omega⟩
+  intro i hi j hj large
+  have := bounds i (small i hi)
+  have := bounds j hj
+  obtain ⟨t,ht,tx⟩ := reach (x i+k-a) (Int.dvd_sub (mem_filter.mp hi).2 (dvd_refl a))
+    (by omega) (by omega)
+  have le : j ≤ t := by
+    by_contra! bad
+    have := f.increasing t j bad hj
+    omega
+  exact ⟨t,ht,le,f.reflect (small t ht) (by omega),by omega,by omega⟩
+
 /-- A bounded, rank-only covering problem for all Hall sizes up to sixteen. -/
 def Coverage : Prop :=
   ∀ n L H : ℕ, n ≤ 15 → 0 < L → L < H → H < n →
     ∀ (strict : Bool) (S : Family), Search n L H strict (if strict then n else n+1) S →
-      Candidate n L H strict S → (∃ r, Table n S r) → Clash n S
+      Candidate n L H strict S → (∃ r, Table n S r ∧ Footprints n S r) → Clash n S
 
 def Multiples (k N a : ℤ) : Marks := (Ioo k (k+3*N)).filter (fun z => a ∣ z)
 
@@ -148,7 +221,7 @@ allowing the ambient marked set to retain unused multiples. -/
 theorem deficit (size : D.card ≤ 16) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N)
     (bad : (D.biUnion (Multiples k N)).card < D.card) :
     ∃ n L H, n ≤ 15 ∧ 0 < L ∧ L < H ∧ H < n ∧
-      ∃ (s : Bool) (S : Family), Search n L H s (if s then n else n+1) S ∧ Candidate n L H s S ∧ (∃ r, Table n S r) ∧ ¬ Clash n S := by
+      ∃ (s : Bool) (S : Family), Search n L H s (if s then n else n+1) S ∧ Candidate n L H s S ∧ (∃ r, Table n S r ∧ Footprints n S r) ∧ ¬ Clash n S := by
   let A := D.biUnion (Multiples k N)
   let n := A.card
   change n < D.card at bad
@@ -166,13 +239,13 @@ theorem deficit (size : D.card ≤ 16) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N)
       (s = true → k+N ∈ A ∧ k+2*N ∈ A) by
     obtain ⟨s,E,d,p,sz,remN,anc⟩ := aux
     obtain ⟨x,L,H,r⟩ := rankWindow d p inside rfl small (by change n ≤ _; split_ifs at sz <;> omega) remN anc
-    obtain ⟨S,t,u⟩ := r.model
+    obtain ⟨S,t,u,o⟩ := r.withOrigins
     rw [sz] at t
     have c := u.candidate
     have search : Search n L H s (if s then n else n+1) S :=
       ⟨t,c.uniqueL,c.uniqueR,c.shape,fun _ _ _ _ _ _ a b =>
         (c.order _ _ _ (.inl a) _ _ _ (.inl b)).1⟩
-    exact ⟨n,L,H,small,r.frame.sizes.1,r.frame.sizes.2.1,r.frame.sizes.2.2,s,S,search,c,⟨_,u.table⟩,u.noClash⟩
+    exact ⟨n,L,H,small,r.frame.sizes.1,r.frame.sizes.2.1,r.frame.sizes.2.2,s,S,search,c,⟨_,u.table,r.footprints o⟩,u.noClash⟩
   by_cases exc : N ∈ B ∧ N ∣ k
   · have np := (bound N (sub exc.1)).1
     have an : k+N ∈ A ∧ k+2*N ∈ A :=
@@ -217,3 +290,4 @@ end PacketRanks
 #print axioms PacketRanks.deficit
 #print axioms PacketRanks.matching_of_coverage
 #print axioms PacketRanks.Model.table
+#print axioms PacketRanks.Ranked.footprints

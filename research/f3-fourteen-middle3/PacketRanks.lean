@@ -72,8 +72,8 @@ structure Ranked (k : ℤ) (D A : Marks) (x : ℕ → ℤ) (n L H : ℕ) (strict
   rank : ∀ z ∈ A, ∃ i, i < n ∧ x i = z-k
   removed : strict = true → x n ∉ D
 
-theorem Ranked.block (h : Ranked k D A x n L H strict) (ha : a ∈ D) :
-    ∃ b, Realizes x n L H strict a b := by
+theorem Ranked.anchored (h : Ranked k D A x n L H strict) (ha : a ∈ D) :
+    ∃ b, Realizes x n L H strict a b ∧ a ∣ x b.i + k := by
   have f := h.frame
   obtain ⟨lp,lh,hh⟩ := f.sizes
   obtain ⟨cl,cu,cv,cj⟩ := f.cuts
@@ -108,17 +108,20 @@ theorem Ranked.block (h : Ranked k D A x n L H strict) (ha : a ∈ D) :
     have := lt e
     rw [eq] at ux
     omega
+  have first : a ∣ x i + k := by
+    rw [show x i+k=E.1 by omega]
+    exact (across (k+x n) a p).2.2.2.1
   have adj := d.adjacencyOfSmall ha (d.sixteen ha h.marks h.labels)
   change (E.2 = F.1 ∧ _) ∨ (F.1 = E.2 + a ∧ _) ∨
     (F.1 = E.2 + 2*a ∧ _ = ({E.2,E.2+a,F.1} : Marks) ∧ _ ∧ _) at adj
   rcases adj with ⟨same,_⟩|⟨two,_⟩|⟨three,mid,pre,post⟩
   · have uv : u=v := f.inject ur vr (by omega)
-    refine ⟨⟨i,u,j,i,v,j⟩,⟨?_,⟨p,q,lt⟩,?_,?_⟩⟩
+    refine ⟨⟨i,u,j,i,v,j⟩,⟨?_,⟨p,q,lt⟩,?_,?_⟩,first⟩
     · exact ⟨il,lu,uv.le,vh,hj,jr,anchor,Or.inl ⟨uv,rfl,rfl⟩⟩
     · dsimp only; omega
     · intro t; simp [Long] at t; omega
   · have uv : u<v := f.reflect ur (by omega)
-    refine ⟨⟨i,u,v,u,v,j⟩,⟨?_,⟨p,q,lt⟩,?_,?_⟩⟩
+    refine ⟨⟨i,u,v,u,v,j⟩,⟨?_,⟨p,q,lt⟩,?_,?_⟩,first⟩
     · exact ⟨il,lu,uv.le,vh,hj,jr,anchor,Or.inr (.inl ⟨uv,rfl,rfl⟩)⟩
     · dsimp only; omega
     · intro t; simp [Long] at t; omega
@@ -130,10 +133,15 @@ theorem Ranked.block (h : Ranked k D A x n L H strict) (ha : a ∈ D) :
     have jz : j < z := f.reflect jr (by omega)
     have ut : u < t := f.reflect ur (by omega)
     have tv : t < v := f.reflect tr (by omega)
-    refine ⟨⟨i,u,t,t,v,j⟩,⟨?_,⟨p,q,lt⟩,?_,?_⟩⟩
+    refine ⟨⟨i,u,t,t,v,j⟩,⟨?_,⟨p,q,lt⟩,?_,?_⟩,first⟩
     · exact ⟨il,lu,by dsimp; omega,vh,hj,jr,anchor,Or.inr (.inr ⟨ut,rfl,tv,by dsimp; omega,by dsimp; omega⟩)⟩
     · dsimp only; omega
     · exact fun _ => ⟨w,z,wi,jz,zr,by dsimp; omega,by dsimp; omega⟩
+
+theorem Ranked.block (h : Ranked k D A x n L H strict) (ha : a ∈ D) :
+    ∃ b, Realizes x n L H strict a b := by
+  obtain ⟨b,r,_⟩ := h.anchored ha
+  exact ⟨b,r⟩
 
 end PacketRanks
 #print axioms PacketRanks.Ranked.block

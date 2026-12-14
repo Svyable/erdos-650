@@ -171,22 +171,11 @@ private lemma topBound (h : Data k N D A) (p : 0 < a) (q : N < 6*a) :
   change T.card ≤ 2 ∧ (N < 4*a → T.card ≤ 1)
   omega
 
-theorem Data.sixteen (h : Data k N D A) (ha : a ∈ D) (marks : A.card ≤ 15)
-    (labels : A.card ≤ D.card) : (part a (bandM k N A)).card ≤ 3 := by
-  by_contra! bad
+/-- No label accounts for ten marks anywhere in the full window. -/
+theorem Data.markCap (h : Data k N D A) (ha : a ∈ D) (marks : A.card ≤ 15)
+    (labels : A.card ≤ D.card) : (part a A).card ≤ 9 := by
+  by_contra! total
   have p := (h.bounds a ha).1
-  obtain ⟨⟨c,_⟩,d,_⟩ := h.cuts
-  obtain ⟨l,r,_⟩ := budgets (h.window ha) c d (card_pos.mp (by omega))
-  have total : 10 ≤ (part a A).card := by
-    have bc := band_count k N (part a A)
-    have left : bandL k N (part a A) = part a (bandL k N A) := by
-      ext x; simp [bandL,part,and_assoc,and_comm,and_left_comm]
-    have mid : bandM k N (part a A) = part a (bandM k N A) := by
-      ext x; simp [bandM,part,and_assoc,and_comm,and_left_comm]
-    have right : bandR k N (part a A) = part a (bandR k N A) := by
-      ext x; simp [bandR,part,and_assoc,and_comm]
-    rw [left,mid,right] at bc
-    omega
   let T := A \ part a A
   have size : T.card + (part a A).card = A.card :=
     card_sdiff_add_card_eq_card (filter_subset _ _)
@@ -236,5 +225,31 @@ theorem Data.sixteen (h : Data k N D A) (ha : a ∈ D) (marks : A.card ≤ 15)
   have f := Nat.mul_le_mul_left T.card (show T.card ≤ 4 by omega)
   omega
 
+theorem Data.stride (h : Data k N D A) (ha : a ∈ D) (marks : A.card ≤ 15)
+    (labels : A.card ≤ D.card) : 3*N ≤ 10*a := by
+  by_contra! sm
+  have := mass h ha 10 sm
+  have := h.markCap ha marks labels
+  omega
+
+theorem Data.sixteen (h : Data k N D A) (ha : a ∈ D) (marks : A.card ≤ 15)
+    (labels : A.card ≤ D.card) : (part a (bandM k N A)).card ≤ 3 := by
+  by_contra! bad
+  obtain ⟨⟨c,_⟩,d,_⟩ := h.cuts
+  obtain ⟨l,r,_⟩ := budgets (h.window ha) c d (card_pos.mp (by omega))
+  have total : 10 ≤ (part a A).card := by
+    have bc := band_count k N (part a A)
+    have left : bandL k N (part a A) = part a (bandL k N A) := by
+      ext x; simp [bandL,part,and_assoc,and_comm,and_left_comm]
+    have mid : bandM k N (part a A) = part a (bandM k N A) := by
+      ext x; simp [bandM,part,and_assoc,and_comm,and_left_comm]
+    have right : bandR k N (part a A) = part a (bandR k N A) := by
+      ext x; simp [bandR,part,and_assoc,and_comm]
+    rw [left,mid,right] at bc
+    omega
+  exact (h.markCap ha marks labels).not_gt total
+
 end WindowBudget
+#print axioms WindowBudget.Data.markCap
+#print axioms WindowBudget.Data.stride
 #print axioms WindowBudget.Data.sixteen

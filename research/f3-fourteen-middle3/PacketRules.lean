@@ -47,24 +47,34 @@ structure Model (x : ℕ → ℤ) (n L H : ℕ) (strict : Bool) (S : Family) : P
 
 variable {x : ℕ → ℤ} {n L H : ℕ} {strict : Bool} {S : Family} {k : ℤ} {D A : Marks}
 
-theorem Ranked.model (h : Ranked k D A x n L H strict) :
-    ∃ S : Family, S.card = D.card ∧ Model x n L H strict S := by
+theorem Ranked.withOrigins (h : Ranked k D A x n L H strict) :
+    ∃ S : Family, S.card = D.card ∧ Model x n L H strict S ∧
+      ∀ b ∈ S, ∃ a ∈ D, Realizes x n L H strict a b ∧ a ∣ x b.i + k := by
   classical
-  choose f hf using fun a : {a // a ∈ D} => h.block a.property
+  choose f hf using fun a : {a // a ∈ D} => h.anchored a.property
   have inj : Function.Injective f := by
     intro a b t
-    have q := (hf a).ap.1
-    rw [t,(hf b).ap.1] at q
+    have q := (hf a).1.ap.1
+    rw [t,(hf b).1.ap.1] at q
     exact Subtype.ext q.symm
-  refine ⟨D.attach.image f,by rw [card_image_of_injective _ inj,card_attach],h.frame,?_,?_⟩
+  refine ⟨D.attach.image f,by rw [card_image_of_injective _ inj,card_attach],⟨h.frame,?_,?_⟩,?_⟩
   · intro b hb
     obtain ⟨a,_,rfl⟩ := mem_image.mp hb
-    exact ⟨_,hf a⟩
+    exact ⟨_,(hf a).1⟩
   · intro b hb d hd t
     obtain ⟨a,_,rfl⟩ := mem_image.mp hb
     obtain ⟨c,_,rfl⟩ := mem_image.mp hd
-    rw [(hf a).ap.1,(hf c).ap.1] at t
+    rw [(hf a).1.ap.1,(hf c).1.ap.1] at t
     exact congrArg f (Subtype.ext t)
+
+  · intro b hb
+    obtain ⟨a,_,rfl⟩ := mem_image.mp hb
+    exact ⟨a.val,a.property,hf a⟩
+
+theorem Ranked.model (h : Ranked k D A x n L H strict) :
+    ∃ S : Family, S.card = D.card ∧ Model x n L H strict S := by
+  obtain ⟨S,c,m,_⟩ := h.withOrigins
+  exact ⟨S,c,m⟩
 
 lemma Model.ap (h : Model x n L H strict S) {i t j : ℕ} (p : Extended S i t j) :
     i < t ∧ t < j ∧ j < n ∧ x i+x j = 2*x t := by

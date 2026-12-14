@@ -13,7 +13,7 @@ set_option maxHeartbeats 1000000
 
 theorem good_of_coverage (cov : Coverage) {m : ℕ} (size : m ≤ 16) : Good m m := by
   intro N A sub count x hx
-  let D := A.image (fun a => (a : ℤ))
+  let D := A.image (fun a : ℕ => (a : ℤ))
   have dc : D.card = m := (card_image_of_injective _ Nat.cast_injective).trans count
   have bd (a : ℤ) (ha : a ∈ D) : 0 < a ∧ a ≤ (N : ℤ) := by
     obtain ⟨b,hb,rfl⟩ := mem_image.mp ha
@@ -31,6 +31,7 @@ theorem good_of_coverage (cov : Coverage) {m : ℕ} (size : m ≤ 16) : Good m m
   refine ⟨fun i => (e i).val,fun i => (f (idx i)).toNat,
     Subtype.val_injective.comp e.injective,?_,fun i => (e i).property,?_,?_⟩
   · intro i j h
+    change (f (idx i)).toNat = (f (idx j)).toNat at h
     have equal : f (idx i) = f (idx j) := by rw [← cast i,← cast j,h]
     have t : ((e i).val : ℤ) = ((e j).val : ℤ) := congrArg Subtype.val (inj equal)
     exact e.injective (Subtype.ext (by exact_mod_cast t))
