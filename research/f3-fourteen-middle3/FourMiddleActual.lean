@@ -14,6 +14,55 @@ open WindowBudget Finset
 
 variable {k N a : ℤ} {D A : Marks}
 
+/-- Counting one residue class modulo four: a distinguished group of
+three contributions cannot be matched by at most two singletons and
+arbitrary groups of four unless the other side also has a group of
+three. This is a finite integer-coefficient theorem, not a statement
+that the two arithmetic cuts have already been matched by residue. -/
+theorem three_peak_mod_four (lu lv ru rv e y z : ℕ)
+    (he : e ≤ 1) (hy : y ≤ 1) (hz : z ≤ 1)
+    (hcount : 4*lu + 4*lv + 3 = 4*ru + 4*rv + 3*e + y + z) :
+    e = 1 := by
+  omega
+
+/-- Abstract multiplicity-count obstruction for a distinguished residue:
+the three-count peak on both sides must occur in the same class.
+The ten abstract slots are not assumed to come from a real window. -/
+def hit {α : Type*} [DecidableEq α] (r v : α) : ℕ :=
+  if r = v then 1 else 0
+
+theorem residue_peak_class {α : Type*} [DecidableEq α]
+    (r u v s t p q partner w z : α)
+    (hp : r ≠ p) (hq : r ≠ q)
+    (hcount :
+      4*hit r u + 4*hit r v + 3 + hit r p + hit r q =
+      4*hit r s + 4*hit r t + 3*hit r partner +
+        hit r w + hit r z) :
+    r = partner := by
+  have ep : hit r p = 0 := by simp [hit, hp]
+  have eq : hit r q = 0 := by simp [hit, hq]
+  have he : hit r partner ≤ 1 := by
+    unfold hit
+    split_ifs <;> omega
+  have hw : hit r w ≤ 1 := by
+    unfold hit
+    split_ifs <;> omega
+  have hz : hit r z ≤ 1 := by
+    unfold hit
+    split_ifs <;> omega
+  have hc : 4*hit r u + 4*hit r v + 3 =
+      4*hit r s + 4*hit r t + 3*hit r partner +
+        hit r w + hit r z := by
+    simpa only [ep, eq, Nat.add_zero] using hcount
+  have hh := three_peak_mod_four
+    (hit r u) (hit r v) (hit r s) (hit r t)
+    (hit r partner) (hit r w) (hit r z) he hw hz hc
+  by_cases h : r = partner
+  · exact h
+  · have : hit r partner = 0 := by simp [hit, h]
+    omega
+
+
 /-- For a genuine 16-active-label three-band window with exactly five
 marks in each band, any label having four middle multiples must have
 exactly three left and three right multiples. The two missing-cell
@@ -85,3 +134,6 @@ end Erdos650FourMiddleActual
 
 #print axioms Erdos650FourMiddleActual.symmetric_555_window
 #print axioms Erdos650FourMiddleActual.symmetric_555_cut_saturation
+
+#print axioms Erdos650FourMiddleActual.three_peak_mod_four
+#print axioms Erdos650FourMiddleActual.residue_peak_class
