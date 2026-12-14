@@ -40,7 +40,7 @@ private lemma boundary (x : ℕ → ℤ) (inc : ∀ i j, i < j → j < n → x i
 
 theorem rankWindow (d : Data k N D A) (pos : D.Nonempty)
     (inside : A ⊆ Ioo k (k+3*N)) (size : A.card = n)
-    (small : n ≤ 13) (many : n ≤ D.card)
+    (small : n ≤ 15) (many : n ≤ D.card)
     (omitN : strict = true → N ∉ D)
     (anchor : strict = true → k+N ∈ A ∧ k+2*N ∈ A) :
     ∃ x L H, Ranked k D A x n L H strict := by
@@ -93,9 +93,9 @@ theorem rankWindow (d : Data k N D A) (pos : D.Nonempty)
   · rw [xn]
     exact omitN
 
-/-- A bounded, rank-only covering problem for all Hall sizes up to fourteen. -/
+/-- A bounded, rank-only covering problem for all Hall sizes up to sixteen. -/
 def Coverage : Prop :=
-  ∀ n L H : ℕ, n ≤ 13 → 0 < L → L < H → H < n →
+  ∀ n L H : ℕ, n ≤ 15 → 0 < L → L < H → H < n →
     ∀ (strict : Bool) (S : Family), Search n L H strict (if strict then n else n+1) S →
       Clash n S
 
@@ -103,14 +103,14 @@ def Multiples (k N a : ℤ) : Marks := (Ioo k (k+3*N)).filter (fun z => a ∣ z)
 
 /-- Any deficit contains one with exactly one more label than marks,
 allowing the ambient marked set to retain unused multiples. -/
-theorem deficit (size : D.card ≤ 14) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N)
+theorem deficit (size : D.card ≤ 16) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N)
     (bad : (D.biUnion (Multiples k N)).card < D.card) :
-    ∃ n L H, n ≤ 13 ∧ 0 < L ∧ L < H ∧ H < n ∧
+    ∃ n L H, n ≤ 15 ∧ 0 < L ∧ L < H ∧ H < n ∧
       ∃ (s : Bool) (S : Family), Search n L H s (if s then n else n+1) S ∧ ¬ Clash n S := by
   let A := D.biUnion (Multiples k N)
   let n := A.card
   change n < D.card at bad
-  have small : n ≤ 13 := by omega
+  have small : n ≤ 15 := by omega
   have inside : A ⊆ Ioo k (k+3*N) := by
     intro z hz
     obtain ⟨a,_,ha⟩ := mem_biUnion.mp hz
@@ -142,7 +142,7 @@ theorem deficit (size : D.card ≤ 14) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N)
       card_pos.mp (by omega),sizeB,by simp,by simp⟩
 
 theorem matching_of_coverage (h : Coverage) (k N : ℤ) (D : Marks)
-    (size : D.card ≤ 14) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N) :
+    (size : D.card ≤ 16) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N) :
     ∃ f : D → ℤ, Function.Injective f ∧
       ∀ a : D, k < f a ∧ f a < k+3*N ∧ a.val ∣ f a := by
   let t : D → Marks := fun a => Multiples k N a.val
