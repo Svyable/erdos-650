@@ -44,7 +44,19 @@ The sole remaining bound asks if that count is always at most n.
   contradict the already-proved seventeen-label failure if the same
   universal test passed one size higher.
 
-At n = 15 the cap is 152,587,890,625. This is a finiteness theorem.
+## Two recoverable midpoints
+
+The sharper test is `ShortTest 16` in `Midpoints.lean`. In any model,
+deleting an arbitrary vertex leaves a three-term progression. Otherwise
+every distinguished gap is either N or a distance to that vertex, giving
+at most n lengths. Apply this twice, forbidding the first midpoint on
+the second application. Code the other n−2 vertices normally. Recover
+the second midpoint, then the first. A single parity bit for each sum
+of endpoint quotients ensures its difference between two matching codes
+is even. The midpoint error is the average of the two endpoint errors.
+
+The bound becomes 20·5^(n−2). At n = 15 the cap falls from
+152,587,890,625 to 24,414,062,500, a reduction of 84 percent. This is a finiteness theorem.
 Exhaustively scanning that coordinate cube is impractical. A useful
 certificate should group placements by comparisons of pair sums. The
 edge checker at fixed coordinates is executable via `ThreeEdge.gaps`.
@@ -56,8 +68,8 @@ still require a common divisibility origin to refute the original target.
 The workflow in `.github/workflows/f3-edge-compression.yml` uses the
 existing CRT package with Lean 4.33.1 and its locked dependencies. It
 builds the imported seventeen-label theorem, checks the new modules
-with warnings fatal, audits printed axioms and runs leanchecker with
-fresh replay. The exact statement uses `Erdos650Three.f3`.
+with warnings fatal, audits printed axioms and runs a pinned Lean4Lean
+checkout over the new modules and the CRT import chain, assuming Mathlib. The exact statement uses `Erdos650Three.f3`.
 
 The distinction between interval multipliers below 3 and the endpoint
 3 appears in [van Doorn, Li and Tang, introduction](https://arxiv.org/abs/2603.28636).

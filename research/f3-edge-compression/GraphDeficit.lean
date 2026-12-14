@@ -26,7 +26,7 @@ private def val (N : ℤ) (x : Fin n → ℤ) : Fin n ⊕ ℤ → ℤ
   | .inl i => x i
   | .inr k => k*N
 
-private theorem move {N M : ℤ} {x y : Fin n → ℤ} {G : Graph n}
+theorem move {N M : ℤ} {x y : Fin n → ℤ} {G : Graph n}
     (h : Model G N x) (mp : 0 < M) (mn : M < N)
     (err : ∀ i, -M < 4 * (N * y i - M * x i) ∧ 4 * (N * y i - M * x i) < M) :
     Model G M y := by

@@ -10,7 +10,7 @@ set_option autoImplicit false
 namespace ThreeEdge
 open Finset
 
-private theorem code {V : Type} (s : Finset V) (b : ℕ → V → ℕ)
+theorem code {V : Type} (s : Finset V) (b : ℕ → V → ℕ)
     (hb : ∀ t i, b t i < 5) :
     ∃ c : ℕ → ℕ, (∀ t, c t < 5 ^ s.card) ∧
       ∀ t u, c t = c u → ∀ i ∈ s, b t i = b u i := by
