@@ -23,4 +23,4 @@ jobs:
       - run: |
           MATHLIB_NO_CACHE_ON_UPDATE=1 lake update
           lake exe cache get Mathlib.Combinatorics.Hall.Finite Mathlib.Data.Finset.Prod
-          lake env bash verify.sh
+          lake env bash verify.sh --mathlib

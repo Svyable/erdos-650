@@ -1,9 +1,31 @@
 # First failure in the open 3N window
 
-Partial proof development. No assertion of any new value of f3. Run
+Partial proof development. No assertion of any new value of f3. Run `bash verify.sh` with Lean 4.36.0 for the checked standard-library files.
+For the additional unverified Mathlib development run
 `MATHLIB_NO_CACHE_ON_UPDATE=1 lake update`, then
 `lake exe cache get Mathlib.Combinatorics.Hall.Finite Mathlib.Data.Finset.Prod`
-and `lake env bash verify.sh` from this directory with Lean 4.36.0.
+and `lake env bash verify.sh --mathlib` from this directory with Lean 4.36.0.
+
+## Checked scope
+
+Core.lean proves FirstFailure.core from a deficient cover of a list of
+distinct labels. It gives a minimal subset with a duplicate-free covering
+list of exactly one fewer mark, every mark shared by distinct labels.
+This includes minimality against any covering list on a proper subfamily.
+It starts after the application of Hall’s theorem.
+
+Slots.lean proves FirstFailure.slots_empty for all 36 distinct profiles
+selected by Coverage.excluded. The model takes two lists of strict marks,
+a duplicate-free edge list with the prescribed count, endpoint bands,
+the step bound, and reflection at the boundary row. The two lists may
+even contain duplicates. The proof covers edges twice, once by the
+available middle marks and once by the reflected left marks, and uses the
+smaller bound. Edges.lean proves local integer lattice facts. The
+translation into these list hypotheses remains separate.
+
+These files were checked individually on Lean 4.36.0 with only standard
+axioms. Hall.lean, Window.lean, Aligned.lean and Certificates.lean are
+additional Mathlib drafts without a completed local replay.
 
 ## Hall reduction
 
@@ -12,7 +34,7 @@ Each interior integer of the new window is still interior to the original.
 Choose a counterexample with the fewest labels, then shrink N to the
 largest step, keeping the origin. Failure persists. Give each label the
 finite menu of positive offsets below 3N hitting its multiples.
-Hall.hall_core (namespace FirstFailure) obtains a minimal deficient subset
+The draft hall_core (namespace FirstFailure) obtains a minimal deficient subset
 for any failed finite menu system. It must contain every label in this
 minimal example. Deleting any one label leaves at least q−1 marks, so the
 full union has exactly q−1 marks and every deletion preserves it.
