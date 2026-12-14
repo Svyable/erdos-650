@@ -10,7 +10,7 @@ variable {n : ℕ} {N : ℤ} {x : Fin n → ℤ} {G : Graph n}
 def Pack (N : ℤ) (x : Fin n → ℤ) (S : Finset (Fin n)) (B : ℕ) : Prop :=
   ∃ (c : ℕ → ℕ) (q : ℕ → Fin n → ℤ), (∀ t, c t < B) ∧
     ∀ u t, c u = c t → ∀ i ∈ S,
-      let e := ((t : ℤ) - u) * x i - N * (q t i - q u i)
+      let e := ((t : ℤ) - u) * x i - N * (q t i - q u i);
       -N < 5 * e ∧ 5 * e < N
 
 theorem pack_base (pos : 0 < N) (S : Finset (Fin n)) : Pack N x S (5 ^ S.card) := by
