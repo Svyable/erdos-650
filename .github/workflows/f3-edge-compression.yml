@@ -30,7 +30,7 @@ jobs:
           lake build GadgetUpward650
           cp ../f3-edge-compression/*.lean .
           export LEAN_PATH=".:$(lake env printenv LEAN_PATH)"
-          for m in Shrink GraphDeficit HallGraph Apex Peel GapThreshold Midpoints; do
+          for m in Shrink GraphDeficit HallGraph Apex Peel GapThreshold Midpoints CutSpectrum LocalCuts FullCut PureScale SortedCuts; do
             ! grep -nE '\b(sorry|admit|native_decide|sorryAx|axiom|constant)\b' "$m.lean" || exit 1
             lean -DwarningAsError=true -o "$m.olean" "$m.lean" | tee "$m.log"
             grep -q 'depends on axioms' "$m.log"
@@ -60,7 +60,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/oleans"
           cp ./*.olean "$RUNNER_TEMP/oleans/"
           export LEAN_PATH="$RUNNER_TEMP/oleans:$(lake env printenv LEAN_PATH)"
-          for mod in PinnedDefinitions ThreePools ApexAdapter GadgetCRT FinalGadgets Upward650 ApexUpward650 GadgetUpward650 Shrink GraphDeficit HallGraph Apex Peel GapThreshold Midpoints; do
+          for mod in PinnedDefinitions ThreePools ApexAdapter GadgetCRT FinalGadgets Upward650 ApexUpward650 GadgetUpward650 Shrink GraphDeficit HallGraph Apex Peel GapThreshold Midpoints CutSpectrum LocalCuts FullCut PureScale SortedCuts; do
             "$GITHUB_WORKSPACE/independent/.lake/build/bin/lean4lean" -v "$mod" > "$mod.replay"
             tail -1 "$mod.replay"
             grep -Eq 'checked [1-9][0-9]* declarations' "$mod.replay"
