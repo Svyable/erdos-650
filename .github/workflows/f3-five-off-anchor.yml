@@ -1,0 +1,53 @@
+name: Open 3N five off-anchor exclusion
+on:
+  pull_request:
+    paths:
+      - 'research/f3-five-off-anchor/**'
+      - '.github/workflows/f3-five-off-anchor.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - name: Exact-head arithmetic replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          echo "Source HEAD: $HEAD_SHA"
+          node research/f3-five-off-anchor/check.js
+      - name: Install pinned Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+      - name: Kernel check and axiom audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          f=research/f3-five-off-anchor/FiveOffAnchor.lean
+          if grep -En '\b(sorry|admit|native_decide)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$f"; then exit 1; fi
+          elan run leanprover/lean4:v4.33.1 lean --version | grep -F 'version 4.33.1'
+          elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true "$f" 2>&1 | tee core.log
+          python3 - <<'PY'
+          import pathlib,re
+          names={'candidates14','candidates15','candidates16','tight14','tight15','distinct_five_impossible','distant_mixed_impossible','two_self_shape_impossible'}
+          allowed={'propext','Classical.choice','Quot.sound'}
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",pathlib.Path('core.log').read_text())
+          if len(rows)!=len(names) or {n.split('.')[-1] for n,_ in rows}!=names:
+              raise SystemExit(('audit names',rows))
+          for name,ax in rows:
+              if not {a.strip() for a in ax.split(',') if a.strip()}<=allowed:
+                  raise SystemExit(('axiom violation',name,ax))
+          print('AXIOM_AUDIT_PASS',len(rows))
+          PY
+          echo FIVE_OFF_ANCHOR_CORE_EXIT=0
