@@ -1,0 +1,33 @@
+name: F3 ordered rigidity audit
+on:
+  push:
+    branches: [research/f3-order-rigidity-dec12]
+  pull_request:
+    paths:
+      - research/f3-order-rigidity/**
+      - .github/workflows/f3-order-rigidity.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+      - name: Exact research dependencies
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          git clone --filter=blob:none https://github.com/leanprover-community/mathlib4.git "$RUNNER_TEMP/f3-mathlib"
+          git -C "$RUNNER_TEMP/f3-mathlib" checkout --detach 065356127b1dc0016f66b7283ce0ce2c4055aa55
+          cd "$RUNNER_TEMP/f3-mathlib"
+          elan toolchain install leanprover/lean4:v4.35.0-rc2
+          lake exe cache get
+      - name: Compile audit and exact tests
+        run: F3_ELEVEN_MATHLIB="$RUNNER_TEMP/f3-mathlib" bash research/f3-order-rigidity/replay.sh
