@@ -24,7 +24,14 @@ theorem Model.sorted (h : Model G N x) :
   have ui : Function.Injective u := by
     intro i j e
     exact y.injective (by rw [← hu i,← hu j,e])
-  let e := Equiv.ofBijective u (Finite.bijective_iff_injective.mpr ui)
+  have us : Function.Surjective u := by
+    intro i
+    have mem : x i ∈ Set.range (S.orderEmbOfFin sz) := by
+      rw [range_orderEmbOfFin]
+      exact mem_image_of_mem x (mem_univ i)
+    obtain ⟨k,hk⟩ := mem
+    exact ⟨k,h.injective ((hu k).trans hk)⟩
+  let e := Equiv.ofBijective u ⟨ui,us⟩
   have back (i : Fin n) : e (e.symm i) = i := e.apply_symm_apply i
   let H : Graph n := ⟨fun i j => G.edge (e i) (e j),
     fun k => e.symm (G.src k), fun k => e.symm (G.dst k),
