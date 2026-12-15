@@ -46,7 +46,7 @@ theorem Recover.pack {S : Finset (Fin n)} {rank : Fin n → ℤ}
 one edge. Both remaining cut sets have at least n edges. -/
 theorem Local.many (w : Local N x E) :
     ∃ S rank, Recover x S rank ∧
-      2*n ≤ ((band x 0 N).card + (band x (2*N) (3*N)).card) * S.card := by
+      n ≤ (band x 0 N).card * S.card ∧ n ≤ (band x (2*N) (3*N)).card * S.card := by
   classical
   let L := band x 0 N
   let R := band x (2*N) (3*N)
@@ -117,38 +117,60 @@ theorem Local.many (w : Local N x E) :
     change p.1 = j at eq
     rw [eq] at le
     omega
-  change ∃ S rank, Recover x S rank ∧ 2*n ≤ (L.card+R.card)*S.card
+  change ∃ S rank, Recover x S rank ∧ n ≤ L.card * S.card ∧ n ≤ R.card * S.card
   rcases le_total V.card U.card with h|h
-  · refine ⟨U,x,left,?_⟩
-    rw [Nat.add_mul]
-    have := Nat.mul_le_mul_left R.card h
-    omega
-  · refine ⟨V,_,right,?_⟩
-    rw [Nat.add_mul]
-    have := Nat.mul_le_mul_left L.card h
-    omega
+  · exact ⟨U,x,left,lu,vr.trans (Nat.mul_le_mul_left _ h)⟩
+  · exact ⟨V,_,right,lu.trans (Nat.mul_le_mul_left _ h),vr⟩
+
+/-- Reconstruct any k forced by the smaller outer band. -/
+theorem Model.profile_bits (m : Model G N x) (k : ℕ)
+    (force : ∀ t : ℕ, n ≤ (band x 0 N).card * t →
+      n ≤ (band x (2*N) (3*N)).card * t → k ≤ t) :
+    Pack N x univ (2^k * 5^(n-k)) := by
+  obtain ⟨F,w⟩ := local_iff.mpr ⟨G,m⟩
+  obtain ⟨S,rank,h,a,b⟩ := w.many
+  obtain ⟨T,sub,sz⟩ := exists_subset_card_eq (force S.card a b)
+  have t : Recover x T rank := by
+    intro i hi
+    obtain ⟨a,b,p,q,r⟩ := h i (sub hi)
+    exact ⟨a,b,p,fun f => q (sub f),fun f => r (sub f)⟩
+  simpa only [sz] using t.pack m.pos
 
 theorem Model.three_bits (m : Model G N x) :
     Pack N x univ (8 * 5^(n-3)) := by
   obtain ⟨F,w⟩ := local_iff.mpr ⟨G,m⟩
-  obtain ⟨S,rank,h,size⟩ := w.many
+  apply m.profile_bits 3
+  intro t a b
   have mid : 0 < (band x N (2*N)).card := by
     by_contra! t
     have := w.profile.2.1
     rw [show (band x N (2*N)).card = 0 by omega,Nat.mul_zero] at this
     omega
-  have lo : 3 ≤ S.card := by
-    by_contra! e
-    have := w.profile.1
-    have := Nat.mul_le_mul_left ((band x 0 N).card + (band x (2*N) (3*N)).card)
-      (show S.card ≤ 2 by omega)
-    omega
-  obtain ⟨T,sub,sz⟩ := exists_subset_card_eq lo
-  have t : Recover x T rank := by
-    intro i hi
-    obtain ⟨a,b,p,q,r⟩ := h i (sub hi)
-    exact ⟨a,b,p,fun f => q (sub f),fun f => r (sub f)⟩
-  simpa [sz] using t.pack m.pos
+  by_contra! e
+  have := w.profile.1
+  have := Nat.mul_le_mul_left (band x 0 N).card (show t ≤ 2 by omega)
+  have := Nat.mul_le_mul_left (band x (2*N) (3*N)).card (show t ≤ 2 by omega)
+  omega
+
+/-- These bounds use the profile of the least-scale realization.
+No preservation of the input profile by the shrinking map is needed. -/
+theorem least_profile (h : Model G N x) :
+    ∃ (M : ℤ) (y : Fin n → ℤ), Model G M y ∧
+      ∀ k : ℕ, (∀ t : ℕ, n ≤ (band y 0 M).card * t →
+        n ≤ (band y (2*M) (3*M)).card * t → k ≤ t) →
+        M ≤ 5 * ((2^k * 5^(n-k) : ℕ) : ℤ) := by
+  classical
+  let P (j : ℕ) := ∃ y, Model G (j : ℤ) y
+  have ex : ∃ j, P j := ⟨N.toNat,x,by rw [Int.toNat_of_nonneg h.pos.le]; exact h⟩
+  obtain ⟨z,hz⟩ := Nat.find_spec ex
+  refine ⟨Nat.find ex,z,hz,?_⟩
+  intro k force
+  by_contra! big
+  obtain ⟨M,mp,mn,y,r⟩ := (hz.profile_bits k force).shrink hz big
+  have p : P M.toNat := ⟨y,by rw [Int.toNat_of_nonneg mp.le]; exact r⟩
+  have := Nat.find_min' ex p
+  omega
+
 theorem small_three (h : Model G N x) :
     ∃ M : ℤ, M ≤ 40 * (5 : ℤ)^(n-3) ∧ ∃ y, Model G M y := by
   classical
@@ -187,6 +209,8 @@ theorem tri_threshold (test : TriTest 16) :
 end ThreeEdge
 #print axioms ThreeEdge.Recover.pack
 #print axioms ThreeEdge.Local.many
+#print axioms ThreeEdge.Model.profile_bits
+#print axioms ThreeEdge.least_profile
 #print axioms ThreeEdge.Model.three_bits
 #print axioms ThreeEdge.small_three
 #print axioms ThreeEdge.tri_iff
