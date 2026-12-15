@@ -4,6 +4,9 @@ Let $\alpha$ be the limit of $\log f_3(m)/\log m$ for strict open windows
 of length $3N$. For a finite set $G$ of integer pairs write $X,Y,S,D$ for
 the sets of first coordinates, second coordinates, sums and differences.
 Put $d=|D|$ and $r=\max(|X|,|Y|,|S|)$.
+See [the single-distribution criterion](MASS_POWER.md) for an equivalent
+energy inequality at competitive exponents and a sufficient square test.
+
 
 ## The endpoint and its finite gap
 
