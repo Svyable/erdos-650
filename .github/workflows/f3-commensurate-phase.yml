@@ -1,0 +1,62 @@
+name: Open 3N commensurate phase cuts
+on:
+  pull_request:
+    paths:
+      - 'research/f3-commensurate-phase/**'
+      - 'research/f3-sixteen-symmetrized/scan.py'
+      - '.github/workflows/f3-commensurate-phase.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Install pinned Lean and solver
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libz3-dev
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+      - name: Lean proof and standard axioms
+        working-directory: mathlib-pinned
+        shell: bash
+        run: |
+          set -euo pipefail
+          f=../research/f3-commensurate-phase/Phase.lean
+          if grep -En '\b(sorry|admit|native_decide)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$f"; then exit 1; fi
+          lake exe cache get Mathlib.Data.Finset.Card Mathlib.Data.Finset.Range Mathlib.Tactic
+          lake env lean --version | grep -F 'version 4.33.1'
+          lake env lean -DwarningAsError=true "$f" | tee /tmp/phase-audit.txt
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",Path("/tmp/phase-audit.txt").read_text())
+          expected={"commensurate_phase","spacing_lower_bound","bounded_phase","phase_cut_from_window","incompatible_pair"}
+          if len(rows)!=5 or {n.split(".")[-1] for n,_ in rows}!=expected:
+              raise SystemExit(("bad audit names",rows))
+          allowed={"propext","Classical.choice","Quot.sound"}
+          for name,axioms in rows:
+              if not {a.strip() for a in axioms.split(",") if a.strip()}<=allowed:
+                  raise SystemExit(("bad axioms",name,axioms))
+          print("AXIOM_AUDIT_PASS",len(rows))
+          PY
+      - name: Independent replay
+        run: |
+          python3 research/f3-commensurate-phase/phase.py --replay
+          python3 -O research/f3-commensurate-phase/phase.py --replay
