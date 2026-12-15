@@ -68,7 +68,7 @@ theorem missing_corners (A : Finset Cell) (hA : 14 ≤ A.card)
     rw [← hmeet]
     exact Finset.mem_inter.mpr ⟨(Finset.mem_sdiff.mp hxP).1, (Finset.mem_sdiff.mp hxQ).1⟩
   have hc : corners.card = 2 := by decide
-  have hlow : (topPath \\ A).card ≤ D.card := Finset.card_le_card hsP
+  have hlow : (topPath \ A).card ≤ D.card := Finset.card_le_card hsP
   have hlow' : 2 ≤ D.card := le_trans hP' hlow
   exact Finset.eq_of_subset_of_card_le hsub (by rw [hc]; exact hlow')
 
