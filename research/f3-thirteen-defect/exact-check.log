@@ -1,0 +1,56 @@
+2f7e6f3c79df18e1f3d447d0bae5b8b1574141f1
+Lean (version 4.35.0-rc2, arm64-apple-darwin24.6.0, commit 11acb17ec6b07a8f9e9173e6845197929540936b, Release)
+'Erdos650Twelve.strip_capacity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.low_predecessor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.high_successor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.low_row_image' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.low_row_card' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.high_col_image' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.high_col_card' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.midpoint_strips' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.saturated_left_minimum' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.saturated_right_maximum' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.crossed_reflections' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.saturated_left_capacity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.saturated_right_capacity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.asymmetric_twelve_impossible' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.two_rows_capacity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.two_cols_capacity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.balanced_twelve_impossible' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.cut_gap_inj' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.cut_card' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.cut_partition' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.actual_geometry' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.extreme_capacity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.regular_profiles' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.regular_twelve_window' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Twelve.regular_nat_window_card' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Thirteen.two_row_capacity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Thirteen.one_row_capacity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Thirteen.low_degree_le_one' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Thirteen.balanced_353_impossible' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Thirteen.regular_thirteen_not_353' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Thirteen.thirteen_profiles' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Thirteen.geometry_thirteen_not_273' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Thirteen.actual_left_closed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Thirteen.actual_right_closed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Thirteen.two_col_capacity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Thirteen.one_col_capacity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Thirteen.prefix_col_capacity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Thirteen.regular_thirteen_not_273' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Thirteen.reverse_geometry' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Thirteen.reverse_gap_closed' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Thirteen.regular_thirteen_not_372' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Thirteen.actual_thirteen_profiles' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Thirteen.gap_closure_falsifier' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650Thirteen.one_row_sharp_control' depends on axioms: [propext, Classical.choice, Quot.sound]
+Extremal 17 STANDARD_ONLY
+Regular 8 STANDARD_ONLY
+DefectConcentration 19 STANDARD_ONLY
+Scalar profiles: 7
+Regular actual windows: 23333
+Actual prefix column checks: 303329
+Observed deficient windows: 0
+Independent grid controls: 2000
+PASS
+DEFECT_EXIT=0
