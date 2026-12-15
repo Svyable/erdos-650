@@ -1,0 +1,48 @@
+name: F3 eleven missing pairs
+on:
+  pull_request:
+    paths:
+      - 'research/f3-eleven-pairs/**'
+      - 'research/f3-ten-endpoint/**'
+      - 'research/f3-ten-gap/DistinctGap.lean'
+      - 'research/f3-triangles/F3Nine.lean'
+      - '.github/workflows/f3-eleven-pairs.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prove-eleven:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Assert exact submitted commit
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse HEAD
+      - name: Obtain pinned Mathlib workspace
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/f3-eleven-pairs"
+          git -C "$RUNNER_TEMP/f3-eleven-pairs" remote add origin https://github.com/leanprover-community/mathlib4.git
+          git -C "$RUNNER_TEMP/f3-eleven-pairs" fetch --depth 1 origin 065356127b1dc0016f66b7283ce0ce2c4055aa55
+          git -C "$RUNNER_TEMP/f3-eleven-pairs" checkout --detach FETCH_HEAD
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          lake-package-directory: ${{ runner.temp }}/f3-eleven-pairs
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: true
+      - name: Compile, audit, and independently replay
+        env:
+          F3_ELEVEN_MATHLIB: ${{ runner.temp }}/f3-eleven-pairs
+        run: bash research/f3-eleven-pairs/replay.sh

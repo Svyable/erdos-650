@@ -43,7 +43,7 @@ jobs:
           from pathlib import Path
           import re
           s=Path('audit.log').read_text()
-          names={'rectangle_impossible','affine_rectangle_impossible','eight_points_five_triples','selected_pair_capacity','good_triples','neighborhood_ge','nine_matching','f3_nine'}
+          names={'rectangle_impossible','affine_rectangle_impossible','eight_points_five_triples','selected_pair_capacity','good_triples','neighborhood_ge','nine_matching','f3_nine','matching_of_card_le_nine','f3_eq_of_le_nine'}
           rows=re.findall(r"'Erdos650\.(\w+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)",s)
           if len(rows)!=len(names) or {k for k,_ in rows}!=names:
               raise SystemExit('missing or duplicate exact theorem reports')

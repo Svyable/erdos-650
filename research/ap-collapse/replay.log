@@ -1,0 +1,2 @@
+'Erdos650.ap_completion_card' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Erdos650.ap_triples_lt_six' depends on axioms: [propext, Classical.choice, Quot.sound]

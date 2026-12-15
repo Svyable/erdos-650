@@ -1,0 +1,67 @@
+name: f3 edge compression
+on:
+  pull_request:
+    paths:
+      - research/f3-edge-compression/**
+      - .github/workflows/f3-edge-compression.yml
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: research/f3-crt-counterexample
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Compile and audit
+        working-directory: research/f3-crt-counterexample
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          lake build GadgetUpward650
+          cp ../f3-edge-compression/*.lean .
+          export LEAN_PATH=".:$(lake env printenv LEAN_PATH)"
+          for m in Shrink GraphDeficit HallGraph Apex Peel GapThreshold Midpoints CutSpectrum LocalCuts FullCut PureScale SortedCuts; do
+            ! grep -nE '\b(sorry|admit|native_decide|sorryAx|axiom|constant)\b' "$m.lean" || exit 1
+            lean -DwarningAsError=true -o "$m.olean" "$m.lean" | tee "$m.log"
+            grep -q 'depends on axioms' "$m.log"
+            python3 - "$m.log" <<'PY'
+          import re, sys
+          lines = open(sys.argv[1]).read()
+          for group in re.findall(r'depends on axioms: \[([^\]]*)\]',lines):
+              if set(group.split(', ')) - {'propext', 'Classical.choice', 'Quot.sound'}:
+                  raise SystemExit(group)
+          PY
+          done
+      - uses: actions/checkout@v4
+        with:
+          repository: digama0/lean4lean
+          ref: 61ff34ddcc852e9cec61a73f3e688b6b2011b78e
+          path: independent
+          persist-credentials: false
+      - name: Build Lean4Lean on the proof toolchain
+        run: |
+          cp research/f3-crt-counterexample/lean-toolchain independent/lean-toolchain
+          cd independent
+          lake build lean4lean
+      - name: Replay every reduction module and the CRT conclusion independently
+        working-directory: research/f3-crt-counterexample
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/oleans"
+          cp ./*.olean "$RUNNER_TEMP/oleans/"
+          export LEAN_PATH="$RUNNER_TEMP/oleans:$(lake env printenv LEAN_PATH)"
+          for mod in PinnedDefinitions ThreePools ApexAdapter GadgetCRT FinalGadgets Upward650 ApexUpward650 GadgetUpward650 Shrink GraphDeficit HallGraph Apex Peel GapThreshold Midpoints CutSpectrum LocalCuts FullCut PureScale SortedCuts; do
+            "$GITHUB_WORKSPACE/independent/.lake/build/bin/lean4lean" -v "$mod" > "$mod.replay"
+            tail -1 "$mod.replay"
+            grep -Eq 'checked [1-9][0-9]* declarations' "$mod.replay"
+          done

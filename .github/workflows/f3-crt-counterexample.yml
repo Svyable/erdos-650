@@ -1,0 +1,60 @@
+name: f3 CRT counterexamples
+
+on:
+  push:
+    paths:
+      - research/f3-crt-counterexample/**
+      - .github/workflows/f3-crt-counterexample.yml
+  pull_request:
+    paths:
+      - research/f3-crt-counterexample/**
+      - .github/workflows/f3-crt-counterexample.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Pinned Lean build
+        uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: research/f3-crt-counterexample
+          build: true
+          test: false
+          lint: false
+      - name: Exact statement and independent replay
+        run: |
+          python3 research/f3-crt-counterexample/replay.py
+          python3 -O research/f3-crt-counterexample/replay.py
+      - name: Axiom and admission audit
+        working-directory: research/f3-crt-counterexample
+        run: |
+          if grep -nE '(^|[^A-Za-z0-9_])(sorry|admit|native_decide|axiom)([^A-Za-z0-9_]|$)' *.lean; then
+            exit 1
+          fi
+          {
+            lake env lean -DwarningAsError=true FinalGadgets.lean
+            lake env lean -DwarningAsError=true KitComparison.lean
+            lake env lean -DwarningAsError=true GadgetUpward650.lean
+          } | tee axiom-audit.txt
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          output = Path("axiom-audit.txt").read_text()
+          audited = dict(re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]", output))
+          expected = {"Erdos650Three.f3_seventeen_lt", "Erdos650Three.f3_twenty_lt", "Erdos650Three.kit_comparison", "Erdos650Three.f3_lt_of_ge_seventeen"}
+          if not expected <= audited.keys():
+              raise SystemExit(f"missing apex reports: {expected - audited.keys()}")
+          for name, axioms in audited.items():
+              extras = set(axioms.split(", ")) - {"propext", "Classical.choice", "Quot.sound", ""}
+              if extras:
+                  raise SystemExit(f"{name}: unexpected axioms {extras}")
+          PY
+        shell: bash
