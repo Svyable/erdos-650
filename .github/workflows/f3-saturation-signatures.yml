@@ -1,0 +1,46 @@
+name: F3 saturation signatures
+on:
+  pull_request:
+    paths:
+      - 'research/f3-saturation-signatures/**'
+      - 'research/f3-crossed-row/CrossedRow.lean'
+      - '.github/workflows/f3-saturation-signatures.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prove-saturation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Assert exact submitted commit
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse HEAD
+      - name: Obtain pinned Mathlib workspace
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/f3-saturation-signatures"
+          git -C "$RUNNER_TEMP/f3-saturation-signatures" remote add origin https://github.com/leanprover-community/mathlib4.git
+          git -C "$RUNNER_TEMP/f3-saturation-signatures" fetch --depth 1 origin 065356127b1dc0016f66b7283ce0ce2c4055aa55
+          git -C "$RUNNER_TEMP/f3-saturation-signatures" checkout --detach FETCH_HEAD
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          lake-package-directory: ${{ runner.temp }}/f3-saturation-signatures
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: true
+      - name: Compile, audit, and independently replay
+        env:
+          F3_ELEVEN_MATHLIB: ${{ runner.temp }}/f3-saturation-signatures
+        run: bash research/f3-saturation-signatures/replay.sh
