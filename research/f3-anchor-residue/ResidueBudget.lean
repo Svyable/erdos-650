@@ -112,10 +112,10 @@ theorem no_four_outside {q M t h g f : ℕ}
     (hq : 14≤q ∧ q≤16) (hpart : M+t+1=q) (ht : t≤4) (hh : h≤t)
     (hg : g≤commCap M h) (hf : f≤jointCap t h) (hcount : q≤g+f+1) :
     False := by
-  have h := residue_cap_table ⟨q,by omega⟩ ⟨t,by omega⟩ ⟨h,by omega⟩ hq.1 hh
-  change commCap (q-1-t) h + jointCap t h + 1 < q at h
+  have hcap := residue_cap_table ⟨q,by omega⟩ ⟨t,by omega⟩ ⟨h,by omega⟩ hq.1 hh
+  change commCap (q-1-t) h + jointCap t h + 1 < q at hcap
   have hM : q-1-t=M := by omega
-  rw [hM] at h
+  rw [hM] at hcap
   omega
 
 end Erdos650Residue
