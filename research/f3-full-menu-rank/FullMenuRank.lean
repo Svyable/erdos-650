@@ -23,7 +23,6 @@ theorem progression_rank_distance {S G : Finset ℤ} {k N a u : ℤ}
     let w := u+(n:ℤ)*a
     have hs : u+((n+1:ℕ):ℤ)*a=w+a := by
       dsimp [w]
-      push_cast
       ring
     rw [hs] at hhi ⊢
     have hnon : 0≤(n:ℤ)*a := mul_nonneg (by positivity) ha0.le
