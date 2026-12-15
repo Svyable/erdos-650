@@ -114,3 +114,5 @@ for the independent interval calculation. The implementation is
 AI-assisted. No priority claim or unrestricted conjecture closure is made.
 
 See [Missing differences and a 17-point obstruction](ENTROPY_ESCAPE.md) for the subsequent inverse theorem, quantitative entropy gap and uniform matching consequence.
+
+[Exact weighted test and simultaneous stability](KAKEYA_DUAL.md) proves an equivalent partition inequality and one bound on all missing differences and representative changes.
