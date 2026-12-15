@@ -1,0 +1,42 @@
+name: f3-regular-actual
+on:
+  pull_request:
+    paths:
+      - 'research/f3-twelve-actual/**'
+      - 'research/f3-twelve-extrema/Extremal.lean'
+      - '.github/workflows/f3-regular-actual.yml'
+  push:
+    paths:
+      - 'research/f3-twelve-actual/**'
+      - '.github/workflows/f3-regular-actual.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: research/f3-twelve-actual
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Install pinned toolchain
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+      - name: Build exact source and audit
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          cp ../f3-twelve-extrema/Extremal.lean Extremal.lean
+          if grep -En '\b(sorry|admit|native_decide)\b|^[[:space:]]*(axiom|constant|unsafe)[[:space:]]' -- *.lean; then exit 1; fi
+          bash check.sh
+          lake env lean -DwarningAsError=true Regular.lean | tee audit.log
+          test "$(grep -c 'depends on axioms:' audit.log)" = 8
+          if grep -vE "^'[^']+' depends on axioms: \[(propext|Classical.choice|Quot.sound)(, (propext|Classical.choice|Quot.sound))*\]$" audit.log; then exit 1; fi
+          python3 replay.py
+          python3 -O replay.py
