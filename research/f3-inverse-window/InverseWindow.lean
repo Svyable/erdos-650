@@ -68,7 +68,7 @@ menu is covered, then the open interval (x,y) containing the span
 has no additional a-multiples exactly when the nearest excluded
 predecessor/successor stay outside. -/
 theorem menu_iff_endpoints {G : Finset ℤ} {a lo hi u v x y : ℤ}
-    (ha : 0<a) (hlu : lo≤u) (huv : u≤v) (hvh : v≤hi)
+    (_ha : 0<a) (hlu : lo≤u) (huv : u≤v) (hvh : v≤hi)
     (hpred : u-a<lo) (hsucc : hi<v+a)
     (hdu : a∣u) (hdv : a∣v) (hx : x<lo) (hy : hi<y)
     (hG : ∀ z∈G,lo≤z ∧ z≤hi)
