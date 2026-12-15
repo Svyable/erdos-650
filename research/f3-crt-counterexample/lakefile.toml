@@ -1,6 +1,6 @@
 name = "erdos650CRTCounterexample"
 version = "0.1.0"
-defaultTargets = ["MatchingBudget", "PathComparison", "BalancedGap", "NineteenTransfer", "FinalGadgets", "KitComparison", "GadgetUpward650", "KitDigits", "StrictConstant", "ProjectionExponent", "FiniteMatchingExponent"]
+defaultTargets = ["MatchingBudget", "PathComparison", "BalancedGap", "FourSumTransfer", "SevenBarrier", "NineteenTransfer", "FinalGadgets", "KitComparison", "GadgetUpward650", "KitDigits", "StrictConstant", "ProjectionExponent", "FiniteMatchingExponent"]
 
 [leanOptions]
 warningAsError = true
@@ -162,3 +162,18 @@ name = "MatchingBudget"
 
 [[lean_lib]]
 name = "PathComparison"
+
+[[lean_lib]]
+name = "Splice"
+
+[[lean_lib]]
+name = "FourSum"
+
+[[lean_lib]]
+name = "SupportCheck"
+
+[[lean_lib]]
+name = "FourSumTransfer"
+
+[[lean_lib]]
+name = "SevenBarrier"

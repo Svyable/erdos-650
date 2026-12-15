@@ -51,7 +51,7 @@ open Cert
 
 ''']
 def vector(name, data, dtype='ℕ'):
-    out.append(f'private def {name} (i : Fin 19) : {dtype} := match i.val with\n')
+    out.append(f'def {name} (i : Fin 19) : {dtype} := match i.val with\n')
     for i, v in enumerate(data):
         out.append(f"  | {i if i<18 else '_'} => {v}\n")
     out.append('\n')
@@ -60,7 +60,7 @@ vector('w',w)
 vector('x',x,'ℤ')
 vector('y',y,'ℤ')
 for name,val in [('N',N),('k',k),('l',l),('u',u),('D',D),('M',M)]:
-    out.append(f'private def {name} : ℕ := {val}\n')
+    out.append(f'def {name} : ℕ := {val}\n')
 out.append('\nprivate theorem denominator : checkLog N l u k = true := by decide +kernel\n\n')
 for name, (lo,hi) in values.items():
     vector(name+'Lo',lo)
@@ -76,7 +76,7 @@ for name, (lo,hi) in values.items():
         ending = f"""  have he : total w u {name}Lo ≤ M := by decide +kernel
   exact h.2.trans (mul_le_mul_of_nonneg_right (by exact_mod_cast he)
     (Real.log_pos (by norm_num : (1:ℝ)<2)).le)"""
-    out.append(f'''private theorem {name}Bound :
+    out.append(f'''theorem {name}Bound :
     {goal} := by
   have h := value_bounds w {v} {name}Lo {name}Hi k l u
     (by decide +kernel : 0 < N) denominator (by decide +kernel)
