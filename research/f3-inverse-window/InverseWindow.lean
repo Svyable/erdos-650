@@ -1,7 +1,7 @@
 import Mathlib.Data.Int.Basic
 import Mathlib.Data.Finset.Max
 import Mathlib.Data.Finset.Image
-import Mathlib.Tactic.ByContra
+import Mathlib.Tactic
 
 set_option autoImplicit false
 set_option warningAsError true
@@ -100,7 +100,7 @@ theorem menu_iff_endpoints {G : Finset ℤ} {a lo hi u v x y : ℤ}
 needed is hi-lo+2 for integral endpoints with strict containment.
 No new interior points are introduced by the compression. -/
 theorem compress_span {x lo hi N M : ℤ}
-    (hlo : x<lo) (hspan : lo≤hi) (hhi : hi<x+3*N)
+    (hlo : x<lo) (_hspan : lo≤hi) (hhi : hi<x+3*N)
     (hMN : M≤N) (hlen : hi-lo+2≤3*M) :
     ∃ y, x≤y ∧ y<lo ∧ hi<y+3*M ∧ y+3*M≤x+3*N := by
   let y := max x (hi+1-3*M)
