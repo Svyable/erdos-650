@@ -45,7 +45,7 @@ jobs:
       - name: Fetch pinned imports
         working-directory: mathlib-pinned
         run: |
-          mapfile -t modules < <(awk '/^import Mathlib\./{print $2}' ../research/f3-fourteen-middle3/{MiddleThreeCore,BridgeCore,PackedAdapter,StrictAdapter,WindowBudget,OffGrid,PacketRanks,PacketRules,PacketClosure,PacketWindow}.lean | sed 's/.*import //' | sort -u)
+          mapfile -t modules < <(awk '/^import Mathlib\./{print $2}' ../research/f3-fourteen-middle3/{MiddleThreeCore,BridgeCore,PackedAdapter,StrictAdapter,WindowBudget,OuterLoss,OffGrid,PacketRanks,PacketRules,PacketClosure,PacketWindow}.lean | sed 's/.*import //' | sort -u)
           # awk prints the second field, independent of the filename.
           lake exe cache get "${modules[@]}"
       - name: Verify semantic bridge
@@ -55,21 +55,21 @@ jobs:
           m="$PWD/mathlib-pinned"
           test "$(git -C "$m" rev-parse HEAD)" = 0df444a360eaa60ab8c11dca51a86af692955474
           w=$(mktemp -d)
-          cp research/f3-fourteen-middle3/{MiddleThreeCore,BridgeCore,PackedAdapter,StrictAdapter,WindowBudget,OffGrid,PacketRanks,PacketRules,PacketClosure,PacketWindow}.lean "$w/"
+          cp research/f3-fourteen-middle3/{MiddleThreeCore,BridgeCore,PackedAdapter,StrictAdapter,WindowBudget,OuterLoss,OffGrid,PacketRanks,PacketRules,PacketClosure,PacketWindow}.lean "$w/"
           cd "$w"
           export LEAN_PATH="$w:$m/.lake/build/lib/lean"
           for d in "$m"/.lake/packages/*/.lake/build/lib/lean; do export LEAN_PATH="$LEAN_PATH:$d"; done
           if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' *.lean; then exit 1; fi
-          for mod in MiddleThreeCore BridgeCore PackedAdapter StrictAdapter WindowBudget OffGrid PacketRanks PacketRules PacketClosure PacketWindow; do
+          for mod in MiddleThreeCore BridgeCore PackedAdapter StrictAdapter WindowBudget OuterLoss OffGrid PacketRanks PacketRules PacketClosure PacketWindow; do
             elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true -o "$mod.olean" "$mod.lean" | tee "$mod.log"
           done
-          for mod in WindowBudget OffGrid PacketRanks PacketRules PacketClosure PacketWindow; do
+          for mod in WindowBudget OuterLoss OffGrid PacketRanks PacketRules PacketClosure PacketWindow; do
             elan run leanprover/lean4:v4.33.1 leanchecker "$mod"
           done
           python3 - <<'PY'
           import pathlib, re
           rows = re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)", "\n".join(p.read_text() for p in pathlib.Path(".").glob("*.log")))
-          expected = {"BridgeLab.pack_zero","BridgeLab.packed_transport","BridgeLab.packed_farkas","BridgeLab.rigid_slack","BridgeLab.checked_transport","BridgeLab.checked_farkas","BridgeLab.checked_no_model","BridgeLab.gap_fixture_excludes","WindowBudget.Data.sparse","WindowBudget.Data.step_lower","WindowBudget.pool_size","WindowBudget.Data.decode","WindowBudget.Data.grid_lower","WindowBudget.Data.four","WindowBudget.ratio_mem","WindowBudget.Data.at_most_three_of_fifteen","PacketRanks.Search.room","PacketRanks.coverage_room","PacketRanks.strip_small","PacketRanks.deficit_large","PacketRanks.deficitThrough","PacketRanks.matchingThrough","PacketRanks.matching_sixteen","WindowBudget.budgets","WindowBudget.combined","WindowBudget.Data.cuts","WindowBudget.Data.budget","WindowBudget.Data.thirteen","WindowBudget.Data.small","WindowBudget.Data.adjacency","WindowBudget.Data.deficient","PacketRanks.Equal.sound","PacketRanks.Model.noClash","PacketRanks.Ranked.escape","PacketRanks.rectangle","PacketRanks.Ranked.block","PacketRanks.Ranked.model","PacketRanks.Model.candidate","PacketRanks.rankWindow","PacketRanks.deficit","PacketRanks.matching_of_coverage"}
+          expected = {'BridgeLab.checked_farkas','BridgeLab.checked_no_model','BridgeLab.checked_transport','BridgeLab.gap_fixture_excludes','BridgeLab.pack_zero','BridgeLab.packed_farkas','BridgeLab.packed_transport','BridgeLab.rigid_slack','PacketRanks.Equal.sound','PacketRanks.Model.candidate','PacketRanks.Model.noClash','PacketRanks.Ranked.block','PacketRanks.Ranked.escape','PacketRanks.Ranked.model','PacketRanks.Search.room','PacketRanks.coverage_room','PacketRanks.deficit','PacketRanks.deficitThrough','PacketRanks.deficit_large','PacketRanks.matchingThrough','PacketRanks.matching_of_coverage','PacketRanks.matching_sixteen','PacketRanks.rankWindow','PacketRanks.rectangle','PacketRanks.strip_small','WindowBudget.Data.adjacency','WindowBudget.Data.at_most_three_of_fifteen','WindowBudget.Data.budget','WindowBudget.Data.cuts','WindowBudget.Data.decode','WindowBudget.Data.deficient','WindowBudget.Data.four','WindowBudget.Data.fourteen','WindowBudget.Data.grid_lower','WindowBudget.Data.only_aligned_counts','WindowBudget.Data.outer_budget','WindowBudget.Data.regular_sixteen','WindowBudget.Data.residual','WindowBudget.Data.small','WindowBudget.Data.sparse','WindowBudget.Data.step_lower','WindowBudget.Data.thirteen','WindowBudget.Data.tight_outer','WindowBudget.budgets','WindowBudget.combined','WindowBudget.outer_loss','WindowBudget.pool_size','WindowBudget.ratio_mem','WindowBudget.reinforced'}
           assert expected <= {n for n,_ in rows}
           for name, ax in rows:
               assert {a.strip() for a in ax.split(",") if a.strip()} <= {"propext","Classical.choice","Quot.sound"}, (name,ax)

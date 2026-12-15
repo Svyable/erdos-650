@@ -1,0 +1,62 @@
+name: Open 3N threshold bridge
+on:
+  pull_request:
+    paths:
+      - 'research/f3-threshold17-certificate/**'
+      - '.github/workflows/f3-threshold17-certificate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: f1e9dfc6295bdbbf4017444e88c4c00b00fde3b1
+          path: witness-source
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+      - name: Stage and check pinned proof
+        shell: bash
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          test "$(git -C witness-source rev-parse HEAD)" = f1e9dfc6295bdbbf4017444e88c4c00b00fde3b1
+          root="$PWD"
+          w="$(mktemp -d)"
+          cp research/f3-fourteen-middle3/{WindowBudget,PacketRules}.lean "$w/"
+          cp witness-source/research/f3-crt-counterexample/{PinnedDefinitions,ThreePools,ApexAdapter,GadgetCRT,FinalGadgets}.lean "$w/"
+          cp research/f3-threshold17-certificate/*.lean "$w/"
+          mapfile -t mods < <(awk '/^(public )?import Mathlib\./ {print $NF}' "$w"/*.lean | sort -u)
+          (cd mathlib-pinned; lake exe cache get "${mods[@]}")
+          cd "$w"
+          export LEAN_PATH="$w:$root/mathlib-pinned/.lake/build/lib/lean"
+          for d in "$root"/mathlib-pinned/.lake/packages/*/.lake/build/lib/lean; do export LEAN_PATH="$LEAN_PATH:$d"; done
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' *.lean; then exit 1; fi
+          for m in WindowBudget PacketRanks PacketRules PacketClosure Window16 PacketSearchCert PacketPool PinnedDefinitions ThreePools ApexAdapter GadgetCRT FinalGadgets Threshold ThresholdReplay FourthMiddleAdjacency; do
+            elan run leanprover/lean4:v4.33.1 lean --trust=0 -DwarningAsError=true -o "$m.olean" "$m.lean" | tee "$m.log"
+          done
+          grep -F "'PacketRanks.assembled_first_failure' depends on axioms: [propext, Classical.choice, Quot.sound]" ThresholdReplay.log
+          grep -F "'PacketRanks.fourth_middle_adjacency' depends on axioms: [propext, Classical.choice, Quot.sound]" FourthMiddleAdjacency.log
+          g++ -std=c++17 -O3 -Wall -Wextra -Werror "$root/research/f3-threshold17-certificate/gap15full.cpp" -o "$w/gap15"
+          "$w/gap15" --controls
+

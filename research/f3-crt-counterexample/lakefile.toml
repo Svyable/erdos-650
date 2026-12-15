@@ -1,0 +1,65 @@
+name = "erdos650CRTCounterexample"
+version = "0.1.0"
+defaultTargets = ["FinalGadgets", "KitComparison", "GadgetUpward650"]
+
+[leanOptions]
+warningAsError = true
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4.git"
+rev = "0df444a360eaa60ab8c11dca51a86af692955474"
+
+[[lean_lib]]
+name = "PinnedDefinitions"
+
+[[lean_lib]]
+name = "ThreePools"
+
+[[lean_lib]]
+name = "ApexAdapter"
+
+[[lean_lib]]
+name = "GadgetCRT"
+
+[[lean_lib]]
+name = "FinalGadgets"
+
+[[lean_lib]]
+name = "BoundedCRT"
+
+[[lean_lib]]
+name = "ScaledPools"
+
+[[lean_lib]]
+name = "ProgressionTransport"
+
+[[lean_lib]]
+name = "KitCost"
+
+[[lean_lib]]
+name = "KitSmall"
+
+[[lean_lib]]
+name = "KitSubadd"
+
+[[lean_lib]]
+name = "LowerDirections"
+
+[[lean_lib]]
+name = "HallDeficiency"
+
+[[lean_lib]]
+name = "KitLowerApex"
+
+[[lean_lib]]
+name = "KitComparison"
+
+[[lean_lib]]
+name = "Upward650"
+
+[[lean_lib]]
+name = "ApexUpward650"
+
+[[lean_lib]]
+name = "GadgetUpward650"

@@ -1,0 +1,39 @@
+name: Sixteen layout reduction
+on:
+  pull_request:
+    paths: ['research/f3-sixteen/**', 'research/f3-fourteen-middle3/**', '.github/workflows/sixteen-layout.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 3acb8b6f055d35bfe391f93efc6a95daa966e903
+          path: counter
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib
+          persist-credentials: false
+      - name: Install pinned Lean
+        run: |
+          test "$(git rev-parse HEAD)" = "$SHA"
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Fetch imports
+        working-directory: mathlib
+        run: lake exe cache get Mathlib.Data.Finset.Interval Mathlib.Order.Lattice.Nat Mathlib.Data.Int.ModEq Mathlib.Data.Nat.Factorial.Basic Mathlib.Tactic Mathlib.Combinatorics.Hall.Finite Mathlib.Data.Nat.ChineseRemainder Mathlib.Data.Int.Interval Mathlib.Data.Finset.Sort Mathlib.Data.Fintype.EquivFin Mathlib.Algebra.Order.Archimedean.Real.Basic
+      - name: Kernel proof and axiom audit
+        run: bash research/f3-sixteen/replay.sh
