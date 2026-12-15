@@ -1,0 +1,40 @@
+name = "erdos650Eleven"
+version = "0.1.0"
+defaultTargets = ["ElevenBridge"]
+
+[leanOptions]
+autoImplicit = false
+warningAsError = true
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4.git"
+rev = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+
+[[lean_lib]]
+name = "TenCore"
+srcDir = "../f3-two-cut"
+
+[[lean_lib]]
+name = "TenHall"
+srcDir = "../f3-two-cut"
+
+[[lean_lib]]
+name = "PinnedDefinitions"
+srcDir = "../f3-two-cut"
+
+[[lean_lib]]
+name = "CanonicalBridge"
+srcDir = "../f3-two-cut"
+
+[[lean_lib]]
+name = "CutCapacity"
+
+[[lean_lib]]
+name = "BoundaryCapacity"
+
+[[lean_lib]]
+name = "ElevenHall"
+
+[[lean_lib]]
+name = "ElevenBridge"
