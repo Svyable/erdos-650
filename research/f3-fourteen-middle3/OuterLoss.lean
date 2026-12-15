@@ -267,14 +267,14 @@ theorem Data.tight_outer (h : Data k N D A) (ha : a ∈ D)
     have top : 2*v-x < k+3*N := by
       by_contra! big
       have bn : b = N := by omega
-      subst b
+      rw [bn] at hb db
       apply h.active hb
       rw [show v = k+2*N by omega] at db
       simpa using Int.dvd_sub db (Int.dvd_mul_left 2 N)
     have div : b ∣ 2*v-x := by rw [show 2*v-x=v+b by omega]; exact Int.dvd_add db (dvd_refl b)
     have r : 2*v-x ∈ R := (h.window hb).right _ div (by omega) top
     refine mem_sdiff.mpr ⟨r,fun m => nd ?_⟩
-    have dup : a ∣ 2*v := by rw [two_mul]; exact Int.dvd_add dv dv
+    have dup : a ∣ 2*v := by rw [show 2*v = v+v by omega]; exact Int.dvd_add dv dv
     simpa using Int.dvd_sub dup (mem_filter.mp m).2
   have down (z : ℤ) (hz : z ∈ Z) : 2*u-z ∈ X := by
     obtain ⟨r,n⟩ := mem_sdiff.mp hz
@@ -299,7 +299,7 @@ theorem Data.tight_outer (h : Data k N D A) (ha : a ∈ D)
     have div : b ∣ 2*u-z := by rw [show 2*u-z=u-b by omega]; exact Int.dvd_sub db (dvd_refl b)
     have l : 2*u-z ∈ L := (h.window hb).left _ div (by omega) (by omega)
     refine mem_sdiff.mpr ⟨l,fun m => nd ?_⟩
-    have dup : a ∣ 2*u := by rw [two_mul]; exact Int.dvd_add du du
+    have dup : a ∣ 2*u := by rw [show 2*u = u+u by omega]; exact Int.dvd_add du du
     simpa using Int.dvd_sub dup (mem_filter.mp m).2
   have nil : ¬ X.Nonempty := by
     intro ne
