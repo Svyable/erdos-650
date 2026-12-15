@@ -49,9 +49,11 @@ theorem spacing_lower_bound (G : Finset ℤ) (k L a : ℤ) (q : ℕ)
       have hm := mul_le_mul_of_nonneg_right hiq ha.le
       have hi0 : 0≤(i:ℤ)*a := mul_nonneg (by positivity) ha.le
       apply hcover
-      · rw [add_mul,one_mul]
+      · change k < w + ((i : ℤ) + 1) * a
+        rw [add_mul,one_mul]
         omega
-      · omega
+      · change w + ((i : ℤ) + 1) * a < k + L
+        omega
       · exact Int.dvd_add hw (Int.dvd_mul_left _ _)
     · intro i _ j _ he
       change w+((i:ℤ)+1)*a=w+((j:ℤ)+1)*a at he
