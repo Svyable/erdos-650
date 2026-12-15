@@ -63,3 +63,9 @@ name = "ApexUpward650"
 
 [[lean_lib]]
 name = "GadgetUpward650"
+
+[[lean_lib]]
+name = "KatzTao"
+
+[[lean_lib]]
+name = "SignedMatching"

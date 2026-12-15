@@ -73,3 +73,44 @@ enumeration beyond finite base fixtures:
   real open-window geometry and Hall with dummy marks.
 
 See [the proof](GENERALIZED.md) and [the ten route dispositions](ATTACKS.md).
+
+## A uniform lower bound for the strict open 3N window
+
+[SignedMatching.lean](SignedMatching.lean) proves for every natural m
+
+```lean
+Erdos650Three.f3_signed_power (m : ℕ) : (2*m-1)^6 ≤ (f3 m)^11
+```
+
+This is a theorem about the 3N variant. The first failure of perfect
+matching and the sharp asymptotic exponent remain open here.
+
+[KatzTao.lean](KatzTao.lean) discharges the exact `Lower.SumDifferenceBound`
+premise of [LowerDirections.lean](LowerDirections.lean). The estimate and
+the injection are due to Katz and Tao, [Theorem 1.1 (4) and §3](https://arxiv.org/abs/math/9906097).
+Here is the counting argument used for Lemma 2.1 at length three. At a
+point of X write p and r for its fiber sizes under the first and third
+maps. The sum of 1/p counts first-map values, and likewise for r. With
+w = √(pr), Cauchy–Schwarz first bounds the square of the sum of 1/w by
+the product of those two counts. It follows that |X|⁴ is at most that
+product times the squared sum of w. Group w by the middle map and apply
+Cauchy–Schwarz again. In a middle fiber the squared sum of w is at most
+the product of the sums of p and r, precisely the number of paths with
+both internal vertices in that fiber. This gives the required constant 1.
+
+For s nonempty labels each below N, use both orientations of the first
+three consecutive multiples and one diagonal pair. The resulting 2s+1
+differences are distinct, and the two endpoint projections and the sum
+projection each have size at most the neighborhood size t. Removing
+the possible label N costs at most two orientations. Thus (2s−1)⁶ ≤ t¹¹
+for every nonempty subfamily, even when N has only two multiples.
+
+If t < s ≤ m, then (2m−1)t ≤ (2s−1)(t+m−s). Raising to the sixth power
+and using the neighborhood estimate gives (2m−1)⁶ ≤ (t+m−s)¹¹.
+Hence t+m−s is at least the least integer whose eleventh power is
+at least (2m−1)⁶. Hall with dummy choices gives that many actual
+matches. The Lean proof also covers m=0 and t≥s.
+
+Run `lake build KitComparison` and `lake env lean -DwarningAsError=true KitComparison.lean`.
+The second command prints the axiom reports for the new results.
+No priority claim is made.
