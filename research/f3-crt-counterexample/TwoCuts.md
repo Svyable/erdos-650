@@ -1,11 +1,11 @@
 # Two cuts and a midpoint for the open $3N$ matching problem
 
 **Written proof · December 14, 2026.**
-This note concerns the length-$3N$ variant in [Svyable/erdos-650](https://github.com/Svyable/erdos-650). It does not settle the first deficient size or change the known solution of the original length-$2N$ problem. The proofs below have not been checked in Lean. No priority claim is made.
+This note concerns the length-$3N$ variant in [Svyable/erdos-650](https://github.com/Svyable/erdos-650). It does not settle the first deficient size or change the known solution of the original length-$2N$ problem. [FiveTerms.lean](FiveTerms.lean) formalizes §4 with a finite improvement. The entropy and matching arguments remain written proofs. No priority claim is made.
 
 ## Result
 
-The main result in §6 strengthens the lower bound at the exact growth exponent. For the optimal three-projection sum–difference exponent $C$, it gives a uniform coefficient of **2.2067** with the perfect-matching cap and a limiting lower coefficient of **2.4039**. The proof also yields the following explicit numerical bounds.
+The main result in §6 strengthens the lower bound at the exact growth exponent. For the optimal three-projection sum–difference exponent $C$, it gives a uniform coefficient of **2.2067** with the perfect-matching cap and a limiting lower coefficient of **2.4039**. Section 5 strengthens the finite error term in the second bound below.
 
 Let $f_3(m)$ be the least possible maximum matching size from $m$ distinct labels in $\{1,\ldots,N\}$ to their positive integer multiples in the open interval $(x,x+3N)$, over all admissible $N$ and real $x\ge 1$. Put
 $$
@@ -18,9 +18,9 @@ $$
 $$
 Further, writing $n=f_3(m)$, either $n=m$ or
 $$
-\boxed{m-1\le (n/2.6238)^p + n^{7/4}/(3\sqrt3). }
+\boxed{m-1\le (n/2.6238)^p + \frac{n^3}{1+3\sqrt3\,n^{5/4}}. }
 $$
-In particular $\liminf_{m\to\infty} f_3(m)/m^{1/p}\ge 2.6238$. The second bound has a lower-order term, so its limiting coefficient is not a uniform coefficient.
+In particular $\liminf_{m\to\infty} f_3(m)/m^{1/p}\ge 2.6238$. This error is strictly smaller than the preliminary $n^{7/4}/(3\sqrt3)$ obtained in §4. Its presence prevents the deduction of a uniform coefficient of 2.6238 from this bound alone.
 
 With just the classical Katz–Tao argument, the same two statements hold with $(p,2.37,2.6238)$ replaced by $(11/6,2.34,2.6079)$. The baseline [PR 86](https://github.com/Svyable/erdos-650/pull/86) gives $(2m-1)^6\le f_3(m)^{11}$, corresponding to the limiting coefficient $2^{6/11}=1.45948\ldots$ at exponent $6/11$. The geometric gain here comes from a choice of signed triples for which the midpoint predicts the orientation. The exponent improvement uses the cited external theorem.
 
@@ -113,6 +113,40 @@ $$
 $$
 The last inequality uses the maximum at $z=2/3$. The argument uses five actual progression terms. It does not identify four consecutive terms with the different projection system of Katz–Tao §4.
 
+### A finite improvement from missing triples
+
+The [Lean development](FiveTerms.lean) proves a stronger inequality for every finite set $T$ containing the open-window multiples of the selected labels. In particular, $T$ may include the multiples of other labels. The label set consists of $r$ distinct positive integers $d<N$ with at least three hits in the half-open middle interval. The start $x$ and scale $N$ may be real.
+
+The identity $Q+R-2P=3E$ prevents the code from representing any triple with $Q+R=2P$, since $E$ is a nonzero signed step. This excludes all $k$ diagonal triples. For each of the $2r$ signed progressions with start $u$ and step $d$, it also excludes
+
+$$
+ (P,P-d,P+d)\qquad\text{for }P=u+2d,\ u+3d.
+$$
+
+All these triples belong to $M\times M\times T$. They are off the diagonal, the difference of their first two entries recovers the signed step, and the two centers are distinct. There are at least $k+4r$ missing triples. Keeping this loss through the two counting inequalities gives
+
+$$
+ (2r)^4+o^2k^2(k+4r)\le o^2k^4t.
+$$
+
+Since $4t^3-27ok^2=(k-2o)^2(4k+o)$, one has $729o^2k^4\le16t^6$. For $r>0$, multiply the preceding count by $k^2$ and move the loss to the right. We obtain $16r^4k^2\le o^2k^4(k^2t-k-4r)$, with nonnegative last factor. Substitute the product bound, use $k\le t$ and cancel. This yields
+
+$$
+ \boxed{729r^4+t^4(k+4r)\le t^7.}
+$$
+
+For $r=0$, this follows from $k\le t$ and integrality. This result is strict relative to the earlier $729r^4\le t^7$ whenever $k>0$. It improves the finite error term without changing the leading asymptotic coefficient.
+
+The declarations `five_terms_target`, `five_terms_defect`, `middle_hits_defect` and `middle_hits_bound` separate the projection argument, the excluded triples, the real-window construction and the final estimate. The target version also allows the restriction $Q+R-2P\in3D$, where $D$ is the set of signed steps.
+
+Run the following from this directory with the pinned toolchain.
+
+```sh
+lake build FiveTerms
+lake env leanchecker -v FiveTerms
+python3 check_two_cuts.py
+```
+
 ## 5. Passing to matchings
 
 Let $s=|S|$. Using the $\delta=1$ row on all labels below $N$ gives $s-1\le(t/K_1)^p$. Using the $\delta=0$ row after excluding the $r$ labels from §4 gives $s-1\le(t/K_0)^p+t^{7/4}/(3\sqrt3)$. Empty families satisfy the relevant estimate trivially.
@@ -122,6 +156,40 @@ $$
  B(n)\ge (n/t)B(t)\ge (n/t)(s-1)\ge s-1+(n-t)=m-1.
 $$
 Taking the least matching size gives both claims. Since $p>7/4$, the second term in the second estimate is lower order as $n\to\infty$, which the first estimate guarantees as $m\to\infty$.
+
+### Keeping a finite correction at the matching rank
+
+The count in §4 improves the implicit bound at every deficient rank. Take either row with $\delta=0$, or the intrinsic version in §6, with the corresponding exponent $p$ and coefficient $K_0$. Set
+
+$$
+ E=\max\{0,m-1-(n/K_0)^p\}.
+$$
+
+Then $n<m$ implies
+
+$$
+ \boxed{729E^4+4n^4E\le n^7.}
+$$
+
+In fact the left side can be increased by $n^4k$, where $k$ counts middle points in the neighborhood of the minimizing Hall set. To see this, put $a=(t/K_0)^p$ and $b=(n/K_0)^p$. The preceding estimates give $s-1\le a+r$ and $an\le bt$. Also $(m-1)t\le(s-1)n$, so $Et\le rn$. Write $\lambda=n/t\ge1$. Then
+
+$$
+\begin{aligned}
+729E^4+n^4(k+4E)
+&\le\lambda^5\big(729r^4+t^4(k+4r)\big)\\
+&\le \lambda^5 t^7\le n^7.
+\end{aligned}
+$$
+
+This deduction uses the numerical Hall and comparison hypotheses and includes the case $E=0$. The estimate for labels with at most two middle hits still uses the written entropy argument. The correction strengthens the finite error bound while preserving the exponent and leading coefficient.
+
+**An explicit finite error.** Let $A=n^{7/4}/(3\sqrt3)$, so that $729A^4=n^7$. The tangent inequality $E^4\ge4A^3E-3A^4$ gives $(729A^3+n^4)E\le n^7$. Consequently
+
+$$
+\boxed{m-1\le (n/K_0)^p+\frac{n^3}{1+3\sqrt3\, n^{5/4}}.}
+$$
+
+The earlier error term $A$ decreases by exactly $\sqrt n/(27+3\sqrt3\, n^{-5/4})$ in this explicit version. At $n=10^6$ the decrease is about $37.04$. These comparisons concern the real-valued upper bound on the error. They do not imply that an extremal example realizes it.
 
 ## 6. A bound at the exact growth exponent
 
@@ -154,7 +222,7 @@ $$
 | $3/11$ | 0 | 0.391154 | 2.4039 |
 | $5/11$ | 0 | 0.158742 | 2.4039 |
 
-It follows that $g\le(t/K)^C$, and §§4–5 give the stated result, including $m-1\le (n/2.4039)^C+n^{7/4}/(3\sqrt3)$ for $n=f_3(m)<m$.
+It follows that $g\le(t/K)^C$, and §§4–5 give the stated result, including $m-1\le (n/2.4039)^C+n^3/(1+3\sqrt3\,n^{5/4})$ for $n=f_3(m)<m$.
 
 **Why the exponent is exact.** The existing [kit comparison](https://github.com/Svyable/erdos-650/blob/main/research/f3-crt-counterexample/GENERALIZED.md) proves the upper transfer $f_3(m)\le 3K(m)$ for the minimum size $K(m)$ of an integer set supporting $m$ distinct positive three-term progression gaps. For any finite donor with $D>1$ differences and projection sizes at most $B$, take its $j$-fold product and encode it into integer pairs. The triples $(2X,X+Y,2Y)$ have signed gaps $Y-X$. Adding a common sufficiently large trend $(0,L,2L)$ makes all gaps positive and preserves distinctness. Their union costs at most $3B^j$ points. Taking $j=\lceil\log_D m\rceil$ gives $f_3(m)\le9B\,m^{\log B/\log D}$. Let $\log D/\log B$ approach $C$ and use the lower bound above to conclude $\lim\log f_3(m)/\log m=1/C$. This exponent identification already appears in the repository. The uniform and limiting coefficients at that exponent are the proposed strengthening.
 
@@ -179,4 +247,4 @@ At the limiting exponent, the two right-hand tests differ by a factor tending to
 * M. Lemm, [New Counterexamples for Sums-Differences](https://arxiv.org/abs/1404.3745), Proposition 1.1 and Theorem 2.1.
 * A. Farnamfar, [A New Record for the Katz–Tao Sum–Difference Exponent](https://arxiv.org/abs/2611.19594), Theorem 1. This choice supplies explicit asymmetric weights. We make no claim that they are the best available.
 
-The script checks the numerical tangents and the integer comparison for removing the cap. The geometric argument, entropy transfer and five-term count remain written proofs.
+The script checks the numerical tangents and the integer comparison for removing the cap. The five-term count, the real-window construction and the finite refinement in §4 are checked in Lean. The entropy arguments and the deductions of the matching coefficients remain written proofs.

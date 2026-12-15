@@ -74,6 +74,9 @@ name = "WidthExponent"
 name = "KatzTao"
 
 [[lean_lib]]
+name = "FiveTerms"
+
+[[lean_lib]]
 name = "SignedMatching"
 
 [[lean_lib]]
