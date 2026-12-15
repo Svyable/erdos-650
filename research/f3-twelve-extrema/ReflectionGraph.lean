@@ -55,7 +55,8 @@ theorem reflectionGraph_double_capacity (E : Finset Edge) (U : Finset ℤ) (p : 
     have hvH := (Finset.mem_filter.mp hv).1
     have hs : v = (e.2,e.1) := by
       have hh := congrArg Prod.swap heq
-      simpa using hh
+      rw [Prod.swap_swap] at hh
+      exact hh
     have hxy : (e.1,e.2) ∈ reflectionGraph E U p := by simpa [H] using heH
     have hyx : (e.2,e.1) ∈ reflectionGraph E U p := by simpa [H,hs] using hvH
     exact (Finset.mem_filter.mp he).2 (reflectionGraph_antisymm hgap hxy hyx)
