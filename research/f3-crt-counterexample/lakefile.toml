@@ -1,6 +1,6 @@
 name = "erdos650CRTCounterexample"
 version = "0.1.0"
-defaultTargets = ["FinalGadgets", "KitComparison", "GadgetUpward650", "KitDigits", "ProjectionExponent", "FiniteMatchingExponent"]
+defaultTargets = ["FinalGadgets", "KitComparison", "GadgetUpward650", "KitDigits", "Constant3b", "StrictMatching", "ProjectionExponent", "FiniteMatchingExponent"]
 
 [leanOptions]
 warningAsError = true
@@ -36,6 +36,45 @@ name = "ProgressionTransport"
 
 [[lean_lib]]
 name = "KitCost"
+
+[[lean_lib]]
+name = "ProjectionTransfer"
+
+[[lean_lib]]
+name = "Fresh"
+
+[[lean_lib]]
+name = "DefectPower"
+
+[[lean_lib]]
+name = "Nonattainment"
+
+[[lean_lib]]
+name = "StrictMatching"
+
+[[lean_lib]]
+name = "IID"
+
+[[lean_lib]]
+name = "Typical"
+
+[[lean_lib]]
+name = "TensorProjection"
+
+[[lean_lib]]
+name = "Entropy"
+
+[[lean_lib]]
+name = "LogBound"
+
+[[lean_lib]]
+name = "EntropyCertificate"
+
+[[lean_lib]]
+name = "Fifteen"
+
+[[lean_lib]]
+name = "Constant3b"
 
 [[lean_lib]]
 name = "KitSmall"

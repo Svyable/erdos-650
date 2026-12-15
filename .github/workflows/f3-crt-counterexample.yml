@@ -33,6 +33,10 @@ jobs:
         run: |
           python3 research/f3-crt-counterexample/replay.py
           python3 -O research/f3-crt-counterexample/replay.py
+          python3 -I research/f3-crt-counterexample/verify_path.py
+          python3 -O -I research/f3-crt-counterexample/verify_path.py
+          python3 research/f3-crt-counterexample/generate_fifteen.py
+          git diff --exit-code -- research/f3-crt-counterexample/Fifteen.lean
       - name: Axiom and admission audit
         working-directory: research/f3-crt-counterexample
         run: |
@@ -47,6 +51,10 @@ jobs:
             lake env lean -DwarningAsError=true KitComparison.lean
             lake env lean -DwarningAsError=true GadgetUpward650.lean
             lake env lean -DwarningAsError=true KitGrowth.lean
+            for module in ProjectionTransfer Fresh DefectPower Nonattainment StrictMatching \
+                IID Typical TensorProjection Entropy LogBound EntropyCertificate Fifteen Constant3b; do
+              lake env lean -DwarningAsError=true "$module.lean"
+            done
             lake env lean -DwarningAsError=true KitDigits.lean
             lake env lean -DwarningAsError=true ProjectionExponent.lean
             lake env lean -DwarningAsError=true KitExtension.lean
@@ -62,6 +70,40 @@ jobs:
                            "Erdos650Three.width_progression_cover", "Erdos650Three.width_le_three_K",
                            "Erdos650Three.width_sandwich", "Erdos650Three.width_log_limit",
                            "Erdos650Three.projection_iff_width_matching"})
+          expected.update({
+              "Erdos650Three.finite_integer_model",
+              "Erdos650Three.realize_integer",
+              "Erdos650Three.realize_from_integer",
+              "Erdos650Three.group_projection_iff",
+              "Erdos650Three.real_projection_iff",
+              "Erdos650Three.matching_group_projection",
+              "Erdos650Three.fresh_pair",
+              "Erdos650Three.projection_tensor",
+              "Erdos650Three.projection_square",
+              "Erdos650Three.defect_power",
+              "Erdos650Three.projection_gap",
+              "Erdos650Three.strict_projection",
+              "Erdos650Three.group_projection_gap",
+              "Erdos650Three.signed_kit_projections",
+              "Erdos650Three.strict_full_ratio",
+              "Erdos650Three.strict_matching",
+              "Erdos650Three.matching_cutoff",
+              "Erdos650Three.matching_gap",
+              "Erdos650Three.kit_gap",
+              "Erdos650Three.iid_sum",
+              "Erdos650Three.iid_moment",
+              "Erdos650Three.typical",
+              "Erdos650Three.tensor_projection",
+              "Erdos650Three.entropy_projection",
+              "Erdos650Three.binary_log_bounds",
+              "Erdos650Three.Cert.value_bounds",
+              "Erdos650Three.Cert.ratio",
+              "Erdos650Three.Fifteen.fifteen_bound",
+              "Constant3b.sharp_exponent",
+              "Constant3b.c3b_fifteen",
+              "Constant3b.c3b_lower_bound",
+              "Constant3b.c3b_upper_bound",
+          })
           expected.update({"Erdos650Three.Lower.KT.sumDifferenceBound", "Erdos650Three.f3_signed_power",
                            "Erdos650Three.f3_log_limit", "Erdos650Three.K_twenty_power",
                            "Erdos650Three.f3_growth", "Erdos650Three.projection_iff",
