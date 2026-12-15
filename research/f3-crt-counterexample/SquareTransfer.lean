@@ -29,7 +29,7 @@ theorem matching {b t : ℝ} (hb : 0 < b) (ht : t ∈ Set.Icc (0:ℝ) 1)
   have hh := (projection_iff_signed_matching b).mp hp m large
   rw [le_div_iff₀ (log_pos hd),mul_comm] at hh
   have hp' := lt_trans zero_lt_one hd
-  rw [← log_le_log_iff (rpow_pos_of_pos hp' _) hf,log_rpow hp']
+  rw [← log_le_log_iff (rpow_pos_of_pos hp' _) hf,log_rpow hp',mul_comm]
   exact hh
 
 def SquareBound (K : ℝ) : Prop :=
@@ -76,7 +76,7 @@ theorem square_transfer (h : ∃ K, SquareBound K) :
   have hb : (0:ℝ) < 50/91 := by norm_num
   have ht : (66/91:ℝ) ∈ Set.Icc (0:ℝ) 1 := by constructor <;> norm_num
   have hl : (1-66/91:ℝ)/(50/91) < 1 := by norm_num
-  have hh := (exists_congr square_iff).mp h
+  have hh : ∃ K, EnergyBound (50/91) (66/91) K := (exists_congr square_iff).mp h
   have hp := (energy_iff hb ht hl).mp hh
   refine ⟨(square_iff 1).mpr (sharp hl hp),?_,by norm_num,?_⟩
   · apply (partition_iff_c3b (by norm_num : (0:ℝ) < 91/50)).mp
