@@ -164,6 +164,9 @@ name = "MatchingBudget"
 name = "PathComparison"
 
 [[lean_lib]]
+name = "SingleMiddle"
+
+[[lean_lib]]
 name = "Splice"
 
 [[lean_lib]]
