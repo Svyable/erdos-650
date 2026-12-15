@@ -1,7 +1,7 @@
 # Two cuts and a midpoint for the open $3N$ matching problem
 
 **Written proof · December 14, 2026.**
-This note concerns the length-$3N$ variant in [Svyable/erdos-650](https://github.com/Svyable/erdos-650). It does not settle the first deficient size or change the known solution of the original length-$2N$ problem. [FiveTerms.lean](FiveTerms.lean) formalizes §4 with a finite improvement. The entropy and matching arguments remain written proofs. No priority claim is made.
+This note concerns the length-$3N$ variant in [Svyable/erdos-650](https://github.com/Svyable/erdos-650). It does not settle the first deficient size or change the known solution of the original length-$2N$ problem. [FiveTerms.lean](FiveTerms.lean) formalizes §4 with a finite improvement. [HallError.lean](HallError.lean) verifies the algebraic transfer in §5. The entropy input and the full matching deductions remain written proofs. No priority claim is made.
 
 ## Result
 
@@ -142,8 +142,9 @@ The declarations `five_terms_target`, `five_terms_defect`, `middle_hits_defect` 
 Run the following from this directory with the pinned toolchain.
 
 ```sh
-lake build FiveTerms
+lake build FiveTerms HallError
 lake env leanchecker -v FiveTerms
+lake env leanchecker -v HallError
 python3 check_two_cuts.py
 ```
 
@@ -181,7 +182,7 @@ $$
 \end{aligned}
 $$
 
-This deduction uses the numerical Hall and comparison hypotheses and includes the case $E=0$. The estimate for labels with at most two middle hits still uses the written entropy argument. The correction strengthens the finite error bound while preserving the exponent and leading coefficient.
+The lemma `hall_error` in [HallError.lean](HallError.lean) verifies this transfer from the numerical Hall and comparison hypotheses, including the case $E=0$. The estimate for labels with at most two middle hits still uses the written entropy argument. The correction strengthens the finite error bound while preserving the exponent and leading coefficient.
 
 **An explicit finite error.** Let $A=n^{7/4}/(3\sqrt3)$, so that $729A^4=n^7$. The tangent inequality $E^4\ge4A^3E-3A^4$ gives $(729A^3+n^4)E\le n^7$. Consequently
 
@@ -189,7 +190,7 @@ $$
 \boxed{m-1\le (n/K_0)^p+\frac{n^3}{1+3\sqrt3\, n^{5/4}}.}
 $$
 
-The earlier error term $A$ decreases by exactly $\sqrt n/(27+3\sqrt3\, n^{-5/4})$ in this explicit version. At $n=10^6$ the decrease is about $37.04$. These comparisons concern the real-valued upper bound on the error. They do not imply that an extremal example realizes it.
+The earlier error term $A$ decreases by exactly $\sqrt n/(27+3\sqrt3\, n^{-5/4})$ in this explicit version. At $n=10^6$ the decrease is about $37.04$. These comparisons concern the real-valued upper bound on the error. They do not imply that an extremal example realizes it. The lemma `error_tangent` proves the polynomial inequality used in this simplification.
 
 ## 6. A bound at the exact growth exponent
 
@@ -247,4 +248,4 @@ At the limiting exponent, the two right-hand tests differ by a factor tending to
 * M. Lemm, [New Counterexamples for Sums-Differences](https://arxiv.org/abs/1404.3745), Proposition 1.1 and Theorem 2.1.
 * A. Farnamfar, [A New Record for the Katz–Tao Sum–Difference Exponent](https://arxiv.org/abs/2611.19594), Theorem 1. This choice supplies explicit asymmetric weights. We make no claim that they are the best available.
 
-The script checks the numerical tangents and the integer comparison for removing the cap. The five-term count, the real-window construction and the finite refinement in §4 are checked in Lean. The entropy arguments and the deductions of the matching coefficients remain written proofs.
+The script checks the numerical tangents and the integer comparison for removing the cap. The five-term count, the real-window construction, the finite refinement in §4 and the algebraic transfer in §5 are checked in Lean. The entropy arguments and the deductions of the matching coefficients remain written proofs.

@@ -116,6 +116,9 @@ name = "KatzTao"
 name = "FiveTerms"
 
 [[lean_lib]]
+name = "HallError"
+
+[[lean_lib]]
 name = "SignedMatching"
 
 [[lean_lib]]
