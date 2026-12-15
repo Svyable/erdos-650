@@ -112,3 +112,5 @@ To regenerate the data, run `python3 generate_fifteen.py` and compare
 `Fifteen.lean` with the committed file. Run `python3 -I verify_path.py`
 for the independent interval calculation. The implementation is
 AI-assisted. No priority claim or unrestricted conjecture closure is made.
+
+See [Missing differences and a 17-point obstruction](ENTROPY_ESCAPE.md) for the subsequent inverse theorem, quantitative entropy gap and uniform matching consequence.
