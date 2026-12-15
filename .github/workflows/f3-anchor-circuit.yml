@@ -1,0 +1,90 @@
+name: f3 two-sided anchor and witness basin
+on:
+  push:
+    paths:
+      - 'research/f3-anchor-circuit/**'
+      - '.github/workflows/f3-anchor-circuit.yml'
+  pull_request:
+    paths:
+      - 'research/f3-anchor-circuit/**'
+      - '.github/workflows/f3-anchor-circuit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - working-directory: research/f3-anchor-circuit
+        run: |
+          set -euo pipefail
+          python3 local_window.py
+          python3 -O local_window.py
+          python3 -O anchor_check.py
+          g++ -O3 -std=c++17 scan.cpp -o /tmp/f3-basin
+          /tmp/f3-basin
+  kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@50fcf42d2e460296f1a34b402e990d1b24f8b596
+        with:
+          lake-package-directory: research/f3-crt-counterexample
+          auto-config: 'false'
+          build: 'false'
+          test: 'false'
+          lint: 'false'
+          use-mathlib-cache: 'true'
+          use-github-cache: 'false'
+      - name: Core and concrete endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$PWD"
+          cd research/f3-anchor-circuit
+          python3 generate_lean.py
+          cp *.lean "$root/research/f3-crt-counterexample/"
+          cd "$root/research/f3-crt-counterexample"
+          mkdir -p .lake/build/lib/lean
+          lake env lean -DwarningAsError=true -o .lake/build/lib/lean/CircuitCore.olean CircuitCore.lean 2>&1 | tee /tmp/circuit.log
+          lake env lean -DwarningAsError=true AnchorCore.lean 2>&1 | tee /tmp/anchor.log
+          lake env lean -DwarningAsError=true ReverseHall.lean 2>&1 | tee /tmp/reverse.log
+          lake env lean -DwarningAsError=true LemmWindow.lean 2>&1 | tee /tmp/window.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          expected={
+            'circuit':['Erdos650Circuit.'+s for s in ['only_circuit','injOn_of_left_inverse','three_offsets']],
+            'anchor':['Erdos650Anchor.'+s for s in ['triple_split','no_half_triangle','quotient_cap','no_dense_anchor','phase_compatibility']],
+            'reverse':['Erdos650ReverseHall.owner_surplus'],
+            'window':['Erdos650Circuit.Lemm.exact_window']
+          }
+          for file,decls in expected.items():
+              s=Path('/tmp/'+file+'.log').read_text()
+              for name in decls:
+                  m=re.search(r"'"+re.escape(name)+r"' depends on axioms:\s*\[([^\]]*)\]",s)
+                  if not m:
+                      if "'"+name+"' does not depend on any axioms" in s: continue
+                      raise SystemExit('missing axiom record '+name)
+                  if {v.strip() for v in m[1].split(',') if v.strip()}-{'propext','Quot.sound','Classical.choice'}: raise SystemExit('bad axioms '+name)
+                  print('PASS',name)
+          PY
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: generated-exact-window-and-logs
+          path: |
+            research/f3-anchor-circuit/LemmWindow.lean
+            /tmp/circuit.log
+            /tmp/anchor.log
+            /tmp/reverse.log
+            /tmp/window.log
