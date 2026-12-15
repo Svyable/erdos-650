@@ -175,3 +175,35 @@ to check the final result and print its axiom reports. The convergence
 proof formalizes the argument in [GENERALIZED.md](GENERALIZED.md).
 The numeric value of the exponent remains open here. No claim of
 historical priority or optimality is made for the numeric bounds.
+
+## Exact finite matching criterion
+
+For every real x, [FiniteMatchingExponent.lean](FiniteMatchingExponent.lean)
+proves that the following two statements are equivalent.
+
+- Every finite set of integer pairs with d ≥ 2 distinct differences has
+  at least one of its first, second or sum projections of size ≥ d^x.
+- Every m ≥ 2 satisfies (2m−1)^x ≤ f₃(m).
+
+Thus the limiting exponent itself works at **every** finite size, with
+constant one. The Lean statement `projection_iff_signed_matching` uses
+logarithmic ratios. The least upper bound on admissible x is attained.
+This criterion leaves the numerical value of that exponent open.
+
+The finite transfer starts in [KitExtension.lean](KitExtension.lean).
+For n ≥ 1, double the largest gap d of an optimal kit. A progression
+starting at p already contains p and p+2d, so adjoining p+4d gives a
+new gap at a cost of at most one point. In a Hall subfamily of s ≥ 2
+labels, discard the maximum. The remaining s−1 labels have three hits
+each, and their neighborhood can be extended to an (m−1)-gap kit for
+at most m−s more points. This gives min(m,K(m−1)) ≤ f₃(m).
+In particular K(m) ≤ f₃(m)+1 for m ≥ 6 and K(m−1) ≤ f₃(m) for m ≥ 7.
+
+Orient the m−1 gaps both ways and include the diagonal. The result has
+2m−1 signed differences. The projection estimate applies to that set.
+The full-rank alternative follows from (2m−1)³ ≤ m⁵ for m ≥ 2 and the
+previous exponent bound below 3/5. Conversely, taking the growth limit
+in the finite matching criterion recovers the projection estimate.
+
+Run `lake build FiniteMatchingExponent`, then
+`lake env lean -DwarningAsError=true FiniteMatchingExponent.lean`.

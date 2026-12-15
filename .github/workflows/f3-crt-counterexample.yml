@@ -46,6 +46,8 @@ jobs:
             lake env lean -DwarningAsError=true KitGrowth.lean
             lake env lean -DwarningAsError=true KitDigits.lean
             lake env lean -DwarningAsError=true ProjectionExponent.lean
+            lake env lean -DwarningAsError=true KitExtension.lean
+            lake env lean -DwarningAsError=true FiniteMatchingExponent.lean
           } | tee axiom-audit.txt
           python3 - <<'PY'
           import re
@@ -57,6 +59,11 @@ jobs:
                            "Erdos650Three.f3_log_limit", "Erdos650Three.K_twenty_power",
                            "Erdos650Three.f3_growth", "Erdos650Three.projection_iff",
                            "Erdos650Three.matching_projection"})
+          expected.update({"Erdos650Three.K_succ_le", "Erdos650Three.K_extension",
+                           "Erdos650Three.kit_pred_le_f3", "Erdos650Three.kit_sub_one_le_f3",
+                           "Erdos650Three.K_le_f3_add_two", "Erdos650Three.K_le_succ_f3",
+                           "Erdos650Three.K_pred_le_f3", "Erdos650Three.signed_matching_ratio",
+                           "Erdos650Three.projection_iff_signed_matching"})
           if not expected <= audited.keys():
               raise SystemExit(f"missing apex reports: {expected - audited.keys()}")
           for name, axioms in audited.items():
