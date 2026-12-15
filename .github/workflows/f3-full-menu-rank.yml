@@ -1,0 +1,73 @@
+name: Open 3N full-menu rank adapters
+on:
+  pull_request:
+    paths:
+      - 'research/f3-full-menu-rank/**'
+      - '.github/workflows/f3-full-menu-rank.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - run: |
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          echo "Source HEAD: $HEAD_SHA"
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Install pinned Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+      - name: Compile rank adapters
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$PWD"
+          math="$root/mathlib-pinned"
+          w="$(mktemp -d)"
+          test "$(git -C "$math" rev-parse HEAD)" = 0df444a360eaa60ab8c11dca51a86af692955474
+          cp research/f3-twelve-extrema/Extremal.lean research/f3-twelve-actual/Regular.lean \
+            research/f3-thirteen-aligned/DeficitReflection.lean research/f3-twelve-complete/StrictCut.lean \
+            research/f3-fourteen-ferrers/*.lean research/f3-full-menu-rank/FullMenuRank.lean "$w/"
+          mapfile -t modules < <(awk '/^import Mathlib\./{print $2}' "$w"/*.lean | sort -u)
+          (cd "$math" && lake exe cache get "${modules[@]}")
+          cd "$w"
+          export LEAN_PATH="$w:$math/.lake/build/lib/lean"
+          for l in "$math"/.lake/packages/*/.lake/build/lib/lean; do
+            export LEAN_PATH="$LEAN_PATH:$l"
+          done
+          pin=leanprover/lean4:v4.33.1
+          elan run "$pin" lean --version | grep -F 'version 4.33.1'
+          if grep -En '\b(sorry|admit|native_decide)\b|^[[:space:]]*(axiom|constant)[[:space:]]' FullMenuRank.lean; then exit 1; fi
+          for mod in Extremal Regular DeficitReflection StrictCut Ferrers ProfileFourteen AlignedFourteen DenseFive PacketAdapter FullMenuRank; do
+            elan run "$pin" lean -DwarningAsError=true -o "$mod.olean" "$mod.lean" 2>&1 | tee "$mod.log"
+          done
+          python3 - <<'PY'
+          import pathlib,re
+          names={'progression_rank_distance','same_label_rank','full_first_cut','rank_before_cut','rank_after_cut',
+                 'first_rank_edges_card','first_rank_edge_bounds','owner_rank_menu','double_owner_of_minimal'}
+          allowed={'propext','Classical.choice','Quot.sound'}
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",pathlib.Path('FullMenuRank.log').read_text())
+          if len(rows)!=len(names) or {n.split('.')[-1] for n,_ in rows}!=names:
+              raise SystemExit(('audit names',rows))
+          for name,ax in rows:
+              if not {a.strip() for a in ax.split(',') if a.strip()}<=allowed:
+                  raise SystemExit(('axiom violation',name,ax))
+          print('AXIOM_AUDIT_PASS',len(rows))
+          PY
+          echo FULL_MENU_RANK_ADAPTER_EXIT=0
