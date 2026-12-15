@@ -27,7 +27,10 @@ Install elan, then run `bash research/tomar-projection/replay.sh` from the
 repository root. The script fetches the exact donor commit into a temporary
 directory and verifies the Lean 4.35.0-rc3 and Mathlib pins. It then builds the
 actual donor closure and both new modules, and checks the eight named axiom
-reports. The separate local 4.33.1 run compiled the reusable transfer and
+reports. The immutable donor build tolerates its existing linter warnings;
+all locally authored modules still build with warnings treated as errors.
+The donor theorem and final composition must pass the same standard-axiom audit.
+The separate local 4.33.1 run compiled the reusable transfer and
 checked the concrete composition against the donor's type as a theorem
 premise; it did not independently rebuild the native donor.
 
