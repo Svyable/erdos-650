@@ -40,7 +40,7 @@ jobs:
       - name: Axiom and admission audit
         working-directory: research/f3-crt-counterexample
         run: |
-          lake build WidthExponent DirectionTransfer
+          lake build WidthExponent DirectionTransfer SingleMiddle
           for checker in check_joint check_sharpened check_four check_regions; do
             python3 "$checker.py"
             python3 -O "$checker.py"
@@ -66,6 +66,7 @@ jobs:
             lake env lean -DwarningAsError=true CommonDifferences.lean
             lake env lean -DwarningAsError=true WindowProjection.lean
             lake env lean -DwarningAsError=true DirectionTransfer.lean
+            lake env lean -DwarningAsError=true SingleMiddle.lean
           } | tee axiom-audit.txt
           python3 - <<'PY'
           import re
@@ -139,6 +140,11 @@ jobs:
               "Erdos650Three.Lower.balanced_projection",
               "Erdos650Three.Lower.thin_projection",
               "Erdos650Three.neighborhood_bound",
+              "Erdos650Three.hall_coefficient",
+              "Erdos650Three.single_bound",
+              "Erdos650Three.middle_thresholds",
+              "Erdos650Three.coefficient_ceiling",
+              "Erdos650Three.repeat_witness",
               "Erdos650Three.f3_coefficient",
               "Erdos650Three.common_differences_deficit",
               "Erdos650Three.common_differences_additive",

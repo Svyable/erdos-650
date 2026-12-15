@@ -374,9 +374,9 @@ theorem neighborhood_bound
   rw [show T.card = r+k+l by omega]
   exact profile_rank hR hpos h
 
-private theorem extend_rank {s m t : ℕ} (hsm : s ≤ m) (ht : 0 < t) (hst : t < s)
-    (h : 20597 / 10000 * ((s-1 : ℕ):ℝ) ^ kitExponent ≤ (t:ℝ)) :
-    20597 / 10000 * ((m-1 : ℕ):ℝ) ^ kitExponent ≤ ((t+(m-s) : ℕ):ℝ) := by
+private theorem extend_rank {c : ℝ} {s m t : ℕ} (hsm : s ≤ m) (ht : 0 < t) (hst : t < s)
+    (h : c * ((s-1 : ℕ):ℝ) ^ kitExponent ≤ (t:ℝ)) :
+    c * ((m-1 : ℕ):ℝ) ^ kitExponent ≤ ((t+(m-s) : ℕ):ℝ) := by
   let u := ((s-1 : ℕ):ℝ)
   let v := ((m-1 : ℕ):ℝ)
   have hu : 0 < u := by unfold u; exact_mod_cast (show 0 < s-1 by omega)
@@ -390,8 +390,8 @@ private theorem extend_rank {s m t : ℕ} (hsm : s ≤ m) (ht : 0 < t) (hst : t 
     unfold v u
     exact_mod_cast (show m-1 = s-1+(m-s) by omega)
   calc
-    20597 / 10000 * v ^ kitExponent
-        = 20597 / 10000 * u ^ kitExponent * (v/u)^kitExponent := by
+    c * v ^ kitExponent
+        = c * u ^ kitExponent * (v/u)^kitExponent := by
           rw [mul_assoc,← mul_rpow hu.le (by positivity),mul_div_cancel₀ _ hu.ne']
     _ ≤ (t:ℝ) * (v/u) := mul_le_mul h hp (by positivity) (by positivity)
     _ ≤ ((t+(m-s) : ℕ):ℝ) := by
@@ -400,8 +400,13 @@ private theorem extend_rank {s m t : ℕ} (hsm : s ≤ m) (ht : 0 < t) (hst : t 
 
 /-- Hall's deficiency theorem converts a bound on every neighborhood into a
 bound for the actual matching. The dummy-label step follows SignedMatching. -/
-theorem f3_coefficient (m : ℕ) :
-    min (m:ℝ) (20597 / 10000 * ((m-1 : ℕ):ℝ) ^ kitExponent) ≤ (f3 m:ℝ) := by
+theorem hall_coefficient (m : ℕ) {c : ℝ} (hc0 : 0 ≤ c)
+    (localBound : ∀ (x : ℝ), 1 ≤ x → ∀ (N : ℕ) (A T : Finset ℕ),
+      (∀ a ∈ A, 0 < a ∧ a < N) →
+      (∀ a ∈ A, ∀ b : ℕ, (b : ℝ) ∈ Set.Ioo x (x+3*(N:ℝ)) → a ∣ b → b ∈ T) →
+      A.card ≤ m → T.card ≤ A.card → T.card ≤ f3 m →
+      c * (A.card:ℝ)^kitExponent ≤ (T.card:ℝ)) :
+    min (m:ℝ) (c * ((m-1 : ℕ):ℝ) ^ kitExponent) ≤ (f3 m:ℝ) := by
   classical
   by_contra! hbad
   obtain ⟨hsmall,hfail⟩ := lt_min_iff.mp hbad
@@ -452,12 +457,13 @@ theorem f3_coefficient (m : ℕ) :
       change s.card ≤ T.card + (m-r)
       by_contra! hc
       have hdef : T.card < s.card := by omega
-      have he := neighborhood_bound x hx0 N S' T har hcover
+      have he := localBound x hx N S' T har hcover (by omega) (by omega)
+        (by dsimp [r] at hc; omega)
       have hbound := extend_rank hsm (card_pos.mpr tne) hdef
         ((mul_le_mul_of_nonneg_left (rpow_le_rpow (by positivity)
           (by exact_mod_cast (show s.card-1 ≤ S'.card by omega))
-          (by linarith [kitExponent_ge] : 0 ≤ kitExponent)) (by norm_num : (0:ℝ) ≤ 20597/10000)).trans he)
-      have hlt : ((T.card+(m-s.card):ℕ):ℝ) < 20597/10000 * ((m-1:ℕ):ℝ)^kitExponent :=
+          (by linarith [kitExponent_ge] : 0 ≤ kitExponent)) hc0).trans he)
+      have hlt : ((T.card+(m-s.card):ℕ):ℝ) < c * ((m-1:ℕ):ℝ)^kitExponent :=
         lt_of_le_of_lt (by exact_mod_cast (show T.card+(m-s.card) ≤ f3 m by dsimp [r] at hc; omega)) hfail
       exact (not_lt.mpr hbound) hlt
     obtain ⟨s, hs, g, hginj, hg⟩ := hall_deficiency_matching t (m-r) hhall
@@ -487,6 +493,11 @@ theorem f3_coefficient (m : ℕ) :
       simpa using hc
     · exact hgood
   omega
+
+theorem f3_coefficient (m : ℕ) :
+    min (m:ℝ) (20597 / 10000 * ((m-1 : ℕ):ℝ) ^ kitExponent) ≤ (f3 m:ℝ) :=
+  hall_coefficient m (by norm_num) fun x hx N A T hA cover _ _ _ =>
+    neighborhood_bound x (by linarith) N A T hA cover
 
 end Erdos650Three
 
@@ -712,3 +723,5 @@ theorem common_differences_iff_width {c : ℝ} (hc : 0 < c)
 end Erdos650Three
 #print axioms Erdos650Three.width_coefficient
 #print axioms Erdos650Three.common_differences_iff_width
+
+#print axioms Erdos650Three.hall_coefficient

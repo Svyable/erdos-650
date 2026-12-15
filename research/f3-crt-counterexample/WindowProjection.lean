@@ -20,7 +20,7 @@ def WindowBound (m a b c : ℕ) : Prop :=
     (G.image (fun p => p.1+p.2)).card ≤ c ∧
     Set.InjOn (fun p : ℤ × ℤ => p.1-p.2) (↑G)
 
-private theorem bound_of_rows (A U V M : Finset ℕ)
+theorem bound_of_rows (A U V M : Finset ℕ)
     (h : ∀ a ∈ A, ∃ p q z : ℕ, p ∈ U ∧ q ∈ V ∧ z ∈ M ∧
       p+q = 2*z ∧ (p+2*a = q ∨ q+2*a = p)) :
     WindowBound A.card U.card V.card M.card := by
