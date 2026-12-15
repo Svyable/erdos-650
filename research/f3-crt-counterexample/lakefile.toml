@@ -1,6 +1,6 @@
 name = "erdos650CRTCounterexample"
 version = "0.1.0"
-defaultTargets = ["FinalGadgets", "KitComparison", "GadgetUpward650", "KitDigits", "ProjectionExponent", "FiniteMatchingExponent"]
+defaultTargets = ["FinalGadgets", "KitComparison", "GadgetUpward650", "KitDigits", "ProjectionExponent", "FiniteMatchingExponent", "RealProjection", "KakeyaMatching"]
 
 [leanOptions]
 warningAsError = true
@@ -84,3 +84,9 @@ name = "KitExtension"
 
 [[lean_lib]]
 name = "FiniteMatchingExponent"
+
+[[lean_lib]]
+name = "RealProjection"
+
+[[lean_lib]]
+name = "KakeyaMatching"
