@@ -32,11 +32,11 @@ theorem K_succ_le {m : ℕ} (hm : 0 < m) : K (m+1) ≤ K m + 1 := by
     refine ⟨insert (2*d) D, q, by rw [card_insert_of_notMem hnew,hD], ?_⟩
     intro e he
     rcases mem_insert.mp he with rfl | h
-    · have hq : q (2*d) = p d := by simp only [q, if_pos rfl]
+    · have hq : q (2*d) = p d := by simp [q]
       rw [hq, show 2*(2*d) = 4*d by omega]
       exact ⟨by omega, mem_insert_of_mem h₀, mem_insert_of_mem h₂, mem_insert_self _ _⟩
     · have hne : e ≠ 2*d := by rintro rfl; exact hnew h
-      have hq : q e = p e := by simp only [q, if_neg hne]
+      have hq : q e = p e := by simp [q, hne]
       rw [hq]
       obtain ⟨h₁,h₂',h₃,h₄⟩ := hp e h
       exact ⟨h₁, mem_insert_of_mem h₂', mem_insert_of_mem h₃, mem_insert_of_mem h₄⟩
