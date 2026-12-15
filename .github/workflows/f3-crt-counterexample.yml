@@ -63,6 +63,8 @@ jobs:
             lake env lean -DwarningAsError=true ProjectionExponent.lean
             lake env lean -DwarningAsError=true KitExtension.lean
             lake env lean -DwarningAsError=true FiniteMatchingExponent.lean
+            lake env lean -DwarningAsError=true RealProjection.lean
+            lake env lean -DwarningAsError=true KakeyaMatching.lean
             lake env lean -DwarningAsError=true CommonDifferences.lean
             lake env lean -DwarningAsError=true WindowProjection.lean
             lake env lean -DwarningAsError=true DirectionTransfer.lean
@@ -128,6 +130,11 @@ jobs:
                            "Erdos650Three.K_le_f3_add_two", "Erdos650Three.K_le_succ_f3",
                            "Erdos650Three.K_pred_le_f3", "Erdos650Three.signed_matching_ratio",
                            "Erdos650Three.projection_iff_signed_matching"})
+          expected.update({"Erdos650Three.integer_model", "Erdos650Three.profile_universality",
+                           "Erdos650Three.real_form", "Erdos650Three.real_sumDiff_iff_matching",
+                           "Erdos650Three.sumDiff_least", "Erdos650Three.real_matching_duality",
+                           "Erdos650Three.kakeya_iff", "Erdos650Three.kakeya_iff_matching",
+                           "Erdos650Three.kakeya_matching"})
           expected.update({
               "Erdos650Three.projection_iff_common_differences",
               "Erdos650Three.common_differences_iff_projection",
