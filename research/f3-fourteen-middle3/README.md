@@ -15,6 +15,20 @@ the exactly-thirteen-marks reduction uses `f3(13)=13` (#37, stacked
 draft).  It does not address the original open-`2N` Erdős problem.  No
 novelty or priority claim (priority provisional, unaudited).
 
+## Joint missing-cell bound and actual cut adjacency
+
+[WindowBudget.lean](WindowBudget.lean) proves a uniform replacement for the separate profile calculations. Take a finite set D of distinct active labels in [1,N]. Omit N when N divides k. The finite set A must contain all active multiples in the open interval (k,k+3N), and may contain additional marks. This allows aligned anchors to stay in A. Let l,m,r count the three bands and let a be any active label with s ≥ 1 middle multiples. Then
+
+    2(s−1)² + 2|D| ≤ m(l+r).
+
+The two cuts are constructed by integer division at k+N and k+2N. Their edges have distinct positive gaps equal to the labels. For the second cut the right endpoint is strictly inside the window because equality would force the excluded aligned label.
+
+Write x,z for the outer counts belonging to a. They are each at least s−1. Charge a used multiple-of-a gap b **on either cut** to the first middle multiple minus b, in the left band. This bounds each rectangle's occupied cells by x. The two missing contributions together are at least x(s−2)+sz ≥ 2(s−1)² for s≥2. For s=1 ordinary edge counts suffice.
+
+With at most 13 marks and at least 13 active labels the right side is at most 42. Thus s≤3 without inspecting the profile. `Data.adjacency` identifies the entire middle set from the two cut endpoints. For three middle terms it supplies both additional outer translates. The bound uses `Data.small` or the weaker band-sum input of `Data.thirteen`.
+
+This verifies one pruning step of the fourteen-label search. It leaves the full enumeration, packet-to-leaf translation and certificate membership to be proved.
+
 ## Packet, menus, and the exact adjacency
 
 Bands are half-open: `L=(k,k+N]`, `M=(k+N,k+2N]`, `R=(k+2N,k+3N)`, with
