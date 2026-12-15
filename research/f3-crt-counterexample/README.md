@@ -207,3 +207,29 @@ in the finite matching criterion recovers the projection estimate.
 
 Run `lake build FiniteMatchingExponent`, then
 `lake env lean -DwarningAsError=true FiniteMatchingExponent.lean`.
+
+## Strict open windows of varying width
+
+Let w(m) be an arbitrary real multiplier with 3 ≤ w(m) < 4 for every m.
+Write R(m) for the guaranteed rank in a strict open window of length w(m)N.
+The function w can approach 4 at any rate. For m ≥ 6,
+
+    f₃(m) ≤ R(m) ≤ 3 f₃(m) + 3.
+
+Consequently log R(m) / log m has the same limit as at width three. For
+every real exponent x, the projection inequality is equivalent to the
+finite tests (2m−1)^x ≤ R(m) for all m ≥ 2. The Lean statement uses logs.
+This result does not include the endpoint w(m) = 4.
+
+[WidthThree.lean](WidthThree.lean) places a kit in the window. With Q the
+factorial stride, L a bound on all gaps and P a bound on all starts, take
+M = QC+1 so large that (4−w(m))M > QP + 4LQ. Choose X > M by CRT with
+M+Qd dividing X−QP+Qp(d) for every gap d. In the open window starting at
+X−M with N=M+LQ, the preceding multiple lies at or below the left endpoint.
+The multiple three steps after the prescribed one is at least X−QP+3M,
+strictly above the right endpoint. Thus the same three copies of a kit
+cover every hit, independently of how close w(m) is to four.
+
+[WidthExponent.lean](WidthExponent.lean) combines that upper bound with
+interval containment and the one-point extension theorem. Run
+`lake build WidthExponent` to check both modules.

@@ -65,6 +65,12 @@ name = "ApexUpward650"
 name = "GadgetUpward650"
 
 [[lean_lib]]
+name = "WidthThree"
+
+[[lean_lib]]
+name = "WidthExponent"
+
+[[lean_lib]]
 name = "KatzTao"
 
 [[lean_lib]]
