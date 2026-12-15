@@ -1,6 +1,6 @@
 name = "erdos650CRTCounterexample"
 version = "0.1.0"
-defaultTargets = ["FinalGadgets", "KitComparison", "GadgetUpward650", "KitDigits", "ProjectionExponent", "FiniteMatchingExponent", "RealProjection", "KakeyaMatching"]
+defaultTargets = ["FinalGadgets", "KitComparison", "GadgetUpward650", "KitDigits", "ProjectionExponent", "FiniteMatchingExponent", "RealProjection", "KakeyaMatching", "StrictConstant"]
 
 [leanOptions]
 warningAsError = true
@@ -38,6 +38,48 @@ name = "ProgressionTransport"
 name = "KitCost"
 
 [[lean_lib]]
+name = "ProjectionTransfer"
+
+[[lean_lib]]
+name = "Fresh"
+
+[[lean_lib]]
+name = "DefectPower"
+
+[[lean_lib]]
+name = "Nonattainment"
+
+[[lean_lib]]
+name = "StrictMatching"
+
+[[lean_lib]]
+name = "IID"
+
+[[lean_lib]]
+name = "Typical"
+
+[[lean_lib]]
+name = "TensorProjection"
+
+[[lean_lib]]
+name = "Entropy"
+
+[[lean_lib]]
+name = "LogBound"
+
+[[lean_lib]]
+name = "EntropyCertificate"
+
+[[lean_lib]]
+name = "Fifteen"
+
+[[lean_lib]]
+name = "Constant3b"
+
+[[lean_lib]]
+name = "StrictConstant"
+
+[[lean_lib]]
 name = "KitSmall"
 
 [[lean_lib]]
@@ -65,7 +107,19 @@ name = "ApexUpward650"
 name = "GadgetUpward650"
 
 [[lean_lib]]
+name = "WidthThree"
+
+[[lean_lib]]
+name = "WidthExponent"
+
+[[lean_lib]]
 name = "KatzTao"
+
+[[lean_lib]]
+name = "FiveTerms"
+
+[[lean_lib]]
+name = "HallError"
 
 [[lean_lib]]
 name = "SignedMatching"
@@ -90,3 +144,22 @@ name = "RealProjection"
 
 [[lean_lib]]
 name = "KakeyaMatching"
+name = "CommonDifferences"
+
+[[lean_lib]]
+name = "WindowProjection"
+
+[[lean_lib]]
+name = "DirectionTransfer"
+
+[[lean_lib]]
+name = "SingleMiddle"
+
+[[lean_lib]]
+name = "MiddleMultiplicity"
+
+[[lean_lib]]
+name = "MixedWitness"
+
+[[lean_lib]]
+name = "LimitReduction"

@@ -70,3 +70,13 @@ of Ruzsa and uses Green–Tao in the prime-only direction.
 Katz and Tao, arXiv:math/9906097, supply the classical exponent bound.
 This is a specialization to the exact matching variant, with an explicit
 additive Hall loss; no first-discovery claim is made without more audit.
+
+## Uniform coefficients at the limiting exponent
+
+[Two cuts and a midpoint](TwoCuts.md) gives a written strengthening for
+the open length-$3N$ variant. With $\alpha$ the exponent above, it proves
+$f_3(m)\ge 2.2067(m-1)^\alpha$ for $m\ge 5$ and a lower limit of
+$2.4039$ for $f_3(m)/m^\alpha$. Section 7 compares the new test with
+[the formal signed matching test](FiniteMatchingExponent.lean).
+Run `python3 check_two_cuts.py` for the exact numerical inequalities.
+The entropy and geometric arguments remain written proofs.

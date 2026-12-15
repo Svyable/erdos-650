@@ -12,9 +12,11 @@ set_option autoImplicit false
 namespace Erdos650Three
 open Finset Filter Real
 
-/-- The signed encoding from SignedMatching applied at the optimal exponent. -/
-private theorem signed_kit_ratio {n : ℕ} (hn : 0 < n) :
-    kitExponent ≤ log (K n) / log ((2*n+1 : ℕ) : ℝ) := by
+/-- Encode both orientations of every gap of an optimal kit and add the diagonal. -/
+theorem signed_kit_projections {n : ℕ} (hn : 0 < n) :
+    ∃ G : Finset (ℤ × ℤ), (differences G).card = 2*n+1 ∧
+      (G.image Prod.fst).card ≤ K n ∧ (G.image Prod.snd).card ≤ K n ∧
+      (G.image (fun z => z.1 + z.2)).card ≤ K n := by
   obtain ⟨T,⟨D,p,hD,hp⟩,hT⟩ := K_hit n
   have ht : T.Nonempty := card_pos.mp (hT.symm ▸ K_pos hn)
   obtain ⟨t,ht⟩ := ht
@@ -73,8 +75,8 @@ private theorem signed_kit_ratio {n : ℕ} (hn : 0 < n) :
       simp only [edge,c,ne,↓reduceIte,Int.natAbs_neg,Int.natAbs_natCast]
       exact ⟨mem_image.mpr ⟨_,h1,by omega⟩,mem_image.mpr ⟨_,h3,by omega⟩,
         mem_image.mpr ⟨_,h2,by omega⟩⟩
-  rw [← hg,← hT]
-  apply optimal_projection G T.card (by omega)
+  rw [← hT]
+  refine ⟨G,hg,?_,?_,?_⟩
   · refine (card_le_card (t := U) ?_).trans card_image_le
     intro x hx
     obtain ⟨_,hp',rfl⟩ := mem_image.mp hx
@@ -91,8 +93,15 @@ private theorem signed_kit_ratio {n : ℕ} (hn : 0 < n) :
     obtain ⟨z,hz,rfl⟩ := mem_image.mp hp'
     exact (hmem z hz).2.2
 
-private theorem full_ratio {m : ℕ} (hm : 2 ≤ m) :
-    kitExponent ≤ log m / log ((2*m-1 : ℕ) : ℝ) := by
+/-- The signed encoding from SignedMatching applied at the optimal exponent. -/
+private theorem signed_kit_ratio {n : ℕ} (hn : 0 < n) :
+    kitExponent ≤ log (K n) / log ((2*n+1 : ℕ) : ℝ) := by
+  obtain ⟨G,hG,hx,hy,hs⟩ := signed_kit_projections hn
+  rw [← hG]
+  exact optimal_projection G (K n) (by omega) hx hy hs
+
+theorem strict_full_ratio {m : ℕ} (hm : 2 ≤ m) :
+    kitExponent < log m / log ((2*m-1 : ℕ) : ℝ) := by
   have h : (2*m-1)^3 ≤ m^5 := by
     by_cases h3 : 3 ≤ m
     · calc
@@ -108,7 +117,7 @@ private theorem full_ratio {m : ℕ} (hm : 2 ≤ m) :
   have hu := log_le_log (by positivity) he
   rw [log_pow,log_pow] at hu
   norm_num at hu
-  apply le_trans f3_growth.2.2.2.le
+  apply lt_of_lt_of_le f3_growth.2.2.2
   apply (le_div_iff₀ (log_pos hp)).mpr
   linarith
 
@@ -122,7 +131,7 @@ theorem signed_matching_ratio {m : ℕ} (hm : 2 ≤ m) :
   rcases le_total m (K (m-1)) with hle | hle
   · have hm' := kit_pred_le_f3 m
     rw [min_eq_left hle] at hm'
-    exact (full_ratio hm).trans (div_le_div_of_nonneg_right
+    exact (strict_full_ratio hm).le.trans (div_le_div_of_nonneg_right
       (log_le_log (by exact_mod_cast (show 0 < m by omega)) (by exact_mod_cast hm'))
       (log_pos hp).le)
   · have hm' := kit_pred_le_f3 m
