@@ -146,3 +146,26 @@ minimizing label subset of size $s$ with $n=f_3(m)=t+m-s$.
 If $n<m$, then $s-1\ge t>0$. For any of the upper bounds $s-1\le B(t)$
 here, $B(u)/u$ is increasing for $u>0$. It follows that
 $B(n)\ge(n/t)(s-1)\ge s-1+n-t=m-1$. Larger windows retain every match.
+
+## What a failure of either proposed coefficient would require
+
+[SingleMiddle.lean](SingleMiddle.lean) formalizes the following restriction.
+Take labels strictly below $N$. Count a label once in $s$ if its first
+multiple strictly above $x+N$ has successor strictly above $x+2N$.
+For $t$ marks covering the menus of these labels, $t\ge2.5466s^\alpha$.
+Indeed the endpoints now land in opposite outer intervals. For region
+sizes $l,k,r$, multiplying the projection by its transpose bounds the
+endpoint counts by $lr$ and the sum count by $k^2$. Apply the balanced
+projection theorem, $lr\le((l+r)/2)^2$, and weighted AM–GM.
+
+If the capped bound at $m$ fails, the theorem `repeat_witness` produces
+a nonempty family of $g\le m$ labels strictly below $N$ covered by
+$t\le\min(g,f_3(m))$ marks, with $t<c g^\alpha$. For $c=2.27$ it forces
+$6s<5g$. For $c=2.5039$ it forces $37s<36g$. The latter restriction
+applies to failures of the stronger finite inequality, including any
+eventual subsequence bounded strictly below the proposed limit.
+The two density tests do not exclude all possible witnesses.
+
+Conversely, `coefficient_ceiling` shows that any **uncapped** coefficient
+valid from $m=5$ must be below $2.35$, using $f_3(5)\le5$ and
+$\alpha\ge6/11$. This upper bound does not apply to the liminf.

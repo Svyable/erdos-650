@@ -162,3 +162,6 @@ name = "MatchingBudget"
 
 [[lean_lib]]
 name = "PathComparison"
+
+[[lean_lib]]
+name = "SingleMiddle"
