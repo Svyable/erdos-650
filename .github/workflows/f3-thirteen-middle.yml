@@ -1,0 +1,45 @@
+name: Thirteen-label middle transport audit
+on:
+  push:
+    branches: [research/f3-thirteen-middle-transport]
+  pull_request:
+    paths:
+      - 'research/f3-thirteen-middle/**'
+      - 'research/f3-twelve-complete/**'
+      - 'research/f3-twelve-actual/Regular.lean'
+      - 'research/f3-twelve-extrema/Extremal.lean'
+      - 'research/f3-triangles/F3Nine.lean'
+      - '.github/workflows/f3-thirteen-middle.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$(cat research/f3-twelve-complete/lean-toolchain)"
+      - name: Fetch cached dependencies
+        working-directory: mathlib-pinned
+        run: |
+          mapfile -t modules < <(awk '/^import Mathlib\./{ print $2 }' ../research/f3-twelve-complete/Imports.lean ../research/f3-twelve-extrema/Extremal.lean ../research/f3-twelve-actual/Regular.lean ../research/f3-thirteen-middle/*.lean | sort -u)
+          lake exe cache get "${modules[@]}"
+      - name: Check all modules and independent examples
+        run: F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-thirteen-middle/replay.sh
