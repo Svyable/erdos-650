@@ -1,6 +1,6 @@
 name = "erdos650CRTCounterexample"
 version = "0.1.0"
-defaultTargets = ["FinalGadgets", "KitComparison", "GadgetUpward650"]
+defaultTargets = ["FinalGadgets", "KitComparison", "GadgetUpward650", "KitDigits", "ProjectionExponent"]
 
 [leanOptions]
 warningAsError = true
@@ -63,3 +63,18 @@ name = "ApexUpward650"
 
 [[lean_lib]]
 name = "GadgetUpward650"
+
+[[lean_lib]]
+name = "KatzTao"
+
+[[lean_lib]]
+name = "SignedMatching"
+
+[[lean_lib]]
+name = "KitGrowth"
+
+[[lean_lib]]
+name = "KitDigits"
+
+[[lean_lib]]
+name = "ProjectionExponent"
