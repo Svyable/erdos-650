@@ -6,7 +6,7 @@ set_option autoImplicit false
 namespace Erdos650Three
 open Real Finset Erdos650Projection Lower
 
-private lemma weighted {x y u : ℝ} (r s : ℕ)
+lemma projection_weighted {x y u : ℝ} (r s : ℕ)
     (hx : 0 < x) (hy : 0 < y) (hu : 0 < u)
     (h : (r : ℝ)*x + s*y ≤ ((r : ℝ)+s)*u) :
     x^r * y^s ≤ u^(r+s) := by
@@ -37,7 +37,7 @@ private theorem single_mean {a x k t : ℝ} (ha : 0 ≤ a) (hx : 0 ≤ x)
         apply mul_le_mul (by norm_num) _ (by positivity) (by positivity)
         gcongr
       _ = (44/12*x)^12 * (22/10*k)^10 := by ring
-      _ ≤ t^(12+10) := weighted 12 10 (by positivity) (by positivity) ht (by norm_num; linarith)
+      _ ≤ t^(12+10) := projection_weighted 12 10 (by positivity) (by positivity) ht (by norm_num; linarith)
       _ = t^22 := by rfl
   · calc
       _ ≤ ((44/20:ℝ)^20*(22/2)^2) * ((x^2)^10*(k*k)^1) := by
@@ -45,7 +45,7 @@ private theorem single_mean {a x k t : ℝ} (ha : 0 ≤ a) (hx : 0 ≤ x)
         apply mul_le_mul (by norm_num) _ (by positivity) (by positivity)
         gcongr
       _ = (44/20*x)^20 * (22/2*k)^2 := by ring
-      _ ≤ t^(20+2) := weighted 20 2 (by positivity) (by positivity) ht (by norm_num; linarith)
+      _ ≤ t^(20+2) := projection_weighted 20 2 (by positivity) (by positivity) ht (by norm_num; linarith)
       _ = t^22 := by rfl
 
 private theorem profile_rank {m l k r : ℕ}

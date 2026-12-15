@@ -150,3 +150,12 @@ name = "DirectionTransfer"
 
 [[lean_lib]]
 name = "SingleMiddle"
+
+[[lean_lib]]
+name = "MiddleMultiplicity"
+
+[[lean_lib]]
+name = "MixedWitness"
+
+[[lean_lib]]
+name = "LimitReduction"

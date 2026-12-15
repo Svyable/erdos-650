@@ -400,11 +400,11 @@ private theorem extend_rank {c : ℝ} {s m t : ℕ} (hsm : s ≤ m) (ht : 0 < t)
 
 /-- Hall's deficiency theorem converts a bound on every neighborhood into a
 bound for the actual matching. The dummy-label step follows SignedMatching. -/
-theorem hall_coefficient (m : ℕ) {c : ℝ} (hc0 : 0 ≤ c)
+theorem hall_coefficient_large (m : ℕ) {c : ℝ} (hc0 : 0 ≤ c)
     (localBound : ∀ (x : ℝ), 1 ≤ x → ∀ (N : ℕ) (A T : Finset ℕ),
       (∀ a ∈ A, 0 < a ∧ a < N) →
       (∀ a ∈ A, ∀ b : ℕ, (b : ℝ) ∈ Set.Ioo x (x+3*(N:ℝ)) → a ∣ b → b ∈ T) →
-      A.card ≤ m → T.card ≤ A.card → T.card ≤ f3 m →
+      m ≤ A.card + f3 m → A.card ≤ m → T.card ≤ A.card → T.card ≤ f3 m →
       c * (A.card:ℝ)^kitExponent ≤ (T.card:ℝ)) :
     min (m:ℝ) (c * ((m-1 : ℕ):ℝ) ^ kitExponent) ≤ (f3 m:ℝ) := by
   classical
@@ -457,7 +457,8 @@ theorem hall_coefficient (m : ℕ) {c : ℝ} (hc0 : 0 ≤ c)
       change s.card ≤ T.card + (m-r)
       by_contra! hc
       have hdef : T.card < s.card := by omega
-      have he := localBound x hx N S' T har hcover (by omega) (by omega)
+      have htpos := card_pos.mpr tne
+      have he := localBound x hx N S' T har hcover (by dsimp [r] at hc; omega) (by omega) (by omega)
         (by dsimp [r] at hc; omega)
       have hbound := extend_rank hsm (card_pos.mpr tne) hdef
         ((mul_le_mul_of_nonneg_left (rpow_le_rpow (by positivity)
@@ -493,6 +494,15 @@ theorem hall_coefficient (m : ℕ) {c : ℝ} (hc0 : 0 ≤ c)
       simpa using hc
     · exact hgood
   omega
+
+theorem hall_coefficient (m : ℕ) {c : ℝ} (hc0 : 0 ≤ c)
+    (localBound : ∀ (x : ℝ), 1 ≤ x → ∀ (N : ℕ) (A T : Finset ℕ),
+      (∀ a ∈ A, 0 < a ∧ a < N) →
+      (∀ a ∈ A, ∀ b : ℕ, (b : ℝ) ∈ Set.Ioo x (x+3*(N:ℝ)) → a ∣ b → b ∈ T) →
+      A.card ≤ m → T.card ≤ A.card → T.card ≤ f3 m →
+      c * (A.card:ℝ)^kitExponent ≤ (T.card:ℝ)) :
+    min (m:ℝ) (c * ((m-1 : ℕ):ℝ) ^ kitExponent) ≤ (f3 m:ℝ) :=
+  hall_coefficient_large m hc0 fun x hx N A T ha cov _ => localBound x hx N A T ha cov
 
 theorem f3_coefficient (m : ℕ) :
     min (m:ℝ) (20597 / 10000 * ((m-1 : ℕ):ℝ) ^ kitExponent) ≤ (f3 m:ℝ) :=
@@ -725,3 +735,4 @@ end Erdos650Three
 #print axioms Erdos650Three.common_differences_iff_width
 
 #print axioms Erdos650Three.hall_coefficient
+#print axioms Erdos650Three.hall_coefficient_large
