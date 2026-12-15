@@ -40,7 +40,11 @@ jobs:
       - name: Axiom and admission audit
         working-directory: research/f3-crt-counterexample
         run: |
-          lake build WidthExponent
+          lake build WidthExponent DirectionTransfer
+          for checker in check_joint check_sharpened check_four check_regions; do
+            python3 "$checker.py"
+            python3 -O "$checker.py"
+          done
           if grep -nE '(^|[^A-Za-z0-9_])(sorry|admit|native_decide|axiom)([^A-Za-z0-9_]|$)' *.lean; then
             exit 1
           fi
@@ -59,6 +63,9 @@ jobs:
             lake env lean -DwarningAsError=true ProjectionExponent.lean
             lake env lean -DwarningAsError=true KitExtension.lean
             lake env lean -DwarningAsError=true FiniteMatchingExponent.lean
+            lake env lean -DwarningAsError=true CommonDifferences.lean
+            lake env lean -DwarningAsError=true WindowProjection.lean
+            lake env lean -DwarningAsError=true DirectionTransfer.lean
           } | tee axiom-audit.txt
           python3 - <<'PY'
           import re
@@ -117,6 +124,28 @@ jobs:
                            "Erdos650Three.K_le_f3_add_two", "Erdos650Three.K_le_succ_f3",
                            "Erdos650Three.K_pred_le_f3", "Erdos650Three.signed_matching_ratio",
                            "Erdos650Three.projection_iff_signed_matching"})
+          expected.update({
+              "Erdos650Three.projection_iff_common_differences",
+              "Erdos650Three.common_differences_iff_projection",
+              "Erdos650Three.common_differences_iff_matching",
+              "Erdos1097.erdos_1097",
+              "Erdos650Three.Lower.window_projection",
+              "Erdos650Three.Lower.WindowBound.swap",
+              "Erdos650Three.Lower.antiDiagonal",
+              "Erdos650Three.Lower.WindowBound.mul",
+              "Erdos650Three.Lower.horizontal",
+              "Erdos650Three.Lower.WindowBound.pow",
+              "Erdos650Three.Lower.profile_mean",
+              "Erdos650Three.Lower.balanced_projection",
+              "Erdos650Three.Lower.thin_projection",
+              "Erdos650Three.neighborhood_bound",
+              "Erdos650Three.f3_coefficient",
+              "Erdos650Three.common_differences_deficit",
+              "Erdos650Three.common_differences_additive",
+              "Erdos650Three.common_differences_strict",
+              "Erdos650Three.width_coefficient",
+              "Erdos650Three.common_differences_iff_width",
+          })
           if not expected <= audited.keys():
               raise SystemExit(f"missing apex reports: {expected - audited.keys()}")
           for name, axioms in audited.items():
