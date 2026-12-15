@@ -43,7 +43,7 @@ theorem tight15 : commensurateCap 9 1 6 1 = 4 := by decide +kernel
 /-- A distant extreme pair and two short three-step spans cannot coexist
 when all adjacent separations are at least the minimum stride. -/
 theorem distinct_five_impossible (a N x1 x2 x3 x4 x5 : Int)
-    (ha : 0 < a) (hN : N < 4*a)
+    (_ha : 0 < a) (hN : N < 4*a)
     (h12 : a ≤ x2-x1) (h23 : a ≤ x3-x2)
     (h34 : a ≤ x4-x3) (h45 : a ≤ x5-x4)
     (hspan : N < x5-x1 → 3*N ≤ 2*(x5-x1))
