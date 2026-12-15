@@ -1,6 +1,7 @@
 import KitSmall
 import KitSubadd
 import KitLowerApex
+import SignedMatching
 
 namespace Erdos650Three
 
@@ -15,4 +16,8 @@ theorem kit_comparison (m : ℕ) :
   exact K_le_of_kit ⟨D,p,rfl,hp⟩
 
 #print axioms kit_comparison
+#print axioms Lower.KT.sumDifferenceBound
+#print axioms signed_progression_bound
+#print axioms good_signedRank
+#print axioms f3_signed_power
 end Erdos650Three
