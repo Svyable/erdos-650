@@ -138,3 +138,12 @@ name = "KitExtension"
 
 [[lean_lib]]
 name = "FiniteMatchingExponent"
+
+[[lean_lib]]
+name = "CommonDifferences"
+
+[[lean_lib]]
+name = "WindowProjection"
+
+[[lean_lib]]
+name = "DirectionTransfer"
