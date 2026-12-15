@@ -69,18 +69,17 @@ private theorem profile_rank {m l k r : ℕ}
 noncomputable def singles (x : ℝ) (N : ℕ) (A : Finset ℕ) : Finset ℕ :=
   A.filter fun a => x+2*N < (first (x+N) a : ℝ) + a
 
-theorem single_bound
+noncomputable def centerSize (x : ℝ) (N : ℕ) (T : Finset ℕ) :=
+  (T.filter fun b : ℕ => x+N < (b:ℝ)).card -
+    (T.filter fun b : ℕ => x+2*N < (b:ℝ)).card
+
+theorem single_geometry
     (x : ℝ) (hx : 0 ≤ x) (N : ℕ) (A T : Finset ℕ)
     (hA : ∀ a ∈ A, 0 < a ∧ a < N)
     (cover : ∀ a ∈ A, ∀ b : ℕ, (b : ℝ) ∈ Set.Ioo x (x+3*(N:ℝ)) → a ∣ b → b ∈ T)
-    (onlyOne : ∀ a ∈ A, x+2*N < (first (x+N) a : ℝ) + a) :
-    25466 / 10000 * (A.card:ℝ) ^ kitExponent ≤ (T.card:ℝ) := by
-  by_cases hn : A.Nonempty
-  swap
-  · rw [not_nonempty_iff_eq_empty.mp hn,card_empty,Nat.cast_zero,
-      Real.zero_rpow (by linarith [kitExponent_ge] : kitExponent ≠ 0),mul_zero]
-    positivity
-  have hpos := card_pos.mpr hn
+    (onlyOne : ∀ a ∈ A, x+2*N < (first (x+N) a : ℝ) + a)
+    (hn : A.Nonempty) :
+    ∃ l k r, T.card = l+k+r ∧ centerSize x N T = k ∧ WindowBound A.card l r k := by
   obtain ⟨a,ha⟩ := hn
   have hN := (hA a ha).1.trans (hA a ha).2
   let L := T.filter (fun b : ℕ => (b : ℝ) ≤ x+N)
@@ -123,8 +122,22 @@ theorem single_bound
       linarith
     · rw [Nat.cast_add]
       exact onlyOne a ha
-  rw [show T.card = L.card + M.card + R.card by omega]
-  exact profile_rank h hpos
+  exact ⟨L.card,M.card,R.card,by omega,show P.card-R.card = M.card by omega,h⟩
+
+theorem single_bound
+    (x : ℝ) (hx : 0 ≤ x) (N : ℕ) (A T : Finset ℕ)
+    (hA : ∀ a ∈ A, 0 < a ∧ a < N)
+    (cover : ∀ a ∈ A, ∀ b : ℕ, (b : ℝ) ∈ Set.Ioo x (x+3*(N:ℝ)) → a ∣ b → b ∈ T)
+    (onlyOne : ∀ a ∈ A, x+2*N < (first (x+N) a : ℝ) + a) :
+    25466 / 10000 * (A.card:ℝ) ^ kitExponent ≤ (T.card:ℝ) := by
+  by_cases hn : A.Nonempty
+  swap
+  · rw [not_nonempty_iff_eq_empty.mp hn,card_empty,Nat.cast_zero,
+      Real.zero_rpow (by linarith [kitExponent_ge] : kitExponent ≠ 0),mul_zero]
+    positivity
+  obtain ⟨l,k,r,he,_,h⟩ := single_geometry x hx N A T hA cover onlyOne hn
+  rw [he]
+  exact profile_rank h (card_pos.mpr hn)
 
 /-- Scaling by a retained fraction costs at most its inverse to the 3/5. -/
 private theorem retain {a b t c r : ℝ} (hb : 0 ≤ b) (ha : 0 ≤ a)

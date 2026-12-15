@@ -40,7 +40,7 @@ jobs:
       - name: Axiom and admission audit
         working-directory: research/f3-crt-counterexample
         run: |
-          lake build WidthExponent DirectionTransfer SingleMiddle LimitReduction
+          lake build WidthExponent DirectionTransfer SingleMiddle JointLimit
           for checker in check_joint check_sharpened check_four check_regions; do
             python3 "$checker.py"
             python3 -O "$checker.py"
@@ -67,7 +67,7 @@ jobs:
             lake env lean -DwarningAsError=true WindowProjection.lean
             lake env lean -DwarningAsError=true DirectionTransfer.lean
             lake env lean -DwarningAsError=true SingleMiddle.lean
-            for module in MiddleMultiplicity MixedWitness LimitReduction; do
+            for module in MiddleMultiplicity MixedWitness LimitReduction JointProfile JointLimit; do
               lake env lean -DwarningAsError=true "$module.lean"
             done
           } | tee axiom-audit.txt
@@ -165,6 +165,11 @@ jobs:
               "Erdos650Three.mixed_witness",
               "Erdos650Three.share",
               "Erdos650Three.limit_of_two_hit_band",
+              "Erdos650Three.limit_from_local",
+              "Erdos650Three.paired_profile",
+              "Erdos650Three.paired_estimate",
+              "Erdos650Three.two_hit_bound",
+              "Erdos650Three.uniform_width_limit",
           })
           if not expected <= audited.keys():
               raise SystemExit(f"missing apex reports: {expected - audited.keys()}")

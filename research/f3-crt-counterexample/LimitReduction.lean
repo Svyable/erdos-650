@@ -42,12 +42,15 @@ def TwoHitBand : Prop :=
     29*g < 1000*(doubles x N B).card → 1000*(doubles x N B).card < 527*g →
     25039/10000 * (g:ℝ)^kitExponent ≤ (T.card:ℝ)
 
-private theorem remove_band (band : TwoHitBand) :
+def ShortCover (K : ℝ) : Prop :=
     ∀ᶠ g : ℕ in atTop, ∀ (x : ℝ), 1 ≤ x → ∀ (N : ℕ) (B T : Finset ℕ),
       (∀ a ∈ B, 0 < a ∧ a < N) →
       (∀ a ∈ B, ∀ b : ℕ, (b : ℝ) ∈ Set.Ioo x (x+3*(N:ℝ)) → a ∣ b → b ∈ T) →
       B.card = g → triples x N B = ∅ →
-      25039/10000 * (g:ℝ)^kitExponent ≤ (T.card:ℝ) := by
+      K * (g:ℝ)^kitExponent ≤ (T.card:ℝ)
+
+private theorem remove_band (band : TwoHitBand) : ShortCover (25039/10000) := by
+  unfold ShortCover
   unfold TwoHitBand at band
   filter_upwards [band] with g h
   intro x hx N B T ha cov he ht
@@ -69,31 +72,31 @@ private theorem remove_band (band : TwoHitBand) :
   push_cast
   linarith
 
-private theorem scaled {c m b : ℝ} (hc : 0 < c) (hm : 0 < m)
-    (hb : c*m ≤ 25039/10000*b) (hbm : b ≤ m) :
-    c*m^kitExponent ≤ 25039/10000*b^kitExponent := by
-  have hp : 0 < b := by nlinarith [mul_pos hc hm]
+private theorem scaled {c m b K : ℝ} (hK : 0 < K) (hc : 0 < c) (hm : 0 < m)
+    (hb : c*m ≤ K*b) (hbm : b ≤ m) :
+    c*m^kitExponent ≤ K*b^kitExponent := by
+  have hp : 0 < b := by exact pos_of_mul_pos_right (lt_of_lt_of_le (mul_pos hc hm) hb) hK.le
   have hr := (one_le_div hp).mpr hbm
   have h : (m/b)^kitExponent ≤ m/b :=
     (rpow_le_rpow_of_exponent_le hr (by linarith [f3_growth.2.2.2] : kitExponent ≤ 1)).trans
       (rpow_one _).le
-  have h' : c*(m/b)^kitExponent ≤ 25039/10000 := by
+  have h' : c*(m/b)^kitExponent ≤ K := by
     apply (mul_le_mul_of_nonneg_left h hc.le).trans
     rw [← mul_div_assoc,div_le_iff₀ hp]
     exact hb
   rw [div_rpow hm.le hp.le,← mul_div_assoc,div_le_iff₀ (by positivity)] at h'
   exact h'
 
-/-- Liminf formulation with the original denominator m^α and no loss
-in the target coefficient. Only the two-hit band remains as a premise. -/
-theorem limit_of_two_hit_band (band : TwoHitBand) (c : ℝ) (hc : c < 25039/10000) :
+theorem limit_from_local {K : ℝ} (hK : 0 < K) (hk : K ≤ 3) (localBound : ShortCover K)
+    (c : ℝ) (hc : c < K) :
     ∀ᶠ m : ℕ in atTop, c*(m:ℝ)^kitExponent ≤ (f3 m:ℝ) := by
   by_cases cp : 0 < c
   swap
   · exact Eventually.of_forall fun m =>
       (mul_nonpos_of_nonpos_of_nonneg (le_of_not_gt cp) (by positivity)).trans (by positivity)
-  obtain ⟨g₀,hg₀⟩ := eventually_atTop.1 (remove_band band)
-  let δ := (25039/10000-c)/10
+  unfold ShortCover at localBound
+  obtain ⟨g₀,hg₀⟩ := eventually_atTop.1 localBound
+  let δ := (K-c)/10
   have hd : 0 < δ := by unfold δ; linarith
   have hd' : δ < 1/3 := by unfold δ; linarith
   have hlarge : Tendsto (fun m : ℕ => (m:ℝ)) atTop atTop := tendsto_natCast_atTop_atTop
@@ -142,11 +145,21 @@ theorem limit_of_two_hit_band (band : TwoHitBand) (c : ℝ) (hc : c < 25039/1000
   have hlocal := hg₀ B.card hb x hx N B T
     (fun a h => ha a (mem_sdiff.mp h).1) (fun a h => cov a (mem_sdiff.mp h).1) rfl hempty
   apply (not_le.mpr bad)
-  refine (scaled cp hpm (b := (B.card:ℝ)) ?_ ?_).trans
+  refine (scaled hK cp hpm (b := (B.card:ℝ)) ?_ ?_).trans
     (hlocal.trans (by exact_mod_cast ht))
   · unfold δ at hfs hhs
-    nlinarith
+    have loss : (m:ℝ) - B.card < 2*((K-c)/10*m) := by linarith
+    have aux := mul_lt_mul_of_pos_left loss hK
+    have aux' := mul_le_mul_of_nonneg_right hk (show 0 ≤ (K-c)*(m:ℝ) by exact mul_nonneg (sub_nonneg.mpr hc.le) hpm.le)
+    nlinarith only [aux,aux',mul_pos (sub_pos.mpr hc) hpm]
   · exact_mod_cast (show B.card ≤ m by omega)
+
+/-- Liminf formulation with the original denominator m^α and no loss
+in the target coefficient. Only the two-hit band remains as a premise. -/
+theorem limit_of_two_hit_band (band : TwoHitBand) (c : ℝ) (hc : c < 25039/10000) :
+    ∀ᶠ m : ℕ in atTop, c*(m:ℝ)^kitExponent ≤ (f3 m:ℝ) :=
+  limit_from_local (by norm_num) (by norm_num) (remove_band band) c hc
 
 end Erdos650Three
 #print axioms Erdos650Three.limit_of_two_hit_band
+#print axioms Erdos650Three.limit_from_local

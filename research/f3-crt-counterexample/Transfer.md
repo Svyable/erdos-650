@@ -169,3 +169,72 @@ The two density tests do not exclude all possible witnesses.
 Conversely, `coefficient_ceiling` shows that any **uncapped** coefficient
 valid from $m=5$ must be below $2.35$, using $f_3(5)\le5$ and
 $\alpha\ge6/11$. This upper bound does not apply to the liminf.
+
+## A joint count for the limiting coefficient
+
+The Lean theorem `uniform_width_limit` in [JointLimit.lean](JointLimit.lean)
+gives, for every sequence of widths $w_m\ge3$ and every real $c<2.24$,
+$$
+ c m^\alpha\le R_{w_m}(m)\quad\text{for all sufficiently large }m.
+$$
+This is an unconditional lower bound on the liminf. It does not assert
+the eventual inequality at the endpoint itself. The written targets
+$2.27$ at finite sizes and $2.5039$ in the limit remain stronger.
+
+### Why the two classes can be combined
+
+For a covering set of $t$ marks, write $2y$ for its number of middle marks
+and $2x=t-2y$. The middle interval is open on the left and closed on the
+right. Group the labels below $N$ according to whether their menus hit
+this interval once ($s$), twice ($d$), or at least three times ($h$).
+
+A double hit has one point in each half. Otherwise another step fits
+before or after the pair inside the middle interval. The predecessor and
+successor lie outside it on opposite sides. This gives two triples per
+label, with projection costs $(l,b,a)$ and $(a,r,b)$ for outer counts
+$l,r$ and inner half counts $a,b$. Take their product and then the
+product with its transpose. Applying the balanced projection theorem
+and $lr\le x^2$, $ab\le y^2$ gives the second line below. The first
+comes from taking a single triple and its transpose.
+$$
+\begin{aligned}
+ s^{22\alpha}&\le\max\{x^{12}(2y)^{10},x^{20}(2y)^2\},\\
+ d^{44\alpha}&\le\max\{x^{12}y^{32},x^{20}y^{24}\}.
+\end{aligned}
+$$
+[JointProfile.lean](JointProfile.lean) keeps the **same** $x,y$ in both
+lines. Maximizing them independently loses the gain.
+
+For $t>0$, subdivide $2y/t$ at the following thousandths
+$$
+ 0,187,250,352,525,546,562,577,595,624,1000.
+$$
+For each monomial of degrees $(i,j)$, clamp $j/(i+j)$ to the current
+interval. Weighted AM–GM at that density gives $S s^\alpha\le t$ and
+$D d^\alpha\le t$. The Lean certificate checks the linear inequalities
+and rational powers directly, also covering zero coordinates.
+Using the existing fifteen-point certificate $\alpha<9/16$, choose
+$0<p<1$ with
+$$
+ 2.24^{16}\le\min(S^{16}p^9,D^{16}(1-p)^9).
+$$
+Failure of $2.24(s+d)^\alpha\le t$ would imply both $s<p(s+d)$ and
+$d<(1-p)(s+d)$, a contradiction.
+
+### Removing the third and later hits
+
+[MiddleMultiplicity.lean](MiddleMultiplicity.lean) transfers the signed
+[FiveTerms.lean](FiveTerms.lean) bound to natural labels and obtains
+$729h^4\le t^7$. [MixedWitness.lean](MixedWitness.lean) then gives
+$h^{64}\le 3^{16}m^{63}$ whenever $t<3m^\alpha$.
+Hall deficiency supplies at least $m-f_3(m)$ labels after erasing $N$.
+Along a failing sequence, both $h$ and $f_3(m)$ are $o(m)$, so the
+surviving count divided by $m$ tends to one.
+[LimitReduction.lean](LimitReduction.lean) proves this transfer using
+explicit inequalities.
+
+For the written $2.5039$ target, `limit_of_two_hit_band` leaves one
+premise. With $g=s+d$ sufficiently large, it suffices to prove the local
+estimate in the strict range $29g<1000d<527g$. For the uniform $2.27$
+target, `mixed_witness` forces $1000s<816g$ and $1000d<442g$ with
+$g=s+d+h$. The finite problem must still account for $h$.

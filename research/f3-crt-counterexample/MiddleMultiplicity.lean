@@ -81,16 +81,13 @@ theorem count_split (x : ℝ) (N : ℕ) (A : Finset ℕ) :
       (s := B) (fun d => (first (x+N) d:ℝ)+2*d ≤ x+2*N)
   omega
 
-theorem double_bound
+theorem double_geometry
     (x : ℝ) (hx : 0 ≤ x) (N : ℕ) (A T : Finset ℕ)
     (hA : ∀ a ∈ A, 0 < a ∧ a < N)
-    (cover : ∀ a ∈ A, ∀ b : ℕ, (b : ℝ) ∈ Set.Ioo x (x+3*(N:ℝ)) → a ∣ b → b ∈ T) :
-    35934/10000 * ((doubles x N A).card:ℝ)^kitExponent ≤ (T.card:ℝ) := by
-  by_cases hn : (doubles x N A).Nonempty
-  swap
-  · rw [not_nonempty_iff_eq_empty.mp hn,card_empty,Nat.cast_zero,
-      Real.zero_rpow (by linarith [kitExponent_ge] : kitExponent ≠ 0),mul_zero]
-    positivity
+    (cover : ∀ a ∈ A, ∀ b : ℕ, (b : ℝ) ∈ Set.Ioo x (x+3*(N:ℝ)) → a ∣ b → b ∈ T)
+    :
+    ∃ l u v r, T.card = l+u+v+r ∧ centerSize x N T = u+v ∧
+      WindowBound (doubles x N A).card l v u ∧ WindowBound (doubles x N A).card u r v := by
   let L := T.filter fun b : ℕ => (b:ℝ) ≤ x+N
   let P := T.filter fun b : ℕ => x+N < (b:ℝ)
   let U := P.filter fun b : ℕ => (b:ℝ) ≤ x+3*(N:ℝ)/2
@@ -127,8 +124,16 @@ theorem double_bound
       exact ⟨⟨⟨h₂,by unfold z; linarith⟩,by unfold z; linarith⟩,hu⟩
     · simp only [R,Q,P,mem_filter,Nat.cast_add]
       exact ⟨⟨⟨h₃,by unfold z; linarith⟩,by unfold z; linarith⟩,by unfold z; linarith⟩
-  rw [show T.card = L.card+U.card+V.card+R.card by omega]
-  apply double_profile (card_pos.mpr hn)
+  have hR : R = T.filter fun b : ℕ => x+2*N < (b:ℝ) := by
+    ext b
+    simp only [R,Q,P,mem_filter]
+    have hN := Nat.cast_nonneg (α := ℝ) N
+    exact ⟨fun ⟨⟨⟨h,_⟩,_⟩,hb⟩ => ⟨h,hb⟩,fun ⟨h,hb⟩ => ⟨⟨⟨h,by linarith⟩,by linarith⟩,hb⟩⟩
+  refine ⟨L.card,U.card,V.card,R.card,by omega,?_,?_,?_⟩
+  · unfold centerSize
+    rw [← hR]
+    change P.card-R.card = _
+    omega
   · apply bound_of_rows
     intro d hd
     obtain ⟨z,hz,hl,hu,hv,_⟩ := rows d hd
@@ -137,6 +142,20 @@ theorem double_bound
     intro d hd
     obtain ⟨z,_,_,hu,hv,hr⟩ := rows d hd
     exact ⟨z,z+d+d,z+d,hu,hr,hv,by omega,by omega⟩
+
+theorem double_bound
+    (x : ℝ) (hx : 0 ≤ x) (N : ℕ) (A T : Finset ℕ)
+    (hA : ∀ a ∈ A, 0 < a ∧ a < N)
+    (cover : ∀ a ∈ A, ∀ b : ℕ, (b : ℝ) ∈ Set.Ioo x (x+3*(N:ℝ)) → a ∣ b → b ∈ T) :
+    35934/10000 * ((doubles x N A).card:ℝ)^kitExponent ≤ (T.card:ℝ) := by
+  by_cases hn : (doubles x N A).Nonempty
+  swap
+  · rw [not_nonempty_iff_eq_empty.mp hn,card_empty,Nat.cast_zero,
+      Real.zero_rpow (by linarith [kitExponent_ge] : kitExponent ≠ 0),mul_zero]
+    positivity
+  obtain ⟨l,u,v,r,he,_,h,g⟩ := double_geometry x hx N A T hA cover
+  rw [he]
+  exact double_profile (card_pos.mpr hn) h g
 
 /-- Pass from natural labels and marks to the signed five-term theorem. -/
 theorem triple_bound
