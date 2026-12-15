@@ -33,14 +33,15 @@ theorem K_subadd (m n : ℕ) : K (m+n) ≤ K m + K n := by
     · intro d hd
       rcases Finset.mem_union.mp hd with hd | he
       · obtain ⟨h0,h1,h2,h3⟩ := hA d hd
-        simpa only [start, if_pos hd] using
+        have hs : start d = p d := by simp [start, hd]
+        simpa only [hs] using
           And.intro h0 ⟨Finset.mem_union_left B' h1, Finset.mem_union_left B' h2, Finset.mem_union_left B' h3⟩
       · have hd : d ∉ D := fun h => (Finset.disjoint_left.mp hdis) h he
         obtain ⟨e,hee,rfl⟩ := Finset.mem_image.mp he
         have hepos := (hB e hee).1
         have h_start : start (C*e) = C*q e := by
-          dsimp only [start]
-          rw [if_neg hd, Nat.mul_comm C e, Nat.mul_div_cancel _ hC]
+          have hs : start (C*e) = C*q ((C*e)/C) := by simp [start, hd]
+          rw [hs, Nat.mul_comm C e, Nat.mul_div_cancel _ hC]
         refine ⟨Nat.mul_pos hC hepos, ?_,?_,?_⟩
         · rw [h_start]
           exact Finset.mem_union_right A (Finset.mem_image.mpr ⟨q e,(hB e hee).2.1,rfl⟩)
