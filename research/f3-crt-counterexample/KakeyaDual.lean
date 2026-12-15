@@ -145,14 +145,14 @@ private theorem info_pair (p : A → ℝ) (hp : ∑ a, p a = 1) (hn : ∀ a, 0 <
   · rw [if_neg e,zero_mul]
     split <;> first | exact (mul_pos (hn u) (hm v)).le | exact le_rfl
 
-private def feasible (u v : ℝ) : Prop :=
+def Attained (rate u v : ℝ) : Prop :=
   ∃ (I : Type) (_ : Fintype I) (_ : Nonempty I) (p : I → ℝ) (x y : I → ℤ),
     (∑ i, p i = 1) ∧ (∀ i, 0 < p i) ∧ Function.Injective (fun i => x i-y i) ∧
-    (information p x + information p y)/2 - kitExponent * sourceEntropy p ≤ u ∧
-    information p (fun i => x i+y i) - kitExponent * sourceEntropy p ≤ v
+    (information p x + information p y)/2 - rate * sourceEntropy p ≤ u ∧
+    information p (fun i => x i+y i) - rate * sourceEntropy p ≤ v
 
-private theorem combine {u v r s : ℝ} (h : feasible u v) (g : feasible r s) :
-    feasible (u+r) (v+s) := by
+theorem combine {rate u v r s : ℝ} (h : Attained rate u v) (g : Attained rate r s) :
+    Attained rate (u+r) (v+s) := by
   classical
   obtain ⟨I,tI,nI,p,x,y,hp,hn,hi,ha,hb⟩ := h
   obtain ⟨J,tJ,nJ,q,z,w,hq,hm,hj,hc,hd⟩ := g
@@ -216,12 +216,12 @@ abbrev Supports := SupportsAt kitExponent
 
 theorem universal_weight : ∃ t ∈ Set.Icc (0:ℝ) 1, Supports t := by
   classical
-  have ok : ∀ {u v}, feasible u v → 0 ≤ max u v := by
+  have ok : ∀ {u v}, Attained kitExponent u v → 0 ≤ max u v := by
     rintro u v ⟨I,tI,nI,p,x,y,hp,hn,hi,ha,hb⟩
     rcases le_max_iff.mp (balanced_entropy p x y hp hn hi) with h|h
     · exact le_max_of_le_left (by linarith)
     · exact le_max_of_le_right (by linarith)
-  obtain ⟨t,ht,line⟩ := common_line feasible combine ok
+  obtain ⟨t,ht,line⟩ := common_line (Attained kitExponent) combine ok
   refine ⟨t,ht,?_⟩
   intro I tI nI p x y hp hn hi
   have h := line _ _ ⟨I,tI,nI,p,x,y,hp,hn,hi,le_rfl,le_rfl⟩
@@ -247,7 +247,7 @@ theorem marginal_budget (p : I → ℝ) (hp : ∑ i, p i = 1) (hn : ∀ i, 0 < p
   rw [sum_ite_eq]
   split <;> first | exact le_rfl | exact (hn i).le
 
-private theorem atom_pos (p : I → ℝ) (hn : ∀ i, 0 < p i) (x : I → ℤ) (i : I) :
+theorem atom_pos (p : I → ℝ) (hn : ∀ i, 0 < p i) (x : I → ℤ) (i : I) :
     0 < marginal p x (x i) := by
   unfold marginal
   exact sum_pos' (fun j _ => by split <;> first | exact (hn j).le | exact le_rfl)
@@ -429,7 +429,7 @@ section Stability
 
 variable {I J : Type} [Fintype I] [Fintype J]
 
-private theorem gibbs_lower (p : I → ℝ) (hp : ∑ i, p i = 1) (hn : ∀ i, 0 < p i)
+theorem gibbs_lower (p : I → ℝ) (hp : ∑ i, p i = 1) (hn : ∀ i, 0 < p i)
     (f : I → ℝ) :
     exp (sourceEntropy p + ∑ i, p i * f i) ≤ ∑ i, exp (f i) := by
   let L := sourceEntropy p + ∑ i, p i * f i
@@ -457,7 +457,7 @@ noncomputable def weightedDeficit (b t : ℝ) (p : I → ℝ) (x y : I → ℤ) 
   t * ((information p x + information p y)/2) +
     (1-t) * information p (fun i => x i+y i) - b * sourceEntropy p
 
-private theorem price_eq (p : I → ℝ) (x y : I → ℤ) (t : ℝ) {b : ℝ} (hb : 0 < b) :
+theorem price_eq (p : I → ℝ) (x y : I → ℤ) (t : ℝ) {b : ℝ} (hb : 0 < b) :
     -weightedDeficit b t p x y / b = sourceEntropy p +
       ∑ i, p i * (price t (marginal p x) (marginal p y)
         (marginal p (fun i => x i+y i)) (x i) (y i) / b) := by
