@@ -1,6 +1,6 @@
 name = "erdos650CRTCounterexample"
 version = "0.1.0"
-defaultTargets = ["FinalGadgets", "KitComparison", "GadgetUpward650", "KitDigits", "Constant3b", "StrictMatching", "ProjectionExponent", "FiniteMatchingExponent"]
+defaultTargets = ["FinalGadgets", "KitComparison", "GadgetUpward650", "KitDigits", "StrictConstant", "ProjectionExponent", "FiniteMatchingExponent"]
 
 [leanOptions]
 warningAsError = true
@@ -75,6 +75,9 @@ name = "Fifteen"
 
 [[lean_lib]]
 name = "Constant3b"
+
+[[lean_lib]]
+name = "StrictConstant"
 
 [[lean_lib]]
 name = "KitSmall"

@@ -119,7 +119,7 @@ No priority claim is made.
 
 [Finite matching and the real sum–difference constant](PROJECTION_RESULTS.md)
 proves a quantitative gap for every finite projection example and every
-matching size. No finite cutoff suffices for the strict open-3N tests.
+matching size. No finite cutoff suffices, even with varying window widths.
 The same development checks both proposed Formal Conjectures 3b bounds
 and a strict 95-decimal lower certificate using a fifteen-point law.
 The exact value of the exponent remains open.

@@ -26,7 +26,9 @@ The bound holds for every torsion-free abelian group.
 finite cardinalities exactly over the integers. It separates finitely
 many nonzero differences by an integer homomorphism on a finitely
 generated subgroup. In the reverse direction, one infinite-order
-element suffices.
+element suffices. For real pairs [StrictConstant.lean](StrictConstant.lean)
+gives the strict inequality $d<r^{C_{3b}}$ in the original normalization,
+also for larger ambient sets of first and second coordinates.
 
 ### Why equality is impossible
 
@@ -57,6 +59,13 @@ with $d=2m-1$ and $r=f_3(m)$ for $m\ge2$. For progression kits the
 corresponding pair is $d=2n+1$, $r=K(n)$ for $n\ge1$.
 Thus no finite subfamily of these matching inequalities suffices to determine the optimal exponent.
 
+`Constant3b.uniform_cutoff` gives the stronger statement with varying
+width. For any cutoff $M$, there exists a single $x>\alpha$ passing the
+tests $(2m-1)^x\le R_c(m)$ at every $2\le m\le M$ and every multiplier
+$c\ge3$. There is a single threshold $L>M$ such that
+for **every** $m\ge L$ and **every** $3\le c<4$ we have
+$R_c(m)<(2m-1)^x$. In fact `eventual_failure` proves the latter
+conclusion for any $x>\alpha$, using $R_c(m)\le 6 f_3(m)$ uniformly.
 The first size where perfect matching fails remains a separate question.
 
 ## A rational lower certificate for the real constant
@@ -98,7 +107,7 @@ by kernel reduction. The generation scripts supply candidate inputs only.
 ## Reproduction
 
 Use the pinned Lean 4.33.1 and Mathlib package in this directory.
-Run `lake build StrictMatching Constant3b` and `lake env lean -DwarningAsError=true Constant3b.lean`.
+Run `lake build StrictConstant` and `lake env lean -DwarningAsError=true StrictConstant.lean`.
 To regenerate the data, run `python3 generate_fifteen.py` and compare
 `Fifteen.lean` with the committed file. Run `python3 -I verify_path.py`
 for the independent interval calculation. The implementation is
