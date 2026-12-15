@@ -1,6 +1,6 @@
 name = "erdos650CRTCounterexample"
 version = "0.1.0"
-defaultTargets = ["FinalGadgets", "KitComparison", "GadgetUpward650", "KitDigits", "ProjectionExponent", "FiniteMatchingExponent"]
+defaultTargets = ["MatchingBudget", "PathComparison", "BalancedGap", "NineteenTransfer", "FinalGadgets", "KitComparison", "GadgetUpward650", "KitDigits", "StrictConstant", "ProjectionExponent", "FiniteMatchingExponent"]
 
 [leanOptions]
 warningAsError = true
@@ -36,6 +36,48 @@ name = "ProgressionTransport"
 
 [[lean_lib]]
 name = "KitCost"
+
+[[lean_lib]]
+name = "ProjectionTransfer"
+
+[[lean_lib]]
+name = "Fresh"
+
+[[lean_lib]]
+name = "DefectPower"
+
+[[lean_lib]]
+name = "Nonattainment"
+
+[[lean_lib]]
+name = "StrictMatching"
+
+[[lean_lib]]
+name = "IID"
+
+[[lean_lib]]
+name = "Typical"
+
+[[lean_lib]]
+name = "TensorProjection"
+
+[[lean_lib]]
+name = "Entropy"
+
+[[lean_lib]]
+name = "LogBound"
+
+[[lean_lib]]
+name = "EntropyCertificate"
+
+[[lean_lib]]
+name = "Fifteen"
+
+[[lean_lib]]
+name = "Constant3b"
+
+[[lean_lib]]
+name = "StrictConstant"
 
 [[lean_lib]]
 name = "KitSmall"
@@ -74,6 +116,12 @@ name = "WidthExponent"
 name = "KatzTao"
 
 [[lean_lib]]
+name = "FiveTerms"
+
+[[lean_lib]]
+name = "HallError"
+
+[[lean_lib]]
 name = "SignedMatching"
 
 [[lean_lib]]
@@ -90,3 +138,39 @@ name = "KitExtension"
 
 [[lean_lib]]
 name = "FiniteMatchingExponent"
+
+[[lean_lib]]
+name = "CommonDifferences"
+
+[[lean_lib]]
+name = "WindowProjection"
+
+[[lean_lib]]
+name = "DirectionTransfer"
+
+[[lean_lib]]
+name = "Nineteen"
+
+[[lean_lib]]
+name = "NineteenTransfer"
+
+[[lean_lib]]
+name = "BalancedGap"
+
+[[lean_lib]]
+name = "MatchingBudget"
+
+[[lean_lib]]
+name = "PathComparison"
+
+[[lean_lib]]
+name = "SingleMiddle"
+
+[[lean_lib]]
+name = "MiddleMultiplicity"
+
+[[lean_lib]]
+name = "MixedWitness"
+
+[[lean_lib]]
+name = "LimitReduction"

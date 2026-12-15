@@ -115,6 +115,15 @@ Run `lake build KitComparison` and `lake env lean -DwarningAsError=true KitCompa
 The second command prints the axiom reports for the new results.
 No priority claim is made.
 
+## Strictness and a numerical certificate
+
+[Finite matching and the real sum–difference constant](PROJECTION_RESULTS.md)
+proves a quantitative gap for every finite projection example and every
+matching size. No finite cutoff suffices, even with varying window widths.
+The same development checks both proposed Formal Conjectures 3b bounds
+and a strict 95-decimal lower certificate using a fifteen-point law.
+The exact value of the exponent remains open.
+
 ## Logarithmic growth
 
 [KitGrowth.lean](KitGrowth.lean) and [KitDigits.lean](KitDigits.lean)
