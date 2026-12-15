@@ -110,7 +110,7 @@ theorem short_ten : ShortTest 10 := by
     have le : m ≤ 9 := by omega
     interval_cases m <;> omega
   obtain ⟨l,m,r⟩ := only _ _ _ profile
-  have := w.full_left (by omega) (by omega) (by rw [l,m,nine] <;> decide)
+  have := w.full_left (by omega) (by omega) (by rw [l,m,nine])
   omega
 
 end ThreeEdge
