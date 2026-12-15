@@ -53,7 +53,7 @@ jobs:
             lake env lean -DwarningAsError=true GadgetUpward650.lean
             lake env lean -DwarningAsError=true KitGrowth.lean
             for module in ProjectionTransfer Fresh DefectPower Nonattainment StrictMatching \
-                IID Typical TensorProjection Entropy LogBound EntropyCertificate Fifteen Constant3b StrictConstant EntropyGap Seventeen PathTransfer KakeyaDual; do
+                IID Typical TensorProjection Entropy LogBound EntropyCertificate Fifteen Constant3b StrictConstant EntropyGap Seventeen PathTransfer KakeyaDual WeightWindow; do
               lake env lean -DwarningAsError=true "$module.lean"
             done
             lake env lean -DwarningAsError=true KitDigits.lean
@@ -114,6 +114,11 @@ jobs:
               "Erdos650Three.partition_iff_c3b",
               "Erdos650Three.joint_stability",
               "Erdos650Three.replacement_stability",
+              "Erdos650Three.partition_iff_support",
+              "Erdos650Three.WeightWindow.mandatory",
+              "Erdos650Three.WeightWindow.competitive",
+              "Erdos650Three.WeightWindow.record_iff",
+              "Erdos650Three.WeightWindow.optimal",
               "Constant3b.c3b_seventeen",
               "Constant3b.uniform_power_obstruction",
               "Constant3b.seventeen_all_widths",

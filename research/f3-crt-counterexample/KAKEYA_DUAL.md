@@ -34,6 +34,35 @@ mass available for each difference and sums these maxima.
 * `universal_weight` and `partition_of_support` give one weight working
   simultaneously for all $0<b≤α$. Its numerical value is unknown here.
 
+### A smaller search for an improved upper bound
+
+[WeightWindow.lean](WeightWindow.lean) uses two rational laws to attack
+the weight from opposite sides. For **every** $0<c≤1002539/550576$,
+
+$$
+C_{3b}≤c \quad \Longleftrightarrow\quad 
+\exists t\in(0.6325984,0.8520412)\quad
+\text{the mass test holds at }(1/c,t).
+$$
+
+This is `WeightWindow.record_iff`. It does not assume the published bound.
+At the unknown optimal exponent, `WeightWindow.optimal` guarantees a valid
+weight in $(0.61488,0.86634)$ unconditionally.
+
+For each signed difference $i$, use $(1+⌊i/2⌋,1+⌊-i/2⌋)$.
+In increasing order of $|i|$, give **each** point the following mass in
+millionths, including both signs when $i≠0$.
+
+| Restriction | Numerators |
+|---|---|
+| Lower on $t$ | 307884, 229840, 94212, 19963, 1969, 74 |
+| Upper on $t$ | 785974, 106683, 330 |
+
+The two laws have opposite signs of $U-V$. Each supplies a linear
+inequality in $b,t$ via `partition_iff_support`, which proves the entropy
+and mass tests equivalent **at the same weight**. Lean checks the dyadic
+logarithm enclosures and derives the window with rational arithmetic.
+
 ### How the directions meet
 
 For a finite positive law on integer pairs with distinct differences let
@@ -60,8 +89,8 @@ of $t$, giving the original counting bound.
 
 ## A simultaneous inverse theorem
 
-Use the law's own marginals as references and fix a weight valid at $b=α$.
-Put $Q=Q_{α,t}$, $δ=\max(U,V)-αH$, $R=\exp(-δ/α)$.
+Use the law's own marginals as references and any valid $b,t$ with $b>0$.
+Put $Q=Q_{b,t}$, $δ=tU+(1-t)V-bH$, $R=\exp(-δ/b)$.
 Write $e_i$ for the point of mass $p_i$ and choose a replacement $e_i'$
 with the same difference. Let $F$ contain one representative for each
 of any finite collection of missing differences. All new points must
@@ -81,7 +110,7 @@ arbitrary number of proposals without a factor for their count.
 Keeping every old point gives `joint_stability`.
 
 For the proof, weighted log evaluation gives
-$\sum_i p_i\log(Q(e_i)/p_i)≥\log R$. Jensen's inequality, implemented
+$\sum_i p_i\log(Q(e_i)/p_i)=\log R$. Jensen's inequality, implemented
 via $\log z≤z-1$, implies $\sum_i\sqrt{Rp_i Q(e_i)}≥R$.
 Expand the squares and use the partition bound on the replacements
 together with $F$. This proof explains the scaling by $R$.
@@ -105,5 +134,5 @@ an exponent. Tensor powers of a nonextremal example can have a small
 relative deficit but a large absolute deficit. The stability conclusion
 is informative for small absolute $δ$.
 
-Run `lake build KakeyaDual` and `lake env lean -DwarningAsError=true KakeyaDual.lean`
+Run `lake build WeightWindow` and `lake env lean -DwarningAsError=true KakeyaDual.lean`
 in this directory.

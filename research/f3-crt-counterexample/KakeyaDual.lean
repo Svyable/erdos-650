@@ -206,11 +206,13 @@ private theorem combine {u v r s : ℝ} (h : feasible u v) (g : feasible r s) :
     unfold Q
     linarith only [hb,hd,info_pair p hp hn q hq hm (fun i => x i+y i) (fun j => z j+w j) b]
 
-def Supports (t : ℝ) : Prop :=
+def SupportsAt (b t : ℝ) : Prop :=
   ∀ {I : Type} [Fintype I] [Nonempty I] (p : I → ℝ) (x y : I → ℤ),
     (∑ i, p i = 1) → (∀ i, 0 < p i) → Function.Injective (fun i => x i-y i) →
-    kitExponent * sourceEntropy p ≤ t * ((information p x + information p y)/2) +
+    b * sourceEntropy p ≤ t * ((information p x + information p y)/2) +
       (1-t) * information p (fun i => x i+y i)
+
+abbrev Supports := SupportsAt kitExponent
 
 theorem universal_weight : ∃ t ∈ Set.Icc (0:ℝ) 1, Supports t := by
   classical
@@ -308,8 +310,8 @@ private theorem priced (p : I → ℝ) (x y : I → ℤ) (a d s : ℤ → ℝ) (
   unfold price
   ring
 
-theorem partition_of_support {t b : ℝ} (ht : t ∈ Set.Icc (0:ℝ) 1)
-    (h : Supports t) (hb : 0 < b) (hle : b ≤ kitExponent) : PartitionBound b t := by
+theorem partition_of_support {t b c : ℝ} (ht : t ∈ Set.Icc (0:ℝ) 1)
+    (h : SupportsAt c t) (hb : 0 < b) (hle : b ≤ c) : PartitionBound b t := by
   intro J tJ nJ x y hi a d s ha hd hs pa pd ps
   let w := fun i => mass b t a d s (x i) (y i)
   let W := ∑ i, w i
@@ -451,9 +453,41 @@ private theorem gibbs_lower (p : I → ℝ) (hp : ∑ i, p i = 1) (hn : ∀ i, 0
   rw [← div_eq_mul_inv,sub_nonneg,le_div_iff₀ el,one_mul] at z
   exact z
 
-noncomputable def deficit (p : I → ℝ) (x y : I → ℤ) : ℝ :=
-  max ((information p x + information p y)/2) (information p (fun i => x i+y i)) -
-    kitExponent * sourceEntropy p
+noncomputable def weightedDeficit (b t : ℝ) (p : I → ℝ) (x y : I → ℤ) : ℝ :=
+  t * ((information p x + information p y)/2) +
+    (1-t) * information p (fun i => x i+y i) - b * sourceEntropy p
+
+private theorem price_eq (p : I → ℝ) (x y : I → ℤ) (t : ℝ) {b : ℝ} (hb : 0 < b) :
+    -weightedDeficit b t p x y / b = sourceEntropy p +
+      ∑ i, p i * (price t (marginal p x) (marginal p y)
+        (marginal p (fun i => x i+y i)) (x i) (y i) / b) := by
+  have eq : (∑ i, p i * (price t (marginal p x) (marginal p y)
+        (marginal p (fun i => x i+y i)) (x i) (y i) / b)) =
+      -(t * ((information p x + information p y)/2) +
+        (1-t)*information p (fun i => x i+y i)) / b := by
+    simp only [div_eq_mul_inv,← mul_assoc,← sum_mul]
+    rw [priced]
+    simp only [div_eq_mul_inv,← mul_assoc]
+    rfl
+  rw [eq]
+  unfold weightedDeficit
+  field_simp
+  ring
+
+/-- The weight is held fixed in both directions, even away from the optimal exponent. -/
+theorem partition_iff_support {b t : ℝ} (hb : 0 < b) (ht : t ∈ Set.Icc (0:ℝ) 1) :
+    PartitionBound b t ↔ SupportsAt b t := by
+  refine ⟨?_,fun h => partition_of_support ht h hb le_rfl⟩
+  intro h K tK nK p x y hp hn hi
+  let s := fun i => x i+y i
+  let f := fun i => price t (marginal p x) (marginal p y) (marginal p s) (x i) (y i) / b
+  have bound := h x y hi _ _ _ (marginal_budget p hp hn x) (marginal_budget p hp hn y)
+    (marginal_budget p hp hn s) (atom_pos p hn x) (atom_pos p hn y) (atom_pos p hn s)
+  have q := (gibbs_lower p hp hn f).trans bound
+  have e := exp_le_one_iff.mp q
+  have eq : -weightedDeficit b t p x y / b ≤ 0 := (price_eq p x y t hb).le.trans e
+  rw [div_le_iff₀ hb,zero_mul] at eq
+  exact sub_nonneg.mp (neg_nonpos.mp eq)
 
 private theorem affinity (p : I → ℝ) (hp : ∑ i, p i = 1) (hn : ∀ i, 0 < p i)
     (f : I → ℝ) {L : ℝ} (hl : L ≤ sourceEntropy p + ∑ i, p i * f i) :
@@ -498,12 +532,12 @@ private theorem joint (p : I → ℝ) (hp : ∑ i, p i = 1) (hn : ∀ i, 0 < p i
   rw [e]
   linarith only [affinity p hp hn f hl,bound]
 
-noncomputable def predicted (t : ℝ) (p : I → ℝ) (x y : I → ℤ) (u v : ℤ) : ℝ :=
-  mass kitExponent t (marginal p x) (marginal p y) (marginal p (fun i => x i+y i)) u v
+noncomputable def predicted (b t : ℝ) (p : I → ℝ) (x y : I → ℤ) (u v : ℤ) : ℝ :=
+  mass b t (marginal p x) (marginal p y) (marginal p (fun i => x i+y i)) u v
 
 /-- One budget controls replacement gains, missing mass and the squared distance on the support. -/
-theorem replacement_stability {t : ℝ} (ht : t ∈ Set.Icc (0:ℝ) 1)
-    (h : PartitionBound kitExponent t) [Nonempty I]
+theorem replacement_stability {b t : ℝ} (hb : 0 < b)
+    (h : PartitionBound b t) [Nonempty I]
     (p : I → ℝ) (x y : I → ℤ) (hp : ∑ i, p i = 1) (hn : ∀ i, 0 < p i)
     (hi : Function.Injective (fun i => x i-y i))
     (r l : I → ℤ) (same : ∀ i, r i-l i = x i-y i)
@@ -513,11 +547,11 @@ theorem replacement_stability {t : ℝ} (ht : t ∈ Set.Icc (0:ℝ) 1)
     (miss : ∀ i j, x i-y i ≠ u j-v j)
     (px : ∀ j, 0 < marginal p x (u j)) (py : ∀ j, 0 < marginal p y (v j))
     (ps : ∀ j, 0 < marginal p (fun i => x i+y i) (u j+v j)) :
-    (∑ i, (√(exp (-deficit p x y / kitExponent) * p i) -
-        √(predicted t p x y (x i) (y i)))^2) +
-      ((∑ i, (predicted t p x y (r i) (l i) - predicted t p x y (x i) (y i))) +
-       ∑ j, predicted t p x y (u j) (v j)) ≤
-      1 - exp (-deficit p x y / kitExponent) := by
+    (∑ i, (√(exp (-weightedDeficit b t p x y / b) * p i) -
+        √(predicted b t p x y (x i) (y i)))^2) +
+      ((∑ i, (predicted b t p x y (r i) (l i) - predicted b t p x y (x i) (y i))) +
+       ∑ j, predicted b t p x y (u j) (v j)) ≤
+      1 - exp (-weightedDeficit b t p x y / b) := by
   let a := marginal p x
   let d := marginal p y
   let s := marginal p (fun i => x i+y i)
@@ -535,46 +569,29 @@ theorem replacement_stability {t : ℝ} (ht : t ∈ Set.Icc (0:ℝ) 1)
     (by rintro (i|j); exact pl i; exact py j)
     (by rintro (i|j); exact pc i; exact ps j)
   rw [Fintype.sum_sum_type] at bound
-  let f := fun i => price t a d s (x i) (y i) / kitExponent
-  change (∑ i, predicted t p x y (r i) (l i)) + (∑ j, predicted t p x y (u j) (v j)) ≤ 1 at bound
+  let f := fun i => price t a d s (x i) (y i) / b
+  change (∑ i, predicted b t p x y (r i) (l i)) + (∑ j, predicted b t p x y (u j) (v j)) ≤ 1 at bound
   apply joint p hp hn f
   case bound =>
-    change (∑ i, predicted t p x y (x i) (y i)) + _ ≤ 1
+    change (∑ i, predicted b t p x y (x i) (y i)) + _ ≤ 1
     rw [sum_sub_distrib]
     linarith only [bound]
-  have k : 0 < kitExponent := by linarith [kitExponent_ge]
-  have eq : ∑ i, p i * f i =
-      -(t * ((information p x + information p y)/2) +
-        (1-t)*information p (fun i => x i+y i)) / kitExponent := by
-    simp only [f,div_eq_mul_inv,← mul_assoc,← sum_mul]
-    rw [priced]
-    simp only [div_eq_mul_inv,← mul_assoc]
-    rfl
-  rw [eq]
-  let A := (information p x + information p y)/2
-  let B := information p (fun i => x i+y i)
-  have c : t * A + (1-t) * B ≤ max A B := by
-    linarith only [mul_le_mul_of_nonneg_left (le_max_left A B) ht.1,
-      mul_le_mul_of_nonneg_left (le_max_right A B) (sub_nonneg.mpr ht.2)]
-  unfold deficit
-  rw [div_le_iff₀ k,add_mul,div_mul_cancel₀ _ k.ne']
-  unfold A B at c
-  linarith
+  exact (price_eq p x y t hb).le
 
 /-- One budget controls the missing mass and the squared distance on the support. -/
-theorem joint_stability {t : ℝ} (ht : t ∈ Set.Icc (0:ℝ) 1)
-    (h : PartitionBound kitExponent t) [Nonempty I]
+theorem joint_stability {b t : ℝ} (hb : 0 < b)
+    (h : PartitionBound b t) [Nonempty I]
     (p : I → ℝ) (x y : I → ℤ) (hp : ∑ i, p i = 1) (hn : ∀ i, 0 < p i)
     (hi : Function.Injective (fun i => x i-y i))
     (u v : J → ℤ) (hj : Function.Injective (fun j => u j-v j))
     (miss : ∀ i j, x i-y i ≠ u j-v j)
     (px : ∀ j, 0 < marginal p x (u j)) (py : ∀ j, 0 < marginal p y (v j))
     (ps : ∀ j, 0 < marginal p (fun i => x i+y i) (u j+v j)) :
-    (∑ i, (√(exp (-deficit p x y / kitExponent) * p i) -
-        √(predicted t p x y (x i) (y i)))^2) +
-      (∑ j, predicted t p x y (u j) (v j)) ≤
-      1 - exp (-deficit p x y / kitExponent) := by
-  have h' := replacement_stability ht h p x y hp hn hi x y (fun _ => rfl)
+    (∑ i, (√(exp (-weightedDeficit b t p x y / b) * p i) -
+        √(predicted b t p x y (x i) (y i)))^2) +
+      (∑ j, predicted b t p x y (u j) (v j)) ≤
+      1 - exp (-weightedDeficit b t p x y / b) := by
+  have h' := replacement_stability hb h p x y hp hn hi x y (fun _ => rfl)
     (atom_pos p hn x) (atom_pos p hn y) (atom_pos p hn (fun i => x i+y i))
     u v hj miss px py ps
   simpa only [sub_self,sum_const_zero,zero_add] using h'
@@ -591,3 +608,4 @@ end Erdos650Three
 #print axioms Erdos650Three.partition_iff_c3b
 #print axioms Erdos650Three.joint_stability
 #print axioms Erdos650Three.replacement_stability
+#print axioms Erdos650Three.partition_iff_support
