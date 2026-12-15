@@ -37,4 +37,4 @@ jobs:
         run: |
           mapfile -t modules < <(awk '/^import Mathlib\./{print $2}' ../research/f3-twelve-extrema/Extremal.lean ../research/f3-twelve-actual/Regular.lean ../research/f3-thirteen-balanced/RankModel.lean | sort -u)
           lake exe cache get "${modules[@]}"
-      - run: F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-thirteen-balanced/check-model.sh
+      - run: F3_MATHLIB="$PWD/mathlib-pinned" F3_BALANCED_CLOSE=1 bash research/f3-thirteen-balanced/check-model.sh
