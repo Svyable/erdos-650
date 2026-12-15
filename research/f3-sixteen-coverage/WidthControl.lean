@@ -47,7 +47,7 @@ lemma sample_ap {i t j : ℕ} (r : Triple sample i t j) :
   obtain ⟨b,hb,e⟩ := r
   obtain ⟨⟨_,_,_,_,_,_,_,s⟩,_,_,_,_⟩ := fits_sample b hb
   rcases e with ⟨rfl,rfl,rfl⟩|⟨rfl,rfl,rfl⟩ <;>
-    rcases s with ⟨_,_,_⟩|⟨_,_,_⟩|⟨_,_,_,_,_,_⟩ <;> omega
+    rcases s with ⟨_,_,_⟩|⟨_,_,_⟩|⟨_,_,_,_,_⟩ <;> omega
 
 theorem sample_search : Search 15 5 10 false 16 sample := by
   refine ⟨by decide +kernel,?_,?_,fun b hb => (fits_sample b hb).1,?_⟩
