@@ -180,6 +180,8 @@ name = "FourSumTransfer"
 
 [[lean_lib]]
 name = "SevenBarrier"
+
+[[lean_lib]]
 name = "MiddleMultiplicity"
 
 [[lean_lib]]
