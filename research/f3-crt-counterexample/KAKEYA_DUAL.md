@@ -40,7 +40,7 @@ mass available for each difference and sums these maxima.
 the weight from opposite sides. For **every** $0<c≤1002539/550576$,
 
 $$
-C_{3b}≤c \quad \Longleftrightarrow\quad 
+C_{3b}≤c \quad \Longleftrightarrow\quad
 \exists t\in(0.6325984,0.8520412)\quad
 \text{the mass test holds at }(1/c,t).
 $$
@@ -134,5 +134,5 @@ an exponent. Tensor powers of a nonextremal example can have a small
 relative deficit but a large absolute deficit. The stability conclusion
 is informative for small absolute $δ$.
 
-Run `lake build WeightWindow` and `lake env lean -DwarningAsError=true KakeyaDual.lean`
+Run `lake build WeightWindow`. For the axiom reports run `lake env lean -DwarningAsError=true` on each of `KakeyaDual.lean` and `WeightWindow.lean`
 in this directory.
