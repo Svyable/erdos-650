@@ -1,6 +1,6 @@
 name = "erdos650CRTCounterexample"
 version = "0.1.0"
-defaultTargets = ["FinalGadgets", "KitComparison", "GadgetUpward650", "KitDigits", "StrictConstant", "ProjectionExponent", "FiniteMatchingExponent"]
+defaultTargets = ["FinalGadgets", "KitComparison", "GadgetUpward650", "KitDigits", "StrictConstant", "EntropyGap", "PathTransfer", "ProjectionExponent", "FiniteMatchingExponent"]
 
 [leanOptions]
 warningAsError = true
@@ -138,3 +138,12 @@ name = "KitExtension"
 
 [[lean_lib]]
 name = "FiniteMatchingExponent"
+
+[[lean_lib]]
+name = "EntropyGap"
+
+[[lean_lib]]
+name = "Seventeen"
+
+[[lean_lib]]
+name = "PathTransfer"
