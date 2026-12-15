@@ -6,9 +6,9 @@ import Mathlib.Tactic.Ring
 /-!
 # Katz–Tao arithmetic projections
 
-We prove the three-projection estimate of Katz and Tao, *Bounds on arithmetic
-projections, and applications to the Kakeya conjecture*, arXiv:math/9906097,
-Theorem 1.1 (4). The encoding is their §3. For the length-three case of their
+We prove the three-projection estimate of Katz and Tao, *A new bound on
+partial sum-sets and difference-sets, and applications to the Kakeya conjecture*,
+arXiv:math/9906097, Theorem 1.1 (4). The encoding is their §3. For the length-three case of their
 Lemma 2.1 we use reciprocal fiber weights and Cauchy–Schwarz directly, avoiding
 a tensor-power limit. The final statement discharges the exact open premise in
 `LowerDirections`.

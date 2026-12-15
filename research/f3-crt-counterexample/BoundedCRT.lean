@@ -1,6 +1,9 @@
 import Mathlib.Data.Nat.ChineseRemainder
 import Mathlib.Data.Nat.Factorial.Basic
-import Mathlib.Tactic
+import Mathlib.Data.Nat.Prime.Basic
+import Mathlib.Algebra.BigOperators.Group.Finset.Piecewise
+import Mathlib.Algebra.Order.BigOperators.GroupWithZero.Finset
+import Mathlib.Tactic.Ring
 
 namespace Erdos650General
 open Finset
