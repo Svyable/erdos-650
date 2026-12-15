@@ -1,0 +1,64 @@
+name: Aligned reflection graph audit
+on:
+  push:
+    paths:
+      - 'research/f3-twelve-extrema/**'
+      - '.github/workflows/f3-aligned-reflection.yml'
+  pull_request:
+    paths:
+      - 'research/f3-twelve-extrema/**'
+      - '.github/workflows/f3-aligned-reflection.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  certify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: research/f3-twelve-extrema
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Record exact source and reject admissions
+        run: |
+          git rev-parse HEAD | tee head-sha.txt
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.35.0-rc2"
+          if grep -En '\b(sorry|admit|native_decide)\b|^[[:space:]]*(axiom|constant|unsafe)[[:space:]]' -- *.lean; then exit 1; fi
+      - name: Install pinned Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.35.0-rc2
+      - name: Build and audit aligned graph
+        run: |
+          set -euo pipefail
+          lean --version
+          lake update
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = 065356127b1dc0016f66b7283ce0ce2c4055aa55
+          lake exe cache get
+          lake build 2>&1 | tee build.log
+          lake env lean -DwarningAsError=true Extremal.lean | tee audit.log
+          python3 audit_axioms.py audit.log
+          lake env lean -DwarningAsError=true ReflectionGraph.lean | tee reflection-audit.log
+          python3 - <<'PY'
+          import pathlib,re
+          s=pathlib.Path('reflection-audit.log').read_text()
+          groups=re.findall(r'depends on axioms: \[(.*?)\]',s,flags=re.S)
+          assert len(groups)==7,s
+          for g in groups:
+              assert set(x.strip() for x in g.split(',') if x.strip()) <= {'propext','Classical.choice','Quot.sound'},g
+          PY
+          python3 check.py | tee replay.log
+          python3 -O check.py | tee -a replay.log
+          echo F3_TWELVE_EXTREMA_EXIT=0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: f3-aligned-reflection-evidence
+          path: |
+            research/f3-twelve-extrema/head-sha.txt
+            research/f3-twelve-extrema/*.log
+            research/f3-twelve-extrema/lake-manifest.json
