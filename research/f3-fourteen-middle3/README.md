@@ -1,4 +1,93 @@
-# Fourteen-label >=3-middle packet: last regular and aligned profiles excluded computationally
+# Open 3N windows through fourteen labels
+
+## Uniform reduction and independent replay
+
+For any integers k and N, take at most fourteen distinct labels in [1,N].
+The target is an injective choice of a multiple of each label in the **open**
+interval (k,k+3N). This is the length-three variant. The original Erdős
+problem concerns length 2N.
+
+**Lean proves the reduction unconditionally.** An actual failure of Hall's
+condition yields a family of ordered pairs of progressions that passes
+all the search conditions and admits no gap contradiction.
+`PacketRanks.matching_of_coverage` then proves the matching statement
+assuming precisely `PacketRanks.Coverage`. The C++ replay checks that
+finite premise externally. **Coverage remains unproved in Lean.** No
+priority or unconditional formal matching claim is made here.
+
+1. [PacketWindow.lean](PacketWindow.lean) uses Mathlib's finite Hall theorem.
+   If a subset of labels has only n distinct available multiples, with
+   n smaller than its size, keep any n+1 labels and all n marks.
+   In the exceptional case N is among those labels and divides k. Remove it,
+   retain both anchors, and search for n active labels. Otherwise search
+   for n+1. Sorting the marks and locating both cuts gives the ranks.
+   There is no need to assume the smaller matching cases or pad the set.
+2. [WindowBudget.lean](WindowBudget.lean) bounds the number s of middle
+   multiples of any active label by three. Indeed, if s ≥ 4 then
+   18 + 2|D| ≤ m(l+r), whereas l+m+r ≤ n ≤ 13 and |D| ≥ n make
+   m(l+r) < 18 + 2|D|. The three possible menus give the blocks
+   in [PacketRanks.lean](PacketRanks.lean).
+3. [PacketRules.lean](PacketRules.lean) constructs a family with exactly
+   one block per active label. Its two triples keep the matching.
+   Increasing both outer endpoints weakly increases the middle rank,
+   with equality only for identical endpoints. Each cut edge determines
+   its label. The file also verifies extra translated and interior
+   comparisons that the new enumeration can omit.
+4. [PacketClosure.lean](PacketClosure.lean) works with equalities
+   of interval lengths. Two equal lengths can be transposed to the other
+   two sides, added end to end in either order, or halved when both
+   intervals have known midpoints. The rules start only from progressions.
+   An equality between properly nested intervals contradicts strict order.
+   Equal lengths on two different edges of the same cut contradict
+   label uniqueness. The old four-triple exception is an instance
+   of the general `rectangle` lemma.
+
+### Reproduce the finite evidence
+
+From this directory, using GCC with libstdc++:
+
+```sh
+g++ -std=c++17 -O3 -Wall -Wextra -Werror gap_search.cpp -o /tmp/gap_search
+/tmp/gap_search > /tmp/forward
+/tmp/gap_search --reverse > /tmp/reverse
+cmp /tmp/forward /tmp/reverse
+tail -1 /tmp/forward
+```
+
+[gap_search.cpp](gap_search.cpp) enumerates the three alternatives of
+`Shape` for all 0 < L < H < n ≤ 13 and both exceptional flags. It
+checks pairwise `Ordered` and distinct cut edges by building the compatibility
+graph. Each target clique occurs once by branching on its last vertex
+in the current ordering. Each greedy color class is independent, so a
+prefix with too few colors cannot complete the clique. For each complete
+family, the program closes the gap equalities under the rules above.
+Every successful union decreases the number of classes. An unresolved
+family is printed and fails the run.
+
+| Number of marks n | Complete families |
+|---|---:|
+| 3 through 10 | 0 |
+| 11 | 91 |
+| 12 | 13,017 |
+| 13 | 3,795,988 |
+| **Total** | **3,809,096** |
+
+Both vertex orders give the same per-profile counts across 572 profiles.
+The first recorded contradiction is nesting in 1,747,390 families and
+a cut collision in 2,061,706. Controls require the four-triple rectangle
+to fail and a realizable triple system to survive. The exact-head
+[semantic workflow](../../.github/workflows/f3-packed-semantic.yml)
+checks both orders, compiles the Lean modules with warnings as errors
+and audits the printed axioms.
+
+The remaining formal task is a kernel proof of `Coverage`, including
+the finite search and its contradictions. This route does not depend on
+the older profile-specific reductions, the LP certificates or their
+membership in generated leaves.
+
+---
+
+## Earlier five-profile certificate
 
 Exact scope: computational certificate plus Lean finite core, stacked on
 the ordered-reflection / packet-adapter branch (#39/#42, with #63 merged).
