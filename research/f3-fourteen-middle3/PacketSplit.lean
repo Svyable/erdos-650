@@ -1,3 +1,4 @@
+import ColorGrouped
 import PacketColor
 
 set_option autoImplicit false
@@ -86,8 +87,8 @@ theorem SplitCertificate.sound {n L H T : ℕ} {strict : Bool}
 theorem SplitCertificate.colorZip {n T C : ℕ} {chosen : Family}
     {pool : List Block} (colors : List ℕ)
     (cv : (pool.zip colors).map Prod.fst = pool)
-    (ok : checkColor C (pool.zip colors) = true) (bound : chosen.card + C < T) :
-    SplitCertificate n T chosen pool := .color _ cv ok bound
+    (ok : checkGrouped C (pool.zip colors) = true) (bound : chosen.card + C < T) :
+    SplitCertificate n T chosen pool := .color _ cv (checkColor_of_grouped ok) bound
 
 theorem SplitCertificate.excludes {n L H T : ℕ} {strict : Bool} {S : Family}
     (cert : SplitCertificate n T ∅ (enum n L H strict))
