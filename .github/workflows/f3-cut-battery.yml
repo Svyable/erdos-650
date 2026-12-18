@@ -1,0 +1,55 @@
+name: f3 cut battery (oracle, tree counts, divisibility cut)
+on:
+  push:
+    paths:
+      - 'research/f3-cut-battery/**'
+      - 'research/f3-first-failure/full_menu.py'
+      - 'research/f3-first-failure/strengthen.py'
+      - '.github/workflows/f3-cut-battery.yml'
+  pull_request:
+    paths:
+      - 'research/f3-cut-battery/**'
+      - '.github/workflows/f3-cut-battery.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  certify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: research/f3-cut-battery
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Record head, no escape hatches
+        run: |
+          git rev-parse HEAD | tee head-sha.txt
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+          if grep -En '\b(sorry|admit|native_decide)\b|^[[:space:]]*(axiom|unsafe)[[:space:]]' -- *.lean; then
+            exit 1
+          fi
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: research/f3-cut-battery
+          build: true
+          test: false
+          lint: false
+      - name: Audit every named result
+        run: |
+          set -o pipefail
+          lake env lean -DwarningAsError=true Audit.lean | tee audit.log
+          python3 audit_axioms.py audit.log
+      - name: Exact oracle and measured tree counts
+        run: |
+          set -o pipefail
+          bash check.sh | tee replay.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: f3-cut-battery-evidence
+          path: |
+            research/f3-cut-battery/head-sha.txt
+            research/f3-cut-battery/audit.log
+            research/f3-cut-battery/replay.log
