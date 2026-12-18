@@ -81,18 +81,22 @@ theorem Ranked.closeViaStrictMirror {k : ℤ} {D A : Marks} {x : ℕ → ℤ}
     ⟨c,m.candidate.uniqueL,m.candidate.uniqueR,m.candidate.shape,fun _ _ _ _ _ _ a b =>
        (m.candidate.order _ _ _ (.inl a) _ _ _ (.inl b)).1⟩
 
+/-- If either reflected key count is too small, no tree is needed. -/
+theorem Ranked.closeViaStrictCount {k : ℤ} {D A : Marks} {x : ℕ → ℤ}
+    {n L H : ℕ} (h : Ranked k D A x n L H true) (hL : 2 ≤ L) (sz : D.card = n)
+    (small : (n-H+1) * ((n-L+1)-(n-H+1)-1) < n ∨
+      ((n-L+1)-(n-H+1)) * (n-(n-L+1)) < n) : False :=
+  h.closeViaStrictMirror hL sz (fun _ _ _ sr =>
+    small.elim (fun a => absurd (KernelTree.search_le_left sr) (not_le_of_gt a))
+      (fun a => absurd (KernelTree.search_le_right sr) (not_le_of_gt a)))
+
 /-- The strict case with cut pair (3,10) needs no tree at 15 marks. -/
 theorem strict_15_3_10_no_tree {k : ℤ} {D A : Marks} {x : ℕ → ℤ}
-    (h : Ranked k D A x 15 3 10 true) (sz : D.card=15) : False := by
-  have r := h.reflectStrict (by decide)
-  obtain ⟨S,c,m⟩ := r.model
-  rw [sz] at c
-  have sr : Search 15 6 13 true 15 S :=
-    ⟨c,m.candidate.uniqueL,m.candidate.uniqueR,m.candidate.shape,fun _ _ _ _ _ _ a b =>
-       (m.candidate.order _ _ _ (.inl a) _ _ _ (.inl b)).1⟩
-  exact absurd (KernelTree.search_le_right sr) (by decide)
+    (h : Ranked k D A x 15 3 10 true) (sz : D.card=15) : False :=
+  h.closeViaStrictCount (by decide) sz (Or.inr (by decide))
 
 end PacketSixteen
 #print axioms PacketSixteen.Ranked.reflectStrict
 #print axioms PacketSixteen.strict_15_3_10_no_tree
 #print axioms PacketSixteen.Ranked.closeViaStrictMirror
+#print axioms PacketSixteen.Ranked.closeViaStrictCount
