@@ -34,7 +34,7 @@ jobs:
         working-directory: research/f3-crt-counterexample
         run: |
           set -euo pipefail
-          lake exe cache get Mathlib.Combinatorics.Hall.Basic Mathlib.Data.Finset.Max Mathlib.Tactic.Linarith Mathlib.Tactic.NormNum Mathlib.Tactic.ByContra Mathlib.Algebra.Order.Archimedean.Real.Basic
+          lake exe cache get Mathlib.Order.Interval.Finset.Fin Mathlib.Combinatorics.Hall.Basic Mathlib.Data.Finset.Max Mathlib.Tactic.Linarith Mathlib.Tactic.NormNum Mathlib.Tactic.ByContra Mathlib.Algebra.Order.Archimedean.Real.Basic
           lake build PinnedDefinitions
           if grep -En '\b(sorry|admit|native_decide)\b|^[[:space:]]*(axiom|constant)[[:space:]]' FirstFailureSliding.lean BoundaryReflection.lean TightFifteen.lean; then exit 1; fi
           { lake env lean -DwarningAsError=true FirstFailureSliding.lean &&
@@ -43,6 +43,7 @@ jobs:
           python3 - <<'PY'
           import pathlib,re
           expected={'good_at_max_iff','contained_window_card','sliding_span_barrier',
+                    'sliding_span_atMost','spanShortLabels_normalized','marksBetween_card_rank','sliding_rank_atMost',
                     'contained_window_eq','largest_deleted_clearance','dual_owner_cut',
                     'reflected_left','reflected_middle','reflected_right','boundary_at_most_one','reflected_divisibility',
                     'tight_card','row_check','generated_marks','exact_offsets','matching_control'}
