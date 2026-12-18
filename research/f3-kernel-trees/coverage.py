@@ -7,10 +7,14 @@ rejects Coverage.lean: green shard jobs alone never certify coverage.
 
 usage: coverage.py OUTDIR [built profile names ...]
        coverage.py --required   (print the nontrivial profiles, one per line)
+
+Set F3_MIRROR=1 to print only one representative of each nontrivial loose
+reflection pair. All coverage obligations still appear in the Lean theorem.
 """
 import sys
 
 import os
+MIRROR = os.environ.get('F3_MIRROR') == '1'
 NMAX = int(os.environ.get('F3_NMAX', '15'))  # 15 marks = 16 labels
 
 def tuples():
@@ -33,13 +37,22 @@ def required():
         if min(lk, rk) >= T: out.append(t)
     return out
 
+def mate(n, L, H, s):
+    return n, n-H, n-L, s
+
+def representatives():
+    for t in required():
+        if not MIRROR or t[3] or t <= mate(*t):
+            yield t
+
 def main():
     if sys.argv[1] == '--required':
-        for t in required(): print(*t)
+        for t in representatives(): print(*t)
         return
     outdir, built = sys.argv[1], set(sys.argv[2:])
     b = lambda s: 'true' if s else 'false'
-    imps, inst = [], []
+    imps = [f'import {nm}.All' for nm in sorted(built & {name(*t) for t in required()})]
+    inst, missing = [], []
     for t in tuples():
         n, L, H, s = t
         T, lk, rk = bounds(*t)
@@ -51,9 +64,13 @@ def main():
         else:
             nm = name(*t)
             if nm in built:
-                imps.append(f'import {nm}.All')
                 inst.append(head + f'm sr => {nm}.closed m sr⟩')
-    src = ['import TreeSound'] + imps + ['',
+            elif MIRROR and s == 0 and name(*mate(*t)) in built:
+                donor = name(*mate(*t))
+                inst.append(head + f'm sr => refuteLooseMirror (n := {n}) (L := {L}) (H := {H}) (T := {T}) (fun _ _ dm ds => {donor}.closed dm ds) _ _ m sr⟩')
+            else:
+                missing.append(nm)
+    src = ['import TreeSound'] + (['import PacketMirror'] if MIRROR else []) + imps + ['',
         'set_option autoImplicit false', 'set_option maxHeartbeats 0',
         'namespace KernelCoverage', 'open KernelTree PacketSixteen', '',
         '/-- Every model of a full-size search on this profile is contradictory. -/',
@@ -69,9 +86,9 @@ def main():
         '    exact Closed.out', '',
         'end KernelCoverage', '#print axioms KernelCoverage.kernel_coverage', '']
     open(f'{outdir}/Coverage.lean', 'w').write('\n'.join(src))
-    missing = [name(*t) for t in required() if name(*t) not in built]
     print(f'{len(required())} nontrivial profiles, {len(missing)} without a module')
     if missing: print('missing:', ' '.join(missing))
 
 if __name__ == '__main__':
     main()
+

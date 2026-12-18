@@ -1,4 +1,4 @@
-import sys, itertools, json, numpy as np
+import os, sys, itertools, json, numpy as np
 from fractions import Fraction
 from math import lcm, gcd
 from scipy.optimize import linprog
@@ -157,7 +157,10 @@ sadj=[0]*V
 for x in range(V):
     for y in range(V):
         if x!=y and compat(B[x],B[y]): sadj[x]|=1<<y
-ORD=sorted(range(V),key=lambda x:-popc(sadj[x]))
+# Experimental export heuristic only: Lean verifies every discharged leaf.
+FREEZE = os.environ.get("F3_FREEZE_COLOUR") == "1"
+ORD=sorted(range(V), key=(lambda x: (B[x][0],B[x][5],B[x][1],B[x][4],B[x][2]))
+           if FREEZE else (lambda x: -popc(sadj[x])))
 LKM=[0]*len(keys); RKM=[0]*len(rkeys)
 for x in range(V): LKM[lid[(B[x][0],B[x][1])]]|=1<<x; RKM[rid[(B[x][4],B[x][5])]]|=1<<x
 def colour(C):
@@ -169,7 +172,7 @@ def colour(C):
             if not nb[i]>>v&1: nb[i]|=sadj[v]; mem[i].append(v); break
         else: nb.append(sadj[v]); mem.append([v])
     return mem
-def visit(P,C,fresh):
+def visit(P,C,fresh,frozen=None):
     st['nodes']+=1
     KL=[b for b in range(len(keys)) if C&LKM[b]]; KR=[b for b in range(len(rkeys)) if C&RKM[b]]
     if len(P)+len(KL)<T: toks.extend([1,len(KL)]+[keys[b][0]*64+keys[b][1] for b in KL]); st['count']+=1; return
@@ -188,7 +191,7 @@ def visit(P,C,fresh):
     if C==0:
         if len(P)<T: toks.append(6); st['empty']+=1; return
         print("SURVIVOR",[B[c] for c in P],flush=True); st['surv']+=1; toks.append(99); return
-    cls=colour(C)
+    cls=colour(C) if frozen is None else frozen
     if len(P)+len(cls)<T:
         toks.extend([7,len(cls)]+[z for cl in cls for z in [len(cl)]+cl]); st['colour']+=1; return
     if len(P)==T:
@@ -197,8 +200,15 @@ def visit(P,C,fresh):
     v=cls[-1][-1]
     toks.extend([0,v]); st['branch']+=1
     visit(P+[v], C&sadj[v], True)
-    visit(P, C&~(1<<v), False)
+    if FREEZE:
+        # Excluding one vertex preserves validity of this colouring.
+        tail = cls[-1][:-1]
+        rest = cls[:-1] + ([tail] if tail else [])
+        visit(P, C&~(1<<v), False, rest)
+    else:
+        visit(P, C&~(1<<v), False)
 visit([], (1<<V)-1, False)
 print(n,L,H,al,"V",V,dict(st),"maxmult",maxmult[0],flush=True)
 if OUT:
     json.dump({'n':n,'L':L,'H':H,'s':al,'keys':keys,'toks':toks},open(OUT,'w'))
+
