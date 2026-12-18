@@ -1,6 +1,7 @@
 import SixteenApex
 import WidthControl
 import RankLifting
+import TrianglePruning
 import Mathlib.Data.Finset.Range
 import Mathlib.Order.Interval.Finset.Nat
 set_option autoImplicit false
@@ -187,6 +188,12 @@ theorem Refute.of_rank_template {n m T : ℕ} {C P U : Family} {f : ℕ → ℕ}
     Refute m T P U :=
   .clash ((core.reindex hf bounds).mono inside)
 
+/-- A triangle can prune an entire branch, not just reject a complete family. -/
+theorem Refute.of_triangle {m T : ℕ} {P U : Family} {f : ℕ → ℕ}
+    (hf : StrictMono f) (bounds : ∀ k < 8, f k < m)
+    (inside : Family.reindex f triangleRows ⊆ P) : Refute m T P U :=
+  .of_rank_template hf bounds triangleRows_clash inside
+
 /-- A concrete branch can be pruned before inspecting any other blocks. -/
 theorem prune_width {P U : Family} {T : ℕ}
     (p : Block.mk 2 5 10 2 5 10 ∈ P)
@@ -220,3 +227,5 @@ end PacketSixteen
 #print axioms PacketSixteen.Refute.of_rank_template
 
 #print axioms PacketSixteen.Refute.split_with_clashes
+
+#print axioms PacketSixteen.Refute.of_triangle

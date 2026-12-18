@@ -35,3 +35,17 @@ The four-row synthetic control also has a positive linear certificate:
 `(x 2 - x 0) + 3 * (x 4 - x 3) = 0`. The gap-fusion replay did not
 reject that control; the two-row rule is cheaper than its four-row
 certificate. Neither proves that all surviving packets are covered.
+
+## Three-row slope cycle
+
+The normalized core uses one row each of lengths four, five and three.
+Endpoint nesting forces `2*a < 4*b`, `3*b ≤ c` and `2*c ≤ 3*a`.
+The product of the caps is one, so the strict edge makes their cycle
+impossible. `triangle_step_caps` also checks cycles with product below
+one. All three row pairs have explicit increasing integer realizations
+with distinct slopes; these are controls for the row-equation test, not
+claims about a full Hall model.
+
+`Refute.of_triangle` checks an increasing embedding and row membership,
+then closes that branch without enumerating any descendants. The
+certificate does not assume consecutive marks or an exact profile.
