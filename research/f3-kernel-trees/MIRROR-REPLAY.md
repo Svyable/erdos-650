@@ -58,3 +58,13 @@ shards memory-bounded, and schedule independent Q pieces as soon as their
 profile's Base and Subs finish. The final Lean coverage theorem must name
 each obligation and fail on a missing representative. Only then use
 Closure to assert the exact first failure at 17.
+
+## Speed pilot
+
+- Same hard profile: legacy generator 84,079 nodes and 116.8 s; frozen-colour generator 27,637 nodes and 38.3 s. Both ran under the same concurrent local test with numeric-library threads limited to one. This is a profile-specific 67% node reduction, not a global speed prediction. The frozen output matched the previously replayed certificate byte-for-byte.
+- On the same frozen certificate, grouping four proof pieces per Q module reduced Q modules from 62 to 16. Q replay took 46 s with two jobs, reusing byte-identical non-Q modules. Both hard-profile closure declarations passed again. This is a Q-stage result, not end-to-end timing or a memory measurement.
+- Bounded sweep: 38 distinct representative profiles, two workers, 9 s per search. 13 generated an apparent contradiction tree; 25 timed out; none reported a survivor. This is triage, not proof. Reproduce with `python3 profile-race.py --marks 15 --seconds 9 --jobs 2`. Queue these 25 for longer generation first, while sending completed trees directly to sharded Lean replay:
+  
+  `P15_3_10_0 P15_3_10_1 P15_3_11_0 P15_3_11_1 P15_3_12_0 P15_3_12_1 P15_3_13_1 P15_3_9_0 P15_3_9_1 P15_4_10_0 P15_4_10_1 P15_4_11_0 P15_4_11_1 P15_4_12_1 P15_4_13_1 P15_4_9_0 P15_4_9_1 P15_5_10_0 P15_5_10_1 P15_5_11_1 P15_5_12_1 P15_5_13_1 P15_5_9_0 P15_6_11_1 P15_6_12_1`
+
+Use `F3_FREEZE_COLOUR=1 python3 gen.py 15 5 9 0 /path/to/p_15_5_9_0.json` for the hard control. Generator timing and the Q timing were different runs; do not sum or compare them as a controlled total replay benchmark.
