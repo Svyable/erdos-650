@@ -1,53 +1,53 @@
 # Grok divide-and-conquer slice: full 14-mark layer (`n = 14`, 37 profiles)
 
-**Status:** IN PROGRESS (claimed 2026-12-18)  
-**Branch:** `research/f3-n14-closure-grok` (built on `#119` `4fd64ec` + `#118` `543db45` Base sharding)  
+**Status:** IN PROGRESS — **20 / 37 Lean-closed** (5 more generated and entering replay; 12 remaining, reducing to 9 independent trees via `PacketSixteen.refuteLooseMirror`)  
+**Branch:** `research/f3-n14-closure-grok` (built on `#119` `4fd64ec` + `#118` `543db45` Base sharding + `#121` exact-gap `c47a50c` & hex-chunk `4df2616`)  
 **Toolchain:** Lean `v4.33.1`, Mathlib `0df444a360eaa60ab8c11dca51a86af692955474`, `-DwarningAsError=true`, unchanged `TreeSound.lean` / `KernelBridge.lean`, standard axioms only (`propext`, `Classical.choice`, `Quot.sound`).
 
-## Scope & Coordination
+## Batch 1 Receipt (20 fast `n = 14` profiles)
+- Command: `TABLE_ROWS=24 CH=500 G=4 F3_JOBS=4 check.sh` (with `family-split.py --rows 128` on `P14_3_12_1`)
+- Lean wall: `329.4s` (Base stage) + `64.4s` (Subs/Q/Root/All + audit) = `393.8s` total across 20 profiles
+- Peak RSS: `2.61 GiB` (`F3_JOBS=4`)
+- Axiom audit: `AXIOM_AUDIT_PASS 24 required, 51 audited, standard axioms only`
 
-- **Owned by this branch:** All **37 required 14-mark (`n = 14`) profiles** from `F3_NMAX=14 python3 research/f3-kernel-trees/coverage.py --required`.
-- **Untouched / left to Sven & ChatGPT (`#119`):** `P15_3_9_0`, `P15_4_9_0`, their mirrors (`P15_6_12_0`, `P15_6_11_0`), and all `#117` / `#119` branches.
-- **Honest scope:** Closing all 37 `n = 14` profiles provides the complete 14-mark rung receipt for the two-rung assembly; it does **not** by itself establish global 16-label coverage (`f₃(16) = 16`).
-
-## Claimed `n = 14` Ledger (37 profiles)
+## `n = 14` Ledger (37 profiles)
 
 | Module | Profile | Status | Nodes | Gen wall (s) | Lean wall (s) | Peak RSS | JSON SHA-256 |
 | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
-| `P14_3_8_0` | `14 3 8 0` | claimed | — | — | — | — | — |
-| `P14_4_8_0` | `14 4 8 0` | claimed | — | — | — | — | — |
-| `P14_5_8_0` | `14 5 8 0` | claimed | — | — | — | — | — |
-| `P14_3_9_0` | `14 3 9 0` | claimed | — | — | — | — | — |
-| `P14_3_9_1` | `14 3 9 1` | claimed | — | — | — | — | — |
-| `P14_4_9_0` | `14 4 9 0` | claimed | — | — | — | — | — |
-| `P14_4_9_1` | `14 4 9 1` | claimed | — | — | — | — | — |
-| `P14_5_9_0` | `14 5 9 0` | claimed | — | — | — | — | — |
-| `P14_5_9_1` | `14 5 9 1` | claimed | — | — | — | — | — |
-| `P14_6_9_0` | `14 6 9 0` | claimed | — | — | — | — | — |
-| `P14_2_10_0` | `14 2 10 0` | claimed | — | — | — | — | — |
-| `P14_2_10_1` | `14 2 10 1` | claimed | — | — | — | — | — |
-| `P14_3_10_0` | `14 3 10 0` | claimed | — | — | — | — | — |
-| `P14_3_10_1` | `14 3 10 1` | claimed | — | — | — | — | — |
-| `P14_4_10_0` | `14 4 10 0` | claimed | — | — | — | — | — |
-| `P14_4_10_1` | `14 4 10 1` | claimed | — | — | — | — | — |
-| `P14_5_10_0` | `14 5 10 0` | claimed | — | — | — | — | — |
-| `P14_5_10_1` | `14 5 10 1` | claimed | — | — | — | — | — |
-| `P14_6_10_0` | `14 6 10 0` | claimed | — | — | — | — | — |
-| `P14_6_10_1` | `14 6 10 1` | claimed | — | — | — | — | — |
-| `P14_2_11_0` | `14 2 11 0` | claimed | — | — | — | — | — |
-| `P14_2_11_1` | `14 2 11 1` | claimed | — | — | — | — | — |
-| `P14_3_11_0` | `14 3 11 0` | claimed | — | — | — | — | — |
-| `P14_3_11_1` | `14 3 11 1` | claimed | — | — | — | — | — |
-| `P14_4_11_0` | `14 4 11 0` | claimed | — | — | — | — | — |
-| `P14_4_11_1` | `14 4 11 1` | claimed | — | — | — | — | — |
-| `P14_5_11_0` | `14 5 11 0` | claimed | — | — | — | — | — |
-| `P14_5_11_1` | `14 5 11 1` | claimed | — | — | — | — | — |
-| `P14_6_11_0` | `14 6 11 0` | claimed | — | — | — | — | — |
-| `P14_6_11_1` | `14 6 11 1` | claimed | — | — | — | — | — |
-| `P14_2_12_0` | `14 2 12 0` | claimed | — | — | — | — | — |
-| `P14_2_12_1` | `14 2 12 1` | claimed | — | — | — | — | — |
-| `P14_3_12_0` | `14 3 12 0` | claimed | — | — | — | — | — |
-| `P14_3_12_1` | `14 3 12 1` | claimed | — | — | — | — | — |
-| `P14_4_12_0` | `14 4 12 0` | claimed | — | — | — | — | — |
-| `P14_4_12_1` | `14 4 12 1` | claimed | — | — | — | — | — |
-| `P14_5_12_1` | `14 5 12 1` | claimed | — | — | — | — | — |
+| `P14_3_8_0` | `14 3 8 0` | **LEAN_PASS** | 1521 | 2.41 | batch-1 (20) | ≤2.61 GiB | `67eba90b80c7ac07…` |
+| `P14_4_8_0` | `14 4 8 0` | **LEAN_PASS** | 1407 | 2.40 | batch-1 (20) | ≤2.61 GiB | `ea4bf016eaf2a853…` |
+| `P14_5_8_0` | `14 5 8 0` | **LEAN_PASS** | 13 | 0.58 | batch-1 (20) | ≤2.61 GiB | `c594403280b1f588…` |
+| `P14_3_9_0` | `14 3 9 0` | generated (in replay) | 68005 | 93.07 | — | — | `7ff8747248af9062…` |
+| `P14_3_9_1` | `14 3 9 1` | generated (in replay) | 25407 | 36.01 | — | — | `b63fa4bea5e297cc…` |
+| `P14_4_9_0` | `14 4 9 0` | queued (timeout) | — | 120.10 | — | — | — |
+| `P14_4_9_1` | `14 4 9 1` | generated (in replay) | 17081 | 26.94 | — | — | `9a650d5edcc67574…` |
+| `P14_5_9_0` | `14 5 9 0` | **LEAN_PASS** | 9531 | 14.02 | batch-1 (20) | ≤2.61 GiB | `4480a5cd42ceba72…` |
+| `P14_5_9_1` | `14 5 9 1` | **LEAN_PASS** | 597 | 1.26 | batch-1 (20) | ≤2.61 GiB | `cdcd249e14781f96…` |
+| `P14_6_9_0` | `14 6 9 0` | **LEAN_PASS** | 31 | 0.52 | batch-1 (20) | ≤2.61 GiB | `0776660505247051…` |
+| `P14_2_10_0` | `14 2 10 0` | **LEAN_PASS** | 617 | 1.40 | batch-1 (20) | ≤2.61 GiB | `edf1a4448baab8b1…` |
+| `P14_2_10_1` | `14 2 10 1` | **LEAN_PASS** | 665 | 1.52 | batch-1 (20) | ≤2.61 GiB | `e928151c7de3d4c3…` |
+| `P14_3_10_0` | `14 3 10 0` | queued (timeout) | — | 120.10 | — | — | — |
+| `P14_3_10_1` | `14 3 10 1` | queued (timeout) | — | 120.11 | — | — | — |
+| `P14_4_10_0` | `14 4 10 0` | queued (error) | — | 58.47 | — | — | — |
+| `P14_4_10_1` | `14 4 10 1` | queued (timeout) | — | 120.10 | — | — | — |
+| `P14_5_10_0` | `14 5 10 0` | queued (timeout) | — | 120.11 | — | — | — |
+| `P14_5_10_1` | `14 5 10 1` | generated (in replay) | 49285 | 72.51 | — | — | `a5806ba0793cb319…` |
+| `P14_6_10_0` | `14 6 10 0` | **LEAN_PASS** | 1991 | 3.02 | batch-1 (20) | ≤2.61 GiB | `3ce1bfc31f0f51ba…` |
+| `P14_6_10_1` | `14 6 10 1` | **LEAN_PASS** | 603 | 1.22 | batch-1 (20) | ≤2.61 GiB | `6df1f07ebf72106b…` |
+| `P14_2_11_0` | `14 2 11 0` | **LEAN_PASS** | 631 | 1.34 | batch-1 (20) | ≤2.61 GiB | `67a82202e65f32f9…` |
+| `P14_2_11_1` | `14 2 11 1` | **LEAN_PASS** | 1079 | 2.02 | batch-1 (20) | ≤2.61 GiB | `a82ef20647d0b74a…` |
+| `P14_3_11_0` | `14 3 11 0` | queued (timeout) | — | 120.10 | — | — | — |
+| `P14_3_11_1` | `14 3 11 1` | queued (timeout) | — | 120.11 | — | — | — |
+| `P14_4_11_0` | `14 4 11 0` | queued (timeout) | — | 120.10 | — | — | — |
+| `P14_4_11_1` | `14 4 11 1` | queued (timeout) | — | 120.11 | — | — | — |
+| `P14_5_11_0` | `14 5 11 0` | queued (timeout) | — | 120.09 | — | — | — |
+| `P14_5_11_1` | `14 5 11 1` | queued (timeout) | — | 120.10 | — | — | — |
+| `P14_6_11_0` | `14 6 11 0` | **LEAN_PASS** | 3309 | 4.99 | batch-1 (20) | ≤2.61 GiB | `59431d7f73f06670…` |
+| `P14_6_11_1` | `14 6 11 1` | **LEAN_PASS** | 7845 | 11.78 | batch-1 (20) | ≤2.61 GiB | `139e06db35f492f2…` |
+| `P14_2_12_0` | `14 2 12 0` | **LEAN_PASS** | 71 | 0.51 | batch-1 (20) | ≤2.61 GiB | `6a150219dd0abe96…` |
+| `P14_2_12_1` | `14 2 12 1` | **LEAN_PASS** | 89 | 0.54 | batch-1 (20) | ≤2.61 GiB | `89abcaa1f9542704…` |
+| `P14_3_12_0` | `14 3 12 0` | **LEAN_PASS** | 5011 | 7.43 | batch-1 (20) | ≤2.61 GiB | `f84338bba663fd03…` |
+| `P14_3_12_1` | `14 3 12 1` | **LEAN_PASS** | 10673 | 15.75 | batch-1 (20) | ≤2.61 GiB | `b7cb4b216f3b9269…` |
+| `P14_4_12_0` | `14 4 12 0` | **LEAN_PASS** | 9661 | 14.30 | batch-1 (20) | ≤2.61 GiB | `1e603e364a09a95c…` |
+| `P14_4_12_1` | `14 4 12 1` | generated (in replay) | 28831 | 43.74 | — | — | `9395d7269d849f85…` |
+| `P14_5_12_1` | `14 5 12 1` | **LEAN_PASS** | 13933 | 19.63 | batch-1 (20) | ≤2.61 GiB | `99488bcad3f3468c…` |
