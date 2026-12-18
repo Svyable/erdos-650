@@ -65,6 +65,12 @@ theorem Clash.reindex {n m : ℕ} (hf : StrictMono f)
     exact ne (Prod.ext (hf.injective (congrArg Prod.fst e))
       (hf.injective (congrArg Prod.snd e)))
   cases h with
+  | linear cert =>
+    refine .linear fun x mono rows => cert (x ∘ f) ?_ ?_
+    · exact fun i j ij bound => mono (f i) (f j) (hf ij) (bounds j bound)
+    · intro q hq
+      simpa only [RowEquations, Block.reindex, Function.comp_apply] using
+        rows (q.reindex f) (mem_reindex hq)
   | cycle h => exact .cycle (h.reindex hf bounds)
   | nested h l r s ij bn =>
     exact .nested (h.reindex hf) (hf.monotone l) (hf.monotone r)
@@ -94,6 +100,51 @@ theorem widthTemplate_clash : Clash 8 widthTemplate := by
     ⟨_,p,.inl ⟨rfl,rfl,rfl⟩⟩ ⟨_,q,.inl ⟨rfl,rfl,rfl⟩⟩ ⟨_,f,rfl,rfl⟩
     d (by decide) (by decide) (by decide) (by decide)
 
+/-- For four-hit rows with a shared first mark, the second-mark order
+determines the last-mark order. This can reject a pair before branching. -/
+theorem four_hit_order_clash {n : ℕ} {p q : Block}
+    (hp : p ∈ S) (hq : q ∈ S) (hp4 : p.t = p.v) (hq4 : q.t = q.v)
+    (start : p.i = q.i) (u : p.u < q.u) (ends : q.j ≤ p.j)
+    (bu : q.u < n) (bj : p.j < n) : Clash n S := by
+  refine .linear fun x mono rows => ?_
+  obtain ⟨a, hpa, hpb, _, hpd⟩ := rows p hp
+  obtain ⟨b, hqa, hqb, _, hqd⟩ := rows q hq
+  rw [start] at hpa
+  rw [hp4] at hpb
+  rw [hq4] at hqb
+  have ux := mono p.u q.u u bu
+  have jx : x q.j ≤ x p.j := by
+    rcases lt_or_eq_of_le ends with h | h
+    · exact (mono _ _ h bj).le
+    · rw [h]
+  omega
+
+/-- Seven-rank normal form for the inversely ordered pair in the
+four-row positive-gap control. -/
+def fourHitTemplate : Family := {⟨0,2,4,2,4,5⟩, ⟨0,1,3,1,3,6⟩}
+
+theorem fourHitTemplate_clash : Clash 7 fourHitTemplate := by
+  have p : Block.mk 0 1 3 1 3 6 ∈ fourHitTemplate := by decide +kernel
+  have q : Block.mk 0 2 4 2 4 5 ∈ fourHitTemplate := by decide +kernel
+  exact four_hit_order_clash p q rfl rfl rfl (by decide)
+    (by decide) (by decide) (by decide)
+
+/-- A four-row positive-gap certificate retained as a solver regression. -/
+def positiveGapTemplate : Family :=
+  {⟨1,4,7,4,7,8⟩, ⟨1,3,6,3,6,9⟩, ⟨2,5,8,2,5,8⟩, ⟨0,5,9,0,5,9⟩}
+
+theorem positiveGapTemplate_clash : Clash 10 positiveGapTemplate := by
+  refine .linear fun x mono rows => ?_
+  obtain ⟨a, ha⟩ := rows ⟨1,4,7,4,7,8⟩ (by decide +kernel)
+  obtain ⟨b, hb⟩ := rows ⟨1,3,6,3,6,9⟩ (by decide +kernel)
+  obtain ⟨c, hc⟩ := rows ⟨2,5,8,2,5,8⟩ (by decide +kernel)
+  obtain ⟨d, hd⟩ := rows ⟨0,5,9,0,5,9⟩ (by decide +kernel)
+  simp only at ha hb hc hd
+  have hgap : (x 2 - x 0) + 3 * (x 4 - x 3) = 0 := by omega
+  have p := mono 0 2 (by decide) (by decide)
+  have q := mono 3 4 (by decide) (by decide)
+  omega
+
 private def widthCore : Family :=
   {⟨2,5,10,2,5,10⟩, ⟨3,5,8,5,8,10⟩,
     ⟨2,8,12,2,8,12⟩, ⟨4,7,10,4,7,10⟩}
@@ -119,3 +170,7 @@ end PacketSixteen
 #print axioms PacketSixteen.Clash.reindex
 #print axioms PacketSixteen.inserted_gap_control
 #print axioms PacketSixteen.widthTemplate_clash
+
+#print axioms PacketSixteen.positiveGapTemplate_clash
+#print axioms PacketSixteen.four_hit_order_clash
+#print axioms PacketSixteen.fourHitTemplate_clash

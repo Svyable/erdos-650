@@ -37,6 +37,7 @@ theorem Shorter.mono {S T : Family} (h : S ⊆ T) {n i j a b : ℕ}
 theorem Clash.mono {S T : Family} (h : S ⊆ T) {n : ℕ}
     (c : Clash n S) : Clash n T := by
   cases c with
+  | linear cert => exact .linear fun x mono eqs => cert x mono (fun b hb => eqs b (h hb))
   | cycle e => exact .cycle (e.mono h)
   | nested e u v w l r => exact .nested (e.mono h) u v w l r
   | left e f g ne =>

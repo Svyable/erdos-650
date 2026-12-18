@@ -22,3 +22,16 @@ A certificate generator can intern a core by its normalized rows and
 return only the ordered map plus the prefix-membership witness on a
 cache hit. Soundness does not require the cache to find every pattern.
 The full proof-tree forest and exact threshold are still open.
+
+## Reversed order of two four-hit rows
+
+Two four-term progressions starting at the same mark cannot have their
+second marks and last marks in opposite orders: the last mark is the
+start plus three times the step. The general rule and a seven-rank
+two-row instance are proved by `four_hit_order_clash` and
+`fourHitTemplate_clash`. Its instances can be pruned at the pair level.
+
+The four-row synthetic control also has a positive linear certificate:
+`(x 2 - x 0) + 3 * (x 4 - x 3) = 0`. The gap-fusion replay did not
+reject that control; the two-row rule is cheaper than its four-row
+certificate. Neither proves that all surviving packets are covered.

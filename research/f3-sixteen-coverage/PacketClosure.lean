@@ -37,8 +37,16 @@ inductive Shorter (n : ℕ) (S : Family) : ℕ → ℕ → ℕ → ℕ → Prop 
   | half {i j k a b c : ℕ} :
       Equal S i j j k → Equal S a b b c → Shorter n S i k a c → Shorter n S i j a b
 
-/-- Each contradiction can be checked using ranks alone. -/
+/-- The four gaps in a row have one common step. -/
+def RowEquations (x : ℕ → ℤ) (b : Block) : Prop :=
+  ∃ a : ℤ, x b.u - x b.i = a ∧ x b.t - x b.u = a ∧
+    x b.v - x b.s = a ∧ x b.j - x b.v = a
+
 inductive Clash (n : ℕ) (S : Family) : Prop where
+  | linear :
+      (∀ x : ℕ → ℤ,
+        (∀ i j, i < j → j < n → x i < x j) →
+        (∀ b ∈ S, RowEquations x b) → False) → Clash n S
   | cycle {i j : ℕ} : Shorter n S i j i j → Clash n S
   | nested {i j a b} : Equal S i j a b → a ≤ i → j ≤ b → (a < i ∨ j < b) →
       i < j → b < n → Clash n S
@@ -96,6 +104,10 @@ theorem Shorter.sound {i j a b : ℕ} (e : Shorter n S i j a b)
 theorem Model.noClash (h : Model x n L H strict S) : ¬ Clash n S := by
   intro c
   cases c with
+  | linear cert =>
+    exact cert x h.frame.increasing (fun b hb => by
+      obtain ⟨a, qa⟩ := h.blocks b hb
+      exact ⟨a, qa.ap⟩)
   | cycle e => exact (lt_irrefl _ (e.sound h))
   | @nested i j a b e u v w lt hi =>
     have := e.sound h
