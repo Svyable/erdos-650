@@ -49,6 +49,8 @@ theorem Clash.mono {S T : Family} (h : S ⊆ T) {n : ℕ}
     obtain ⟨a, ha, fa⟩ := f
     obtain ⟨b, hb, gb⟩ := g
     exact .right (e.mono h) ⟨a, h ha, fa⟩ ⟨b, h hb, gb⟩ ne
+  | steps hb hd ne forced =>
+    exact .steps (h hb) (h hd) ne fun x eqs => forced x fun c hc => eqs c (h hc)
 
 /-- One of the endpoint triples of a block, represented as three ranks. -/
 def Endpoint (a : Block) (i t j : ℕ) : Prop :=
