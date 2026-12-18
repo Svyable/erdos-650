@@ -29,3 +29,26 @@ P15_5_9_0, including their mirrors and all five counted strict cases. The same
 rank-15 input was rejected by the full coverage assembly for omitted
 profiles. New audited theorem dependencies are standard axioms only. This
 does not establish complete rank-15 coverage or the 17-label threshold.
+
+## Combine the two upper rungs
+
+With `Coverage.olean` (ordinary coverage at 13 marks), `Rank14.olean`
+(the ordinary 14-mark rung), and `RankedRank15.olean` (the reflected
+15-mark rung) on the same pinned Lean path:
+
+```sh
+targets=$(F3_NMAX=15 F3_COMPOSE_RANKED=1 python3 closure.py "$WORK")
+(cd "$WORK" && lean -DwarningAsError=true -o Closure.olean Closure.lean > Closure.log)
+python3 audit.py "$WORK" $targets
+```
+
+This requires the imported coverage proofs, not receipts or profile counts.
+The resulting declarations, if the complete build succeeds, are
+`KernelClosure.ranked_covers`, `KernelClosure.f3_exact` through 16 labels,
+and `KernelClosure.first_failure` at 17. Old closure modes are unchanged.
+
+Control on pinned Lean 4.33.1 / Mathlib 0df444a: composed real coverage at
+4 marks, ordinary Rank5, and RankedRank6 end to end. Both declarations passed
+the standard-only audit (2 required, 76 audited). Removing just
+`RankedRank6.olean` caused the import to fail. The rank-15 assembly is
+not yet certified by this control.

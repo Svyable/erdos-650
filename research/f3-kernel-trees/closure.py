@@ -7,6 +7,9 @@ IsLeast {m | f3 m < m} 17, from the 17-label obstruction.
 usage: closure.py OUTDIR   (env F3_NMAX, default 15)
 F3_COMPOSE_RANKS=1 uses Coverage built with F3_NMAX=13, plus Rank14
 and Rank15 generated independently by coverage.py with F3_RANK_ONLY=1.
+F3_COMPOSE_RANKED=1 uses Coverage at NMAX-2, the ordinary Rank(NMAX-1)
+and RankedRank(NMAX) from ranked-coverage.py. This enables strict reflection
+at the last rung without requiring a new build of lower-rank profiles.
 """
 import os, sys
 
@@ -20,7 +23,11 @@ src = ['import Coverage', 'import KernelBridge', '',
     f'/-- The pinned open-3N matching function is exact up to {M + 1}. -/',
     f'theorem f3_exact {{m : ℕ}} (hm : m ≤ {M + 1}) : f3 m = m :=',
     f'  KernelBridge.exact_of_closes {M} (by norm_num) covers hm', '']
-if os.environ.get('F3_COMPOSE_RANKS') == '1':
+ordinary = os.environ.get('F3_COMPOSE_RANKS') == '1'
+ranked = os.environ.get('F3_COMPOSE_RANKED') == '1'
+if ranked and (ordinary or M < 2):
+    sys.exit('F3_COMPOSE_RANKED requires F3_NMAX >= 2 and no F3_COMPOSE_RANKS')
+if ordinary:
     if M != 15:
         sys.exit('F3_COMPOSE_RANKS requires F3_NMAX=15')
     src[1:2] = ['import Rank14', 'import Rank15']
@@ -34,11 +41,38 @@ if os.environ.get('F3_COMPOSE_RANKS') == '1':
         '    (KernelBridge.covers_succ 13 lower KernelRank14.closes_rank)',
         '    KernelRank15.closes_rank',
     ]
+if ranked:
+    src = [
+        'import Coverage',
+        f'import Rank{M - 1}',
+        f'import RankedRank{M}',
+        '',
+        'set_option autoImplicit false',
+        '',
+        'namespace KernelClosure',
+        'open Erdos650Three',
+        '',
+        f'theorem ranked_covers : KernelBridge.RankedCovers {M} := by',
+        f'  have lower : KernelBridge.Covers {M - 2} :=',
+        '    fun n L H hn hL hLH hH s x S =>',
+        '      KernelCoverage.kernel_coverage n L H hn hL hLH hH s x S',
+        f'  exact KernelBridge.ranked_covers_succ {M - 1}',
+        f'    (KernelBridge.covers_succ {M - 2} lower KernelRank{M - 1}.closes_rank).ranked',
+        f'    KernelRankedRank{M}.closes_rank',
+        '',
+        f'/-- The pinned open-3N matching function is exact up to {M + 1}. -/',
+        f'theorem f3_exact {{m : ℕ}} (hm : m ≤ {M + 1}) : f3 m = m :=',
+        f'  KernelBridge.exact_of_ranked_closes {M} (by norm_num) ranked_covers hm',
+        '',
+    ]
 names = ['KernelClosure.f3_exact']
+if ranked:
+    names.insert(0, 'KernelClosure.ranked_covers')
 if M == 15:
     src += ['/-- The first failure of the open-3N matching is exactly 17. -/',
         'theorem first_failure : IsLeast {m : ℕ | f3 m < m} 17 :=',
-        '  KernelBridge.first_failure_of_closes covers', '']
+        ('  KernelBridge.first_failure_of_ranked_closes ranked_covers' if ranked
+         else '  KernelBridge.first_failure_of_closes covers'), '']
     names.append('KernelClosure.first_failure')
 src += ['end KernelClosure'] + [f'#print axioms {n}' for n in names] + ['']
 open(f'{sys.argv[1]}/Closure.lean', 'w').write('\n'.join(src))
