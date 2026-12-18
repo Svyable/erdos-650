@@ -118,6 +118,44 @@ def farkas(R):
     if not check_farkas(R,mi):
         raise Exception("rationalize failed")
     return mi
+def exact_span(rows, target):
+    """Return rational row coefficients, or None; only used after numeric failure."""
+    def accumulate(d, k, delta):
+        value = d.get(k, 0) + delta
+        if value:
+            d[k] = value
+        elif k in d:
+            del d[k]
+    pivots = {}
+    for i, row in enumerate(rows):
+        v = {k: Fraction(x) for k, x in row.items() if x}
+        coeff = {i: Fraction(1)}
+        while v:
+            k = min(v)
+            a = v[k]
+            if k not in pivots:
+                pivots[k] = ({j: x/a for j, x in v.items()},
+                             {j: x/a for j, x in coeff.items()})
+                break
+            pv, pc = pivots[k]
+            for j, x in pv.items():
+                accumulate(v, j, -a*x)
+            for j, x in pc.items():
+                accumulate(coeff, j, -a*x)
+    v = {k: Fraction(x) for k, x in target.items() if x}
+    coeff = {}
+    while v:
+        k = min(v)
+        if k not in pivots:
+            return None
+        a = v[k]
+        pv, pc = pivots[k]
+        for j, x in pv.items():
+            accumulate(v, j, -a*x)
+        for j, x in pc.items():
+            accumulate(coeff, j, a*x)
+    return [coeff.get(i, Fraction(0)) for i in range(len(rows))]
+
 def gapcert(R,P):
     E=[(idx,d) for idx,(kind,d,c,eq) in enumerate(R) if eq]
     M=np.array([vec(d) for _,d in E]) if E else np.zeros((0,NV))
@@ -138,7 +176,18 @@ def gapcert(R,P):
             for (idx,d),l in zip(E,mi):
                 for k,v in d.items(): tot[k]+=l*v
             ok=all(tot[k]==den*gv[k] for k in range(NV))
-            if not ok: raise Exception("gap rationalize failed")
+            if not ok:
+                mult = exact_span([d for _, d in E], g)
+                if mult is None:
+                    continue
+                den = lcm(*(f.denominator for f in mult))
+                mi = [int(f*den) for f in mult]
+                tot = [0]*NV
+                for (_, d), l in zip(E, mi):
+                    for k, v in d.items():
+                        tot[k] += l*v
+                if tot != [den*g.get(k, 0) for k in range(NV)]:
+                    raise ArithmeticError("exact row-span reconstruction failed")
             full=[0]*len(R)
             for (idx,d),l in zip(E,mi): full[idx]=l
             return (p,q,den,full)
