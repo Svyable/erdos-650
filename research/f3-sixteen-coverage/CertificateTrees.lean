@@ -84,6 +84,21 @@ inductive Refute (n T : ℕ) : Family → Family → Prop where
       Refute n T (insert b P) V →
       Refute n T P U
 
+/-- A generator can thin the include-branch adjacency list with proved
+clashes (including arithmetic pair or prefix tests), not only old edges. -/
+theorem Refute.split_with_clashes {n T : ℕ} {P U V : Family}
+    (b : Block) (hb : b ∈ U)
+    (cut : ∀ a ∈ U.erase b, Edge a b → a ∉ V → Clash n (insert a (insert b P)))
+    (skip : Refute n T P (U.erase b)) (pick : Refute n T (insert b P) V) :
+    Refute n T P U := by
+  classical
+  let W := (U.erase b).filter (fun a => Edge a b)
+  refine .split b hb (V := W) (fun a ha e => mem_filter.mpr ⟨ha,e⟩) skip ?_
+  apply Refute.prune ?_ pick
+  intro a ha hv
+  obtain ⟨ha,e⟩ := mem_filter.mp ha
+  exact cut a ha e hv
+
 theorem Refute.sound {n L H T : ℕ} {s : Bool} {P U S : Family}
     (cert : Refute n T P U) (search : Search n L H s T S)
     (hp : P ⊆ S) (hu : S \ P ⊆ U) : Clash n S := by
@@ -203,3 +218,5 @@ end PacketSixteen
 #print axioms PacketSixteen.forest_coverage
 #print axioms PacketSixteen.first_failure_of_forest
 #print axioms PacketSixteen.Refute.of_rank_template
+
+#print axioms PacketSixteen.Refute.split_with_clashes
