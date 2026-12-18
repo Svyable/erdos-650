@@ -85,14 +85,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m pip install --quiet numpy scipy
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet numpy scipy
           mkdir -p "$RUNNER_TEMP/trees"
           F3_NMAX=13 python3 -I research/f3-kernel-trees/coverage.py --required > "$RUNNER_TEMP/req.txt"
-          wc -l "$RUNNER_TEMP/req.txt"
-          xargs -P 4 -L1 bash -c 'python3 -I research/f3-kernel-trees/gen.py "$@" "$RUNNER_TEMP/trees/p_$1_$2_$3_$4.json" | tail -1' _ < "$RUNNER_TEMP/req.txt"
+          test "$(wc -l < "$RUNNER_TEMP/req.txt")" = 56
+          xargs -P 4 -L1 bash -c 'set -euo pipefail; "$RUNNER_TEMP/venv/bin/python" -I research/f3-kernel-trees/gen.py "$@" "$RUNNER_TEMP/trees/p_$1_$2_$3_$4.json" | tail -1' _ < "$RUNNER_TEMP/req.txt"
+          test "$(ls "$RUNNER_TEMP"/trees/*.json | wc -l)" = 56"
       - name: Build all 56 trees, coverage up to fourteen labels, and f3 m = m for m <= 14
         shell: bash
         run: |
           set -euo pipefail
-          F3_MATHLIB="$PWD/mathlib-pinned" F3_COVERAGE=1 F3_CLOSE=1 F3_NMAX=13 F3_JOBS=4 \
+          F3_MATHLIB="$PWD/mathlib-pinned" F3_COVERAGE=1 F3_CLOSE=1 F3_NMAX=13 F3_JOBS=3 \
             research/f3-kernel-trees/check.sh "$RUNNER_TEMP"/trees/*.json
