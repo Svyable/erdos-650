@@ -7,6 +7,8 @@ sys.setrecursionlimit(100000)
 n,L,H,al = map(int, sys.argv[1:5]); s=al
 T = n if al else n+1
 OUT = sys.argv[5] if len(sys.argv)>5 else None
+COVER = os.environ.get('F3_PROJECTED_COVER') == '1'
+CAP = int(os.environ.get('F3_PROBE_NODES', '0'))
 DIRECT_DUAL = os.environ.get('F3_DIRECT_DUAL') == '1'
 # ---- vertices: key-grouped, keys ordered (i,u) lexicographic? ordering by count
 def blocks_of_key(i,u):
@@ -165,10 +167,69 @@ def rid_of(kind,lp):
 def zig(l): return 2*l if l>=0 else -2*l-1
 st=Counter(); toks=[]; maxmult=[0]
 def popc(x): return bin(x).count('1')
+ends = [(lid[b[:2]], rid[b[4:6]]) for b in B]
+def projected_cover(mask, ends, nl, nr, need):
+    if need <= 0:
+        return None
+    neigh = [[] for _ in range(nl)]
+    active = mask
+    while active:
+        bit = active & -active
+        a, b = ends[bit.bit_length() - 1]
+        neigh[a].append(b)
+        active ^= bit
+    mate = [-1] * nr
+    seen = set()
+
+    def augment(a):
+        for b in neigh[a]:
+            if b not in seen:
+                seen.add(b)
+                if mate[b] == -1 or augment(mate[b]):
+                    mate[b] = a
+                    return True
+        return False
+
+    matched = 0
+    for a in range(nl):
+        if neigh[a]:
+            seen.clear()
+            if augment(a):
+                matched += 1
+                if matched >= need:
+                    return None
+    # Alternate from exposed left keys, then take (L minus reached) + reached R.
+    left_match = set(mate) - {-1}
+    reach_l = set(range(nl)) - left_match
+    reach_r = set()
+    queue = list(reach_l)
+    for a in queue:
+        for b in neigh[a]:
+            if b in reach_r or mate[b] == a:
+                continue
+            reach_r.add(b)
+            other = mate[b]
+            if other != -1 and other not in reach_l:
+                reach_l.add(other)
+                queue.append(other)
+    return sorted(set(range(nl)) - reach_l), sorted(reach_r)
+
+
 def visit(P,C,KL,KR,fresh):
+    if CAP and st['nodes'] >= CAP:
+        st['frontier'] += 1
+        return
     st['nodes']+=1
     if len(P)+popc(KL)<T: toks.extend([1,popc(KL)]+[keys[b][0]*64+keys[b][1] for b in range(len(keys)) if KL>>b&1]); st['count']+=1; return
     if len(P)+popc(KR)<T: toks.extend([2,popc(KR)]+[rkeys[b][0]*64+rkeys[b][1] for b in range(len(rkeys)) if KR>>b&1]); st['count']+=1; return
+    if COVER:
+        need = T-len(P)
+        cover = projected_cover(C, ends, len(keys), len(rkeys), need)
+        if cover is not None:
+            ls, rs = cover
+            lcodes = [keys[i][0]*64+keys[i][1] for i in ls]
+            rcodes = [rkeys[j][0]*64+rkeys[j][1] for j in rs]
+            toks.extend([7,len(ls),*lcodes,len(rs),*rcodes]); st['cover']+=1; return
     if fresh and len(P)>=2:
         R=rows_of(P)
         f=farkas(R)
@@ -191,7 +252,25 @@ def visit(P,C,KL,KR,fresh):
     if C2&lmask[v]==0: KL2&=~(1<<lid[(B[v][0],B[v][1])])
     if C2&rmask[v]==0: KR2&=~(1<<rid[(B[v][4],B[v][5])])
     visit(P, C2, KL2, KR2, False)
-visit([], (1<<V)-1, (1<<len(keys))-1, (1<<len(rkeys))-1, False)
-print(n,L,H,al,"V",V,dict(st),"maxmult",maxmult[0],flush=True)
-if OUT:
-    json.dump({'n':n,'L':L,'H':H,'s':al,'keys':keys,'toks':toks},open(OUT,'w'))
+if __name__ == '__main__':
+    C, KL, KR = (1<<V)-1, (1<<len(keys))-1, (1<<len(rkeys))-1
+    if 'F3_PROBE_INCLUDE' in os.environ:
+        if OUT:
+            raise ValueError("a probe slice is not a root certificate")
+        target = int(os.environ['F3_PROBE_INCLUDE'])
+        if not 0 <= target < V:
+            raise ValueError("probe vertex out of range")
+        # Follow exclude edges up to target, then enter its include subtree.
+        for i in range(target):
+            C ^= 1 << i
+            if not C & lmask[i]:
+                KL &= ~(1 << ends[i][0])
+            if not C & rmask[i]:
+                KR &= ~(1 << ends[i][1])
+        visit([target], C & adj[target], KL & kal[target], KR & kar[target], True)
+    else:
+        visit([], C, KL, KR, False)
+    print(n,L,H,al,"V",V,dict(st),"maxmult",maxmult[0],flush=True)
+    if OUT and not CAP:
+        with open(OUT, 'w') as outf:
+            json.dump({'n':n,'L':L,'H':H,'s':al,'keys':keys,'toks':toks}, outf)

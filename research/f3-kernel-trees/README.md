@@ -168,3 +168,55 @@ so this is a search receipt, not a controlled speed comparison. The
 separate `retry-lean-dec18.jsonl` records successful local kernel replays
 and SHA-256 digests of the uncompressed inputs. These results still do
 not discharge the full 16-label coverage premise.
+
+### Mixed projected-cover leaves
+
+Set `F3_PROJECTED_COVER=1` to let the generator propose a mixed cover of
+left keys `(i,u)` and right keys `(v,j)`. A realizable packet uses each
+key at most once on its own side; assign each remaining block a selected
+key on a covering side. Lean checks the cover against every live vertex
+and checks that the selected blocks plus the cover size fall strictly below
+the target. It does not trust maximum matching, certificates of optimality,
+SciPy, or the generator. The old leaf tokens are unchanged.
+
+Full A/B on a control profile (keep both files in separate directories
+for kernel replay; their module names are the same):
+
+```sh
+for mode in 0 1; do
+  mkdir -p "/tmp/cover-$mode"
+  F3_PROJECTED_COVER=$mode F3_DIRECT_DUAL=1 OPENBLAS_NUM_THREADS=1 \
+    python3 -I gen.py 15 7 11 1 "/tmp/cover-$mode/p_15_7_11_1.json"
+done
+```
+
+The control went from 52,685 nodes to 40,091, including 848 mixed-cover
+leaves, and closed in both modes. On the harder profile `15_5_9_0`,
+the subtree reached by excluding vertices 0–19 and including vertex 20
+went from 1,977 nodes to 673. Re-run that slice with:
+
+```sh
+for mode in 0 1; do
+  F3_PROBE_INCLUDE=20 F3_PROJECTED_COVER=$mode F3_DIRECT_DUAL=1 \
+    OPENBLAS_NUM_THREADS=1 python3 -I gen.py 15 5 9 0
+done
+```
+
+The slice is a benchmark, not a root certificate. `F3_PROBE_NODES`
+can bound a probe; any reported frontier means the subtree did not
+finish. These numbers don't establish coverage for the 16-label rung.
+
+For the first 48 include slices of `15_5_9_0`, with a cap of 7,500 nodes
+per slice and mode, 39 pairs completed in both modes: 17,349 total nodes
+without the cut and 9,169 with it. The top five paired savings were at
+vertices 9, 20, 4, 14 and 28, accounting for 6,618 of the 8,180 nodes
+saved in those completed pairs. Slices 15 and 21 completed only with the
+cut; 5, 10, 11, 16, 17, 22 and 23 still hit the cap in both modes.
+These are direct subtree probes, not an exhaustive coverage run.
+
+The compressed control token stream can be replayed without SciPy:
+
+```sh
+gzip -dc samples/mixed-cover/p_15_7_11_1.json.gz > /tmp/p_15_7_11_1.json
+bash check.sh /tmp/p_15_7_11_1.json
+```

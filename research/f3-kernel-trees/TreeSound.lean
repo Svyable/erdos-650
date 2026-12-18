@@ -496,6 +496,56 @@ theorem count_bound {S : Finset PacketSixteen.Block} {P : List Block} {f : Block
       exact inj b hb.1 d hd.1 h
   omega
 
+theorem cover_bound {S : Finset PacketSixteen.Block} {P : List Block} {ls rs : List ℕ}
+    (il : ∀ b ∈ S, ∀ d ∈ S, keyL (conv b) = keyL (conv d) → b = d)
+    (ir : ∀ b ∈ S, ∀ d ∈ S, keyR (conv b) = keyR (conv d) → b = d)
+    (hc : ∀ b ∈ S, conv b ∉ P → keyL (conv b) ∈ ls ∨ keyR (conv b) ∈ rs) :
+    S.card ≤ P.length + ls.length + rs.length := by
+  classical
+  rw [← Finset.card_filter_add_card_filter_not (s := S) (fun b => conv b ∈ P)]
+  let U := S.filter (fun b => conv b ∉ P)
+  change _ + U.card ≤ _
+  rw [← Finset.card_filter_add_card_filter_not (s := U) (fun b => keyL (conv b) ∈ ls)]
+  have c1 : (S.filter (fun b => conv b ∈ P)).card ≤ P.length := by
+    refine le_trans (Finset.card_le_card_of_injOn conv (t := P.toFinset) ?_ ?_)
+      (List.toFinset_card_le P)
+    · intro b hb
+      simp only [Finset.coe_filter, Set.mem_ofPred_eq] at hb
+      simpa using hb.2
+    · intro b _ d _ h; exact conv_inj h
+  have c2 : (U.filter (fun b => keyL (conv b) ∈ ls)).card ≤ ls.length := by
+    refine le_trans (Finset.card_le_card_of_injOn (fun b => keyL (conv b)) (t := ls.toFinset) ?_ ?_)
+      (List.toFinset_card_le ls)
+    · intro b hb
+      simp only [Finset.coe_filter, Set.mem_ofPred_eq] at hb
+      simpa using hb.2
+    · intro b hb d hd h
+      simp only [U, Finset.coe_filter, Set.mem_ofPred_eq, Finset.mem_filter] at hb hd
+      exact il b hb.1.1 d hd.1.1 h
+  have c3 : (U.filter (fun b => ¬keyL (conv b) ∈ ls)).card ≤ rs.length := by
+    refine le_trans (Finset.card_le_card_of_injOn (fun b => keyR (conv b)) (t := rs.toFinset) ?_ ?_)
+      (List.toFinset_card_le rs)
+    · intro b hb
+      simp only [U, Finset.coe_filter, Set.mem_ofPred_eq, Finset.mem_filter] at hb
+      simpa using (hc b hb.1.1 hb.1.2).resolve_left hb.2
+    · intro b hb d hd h
+      simp only [U, Finset.coe_filter, Set.mem_ofPred_eq, Finset.mem_filter] at hb hd
+      exact ir b hb.1.1 d hd.1.1 h
+  omega
+
+theorem coverOK_spec {ML MR C : ℕ} : ∀ (ys : List Vtx) (k w : ℕ) (y : Vtx),
+    coverOK ML MR C k ys = true → ys[w]? = some y → C.testBit (k+w) = true →
+    ML.testBit (keyL y.b) = true ∨ MR.testBit (keyR y.b) = true
+  | [], _, _, _, _, hy, _ => by simp at hy
+  | z :: zs, k, 0, y, hc, hy, hw => by
+    simp only [List.getElem?_cons_zero, Option.some.injEq] at hy
+    subst y
+    simp only [Nat.add_zero] at hw
+    simpa [coverOK, hw] using (Bool.and_eq_true_iff.mp hc).1
+  | z :: zs, k, w+1, y, hc, hy, hw => by
+    exact coverOK_spec zs (k+1) w y (Bool.and_eq_true_iff.mp hc).2 (by simpa using hy)
+      (by rwa [show k+1+w = k+(w+1) by omega])
+
 /-! ## The tree walk -/
 
 section Walk
@@ -686,6 +736,35 @@ theorem dfs_sound (cx : Ctx p vs x S) {subs : List St}
         · simp at h
       · simp at h
     rw [if_neg h12] at h
+    by_cases h7 : (tok == 7) = true
+    · rw [if_pos h7] at h
+      split at h
+      · rename_i q ts
+        split at h
+        · rename_i ls r ts' hls
+          split at h
+          · rename_i rs tail hrs
+            split at h
+            · rename_i hc
+              simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
+              have bound := cover_bound cx.keyL_inj cx.keyR_inj (ls := ls) (rs := rs) (fun b hb hP => by
+                obtain ⟨w, y, kw, hw, hy, ey⟩ := iC b hb hP
+                have hy' : rest[w-k]? = some y := by
+                  rw [hr, List.getElem?_drop, show k+(w-k) = w by omega]
+                  exact hy
+                have hout := coverOK_spec rest k (w-k) y hc.2 hy'
+                  (by rwa [show k+(w-k) = w by omega])
+                rw [ey, testBit_maskOf, testBit_maskOf] at hout
+                exact hout)
+              have ll := readList_length _ _ _ _ hls
+              have lr := readList_length _ _ _ _ hrs
+              have card := cx.search.count
+              omega
+            · simp at h
+          · simp at h
+        · simp at h
+      · simp at h
+    rw [if_neg h7] at h
     by_cases h3 : (tok == 3) = true
     · rw [if_pos h3] at h
       -- a Farkas leaf
@@ -868,6 +947,8 @@ theorem search_le_right {n L H T : ℕ} {s : Bool} {S : Finset PacketSixteen.Blo
     exact sr.uniqueR b hb d hd h.1 h.2
 
 end KernelTree
+#print axioms KernelTree.cover_bound
+#print axioms KernelTree.coverOK_spec
 #print axioms KernelTree.dfs_sound
 #print axioms KernelTree.profile_sound
 #print axioms KernelTree.profile_suffix_sound

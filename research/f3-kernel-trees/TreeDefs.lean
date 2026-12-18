@@ -194,6 +194,13 @@ def refOK (subs : List St) (j k : Nat) (P : List Block) (C KL KR : Nat) : Bool :
   | some st => stEq st k P C KL KR
   | none => false
 
+/-- Every live vertex is incident to a key in one of the two cover masks. -/
+def coverOK (ML MR C : Nat) : Nat → List Vtx → Bool
+  | _, [] => true
+  | k, y :: ys =>
+    (!C.testBit k || ML.testBit (keyL y.b) || MR.testBit (keyR y.b)) &&
+      coverOK ML MR C (k + 1) ys
+
 def dfs (p : Prof) (subs : List St) : Nat → Nat → List Vtx → List Block → Nat → Nat → Nat →
     List Nat → Option (List Nat)
   | 0, _, _, _, _, _, _, _ => none
@@ -222,6 +229,18 @@ def dfs (p : Prof) (subs : List St) : Nat → Nat → List Vtx → List Block �
               (if tok == 1 then KL else KR)) then some toks' else none
         | none => none
       | [] => none
+    else if tok == 7 then
+      match toks with
+      | q :: ts =>
+        match readList q ts with
+        | some (ls, r :: ts') =>
+          match readList r ts' with
+          | some (rs, tail) =>
+            if decide (P.length + q + r < p.T) &&
+              coverOK (maskOf ls) (maskOf rs) C k rest then some tail else none
+          | none => none
+        | _ => none
+      | [] => none
     else if tok == 3 then
       match toks with
       | m :: toks =>
@@ -239,6 +258,22 @@ def dfs (p : Prof) (subs : List St) : Nat → Nat → List Vtx → List Block �
         | none => none
       | _ => none
     else none
+
+section CoverControls
+
+private def shadowVertex (l r : Nat) : Vtx := ⟨⟨0,l,0,0,0,r⟩,0,0,0,0,0⟩
+private def shadow : List Vtx :=
+  [shadowVertex 0 0, shadowVertex 0 1, shadowVertex 0 2, shadowVertex 1 0, shadowVertex 2 0]
+
+-- Each side has three keys, but a mixed cover of size two closes the branch.
+example : dfs ⟨3,0,0,true⟩ [] 1 0 shadow [] 31 7 7 [7,1,0,1,0] = some [] := by decide
+
+-- Omit one key, use a cover that only ties the target, and truncate the token.
+example : dfs ⟨3,0,0,true⟩ [] 1 0 shadow [] 31 7 7 [7,1,0,0] = none := by decide
+example : dfs ⟨2,0,0,true⟩ [] 1 0 shadow [] 31 7 7 [7,1,0,1,0] = none := by decide
+example : dfs ⟨3,0,0,true⟩ [] 1 0 shadow [] 31 7 7 [7,1,0,1] = none := by decide
+
+end CoverControls
 
 def keysComplete (p : Prof) (keys : List (Nat × Nat)) : Bool :=
   (List.range p.L).all fun i => (List.range' p.L (p.H - p.L)).all fun u =>

@@ -66,7 +66,7 @@ if [ -n "${F3_COVERAGE:-}" ]; then
   python3 -I "$here/coverage.py" "$w" $profiles
   compile Coverage
 fi
-want="KernelTree.dfs_sound KernelTree.profile_sound KernelTree.search_le_left KernelTree.search_le_right"
+want="KernelTree.cover_bound KernelTree.coverOK_spec KernelTree.dfs_sound KernelTree.profile_sound KernelTree.search_le_left KernelTree.search_le_right"
 [ -z "${SUFFIX_PARENT:-}" ] || want="$want KernelTree.profile_suffix_sound"
 for p in $profiles; do want="$want $p.closed"; done
 [ -f Coverage.log ] && want="$want KernelCoverage.kernel_coverage"

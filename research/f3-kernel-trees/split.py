@@ -55,6 +55,10 @@ def split(d, V, start=0):
             out = [0] + a + c; nodes = 1 + na + nc
         elif t in (1, 2):
             q = rd(); out = [t, q] + [rd() for _ in range(q)]; nodes = 1
+        elif t == 7:
+            q = rd(); ls = [rd() for _ in range(q)]
+            r = rd(); rs = [rd() for _ in range(r)]
+            out = [7, q, *ls, r, *rs]; nodes = 1
         elif t == 3:
             m = rd(); out = [3, m] + [rd() for _ in range(2*m)]; nodes = 1
         elif t == 4:
