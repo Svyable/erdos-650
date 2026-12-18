@@ -107,3 +107,20 @@ arguments `15 2 12 0`, has SHA-256
 Replay used `TABLE_ROWS=24 CH=350 G=4`; the mate uses
 `refuteLooseMirror (n := 15) (L := 3) (H := 13) (T := 16)` and the
 checked donor, without a second tree.
+
+### Strict replay after sharding families
+
+`P15_3_9_1.closed` passed end-to-end in pinned Lean with warnings fatal,
+exit 0, and a standard-only axiom audit. Frozen-colour search with arguments
+`15 3 9 1` generated 19,367 nodes, 560 vertices and 2,842 family masks.
+Certificate SHA-256:
+`3884849eecdb0c25ed0f1d9903320901b076352154d4e44a101cea82a7d1dd50`.
+The table split used `TABLE_ROWS=24 CH=350 G=4`, then the family split used
+128 rows per shard; compile independent Q modules and Root in parallel
+after Subs, then All. See [family-shard replay](FAMILY-SHARDS.md).
+This is one strict profile proof, not global 16-label coverage.
+
+Next strict profile `P15_3_13_1`: frozen-colour search returned a
+29,117-node certificate with 564 vertices (SHA-256
+`8ba85a3b416a870667fade088964e9bc85cfc0dc21d18ee5a7d644ccc08280f2`).
+That is a generation result only; its Lean replay remains outstanding.
