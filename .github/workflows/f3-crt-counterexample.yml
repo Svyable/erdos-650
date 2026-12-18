@@ -50,6 +50,7 @@ jobs:
           fi
           {
             lake env lean -DwarningAsError=true WideDigitObstruction.lean
+            lake env lean -DwarningAsError=true AffineWidth.lean
             lake env lean -DwarningAsError=true WidthThree.lean
             lake env lean -DwarningAsError=true WidthExponent.lean
             lake env lean -DwarningAsError=true FinalGadgets.lean
@@ -80,6 +81,14 @@ jobs:
           expected = {"Erdos650Three.f3_seventeen_lt", "Erdos650Three.f3_twenty_lt", "Erdos650Three.kit_comparison", "Erdos650Three.f3_lt_of_ge_seventeen"}
           expected.update({"Erdos650General.wide_digit_cover", "Erdos650General.wide_digit_failure",
                            "Erdos650General.four_width_witness", "Erdos650General.five_width_witness"})
+          expected.update({
+              "Erdos650General.affine_width_cover",
+              "Erdos650General.no_matching_of_affine_cover",
+              "Erdos650General.four_small_width_witness",
+              "Erdos650General.five_small_width_witness",
+              "Erdos650General.four_small_width_failure",
+              "Erdos650General.five_small_width_failure",
+          })
           expected.update({"Erdos650Three.widthRank_three", "Erdos650Three.f3_le_widthRank",
                            "Erdos650Three.width_progression_cover", "Erdos650Three.width_le_three_K",
                            "Erdos650Three.width_sandwich", "Erdos650Three.width_log_limit",

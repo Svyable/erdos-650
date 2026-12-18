@@ -23,3 +23,22 @@ not supersede the existing smaller 17-label obstruction.
 
 Replay: `lake build WideDigitObstruction` followed by
 `lake env lean -DwarningAsError=true WideDigitObstruction.lean`.
+
+## Smaller witnesses and real widths
+
+`AffineWidth.lean` checks actual affine projection images, not just
+coordinate-deletion bounds. The four-band kit has 65 labels and band
+sizes 17, 17, 18, 12. The five-band kit has 261 labels and band sizes
+47, 61, 48, 50, 54. The kernel checks the label counts and the sums
+64 and 260; different bands need not be disjoint for the cover argument.
+
+For each real multiplier w < c+1, choose the stride origin M large enough
+relative to the positive gap c+1-w. The same finite table then covers
+every eligible multiple in a strict wN window. The window is allowed
+to depend on w. The CRT origin is kept symbolic, not computed as part
+of the certificate. The examples bound the first failure by 65 for
+4 ≤ w < 5 and by 261 for 5 ≤ w < 6; neither establishes a minimum.
+In particular this is not a closure of the separate 3N threshold.
+
+Replay: `lake build AffineWidth`, then
+`lake env lean -DwarningAsError=true AffineWidth.lean`.
