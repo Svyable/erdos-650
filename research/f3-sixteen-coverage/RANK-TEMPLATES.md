@@ -72,3 +72,41 @@ not a full feasibility test. Its counts are not Lean certificates, do
 not include full families, and do not establish a search speedup. The
 outer-rank cut uses actual window bounds, so it cannot be blindly
 reindexed like a core depending only on its visible rows.
+
+The scan also compares triangle counts before and after the extension
+cut. At fifteen marks, triangle candidates fall from 48,383,368 to
+34,103,279. Applying the earlier truncated slope-cycle check removes
+20,784 further triangles; 59,762 of its original 80,546 hits had already
+been removed by the outer-pair test. At fourteen marks, the counts are
+15,470,175 to 11,089,268, then 5,759 further slope-cycle cuts. A triangle
+whose three pairs admit completions need not admit one *common* choice
+of outer ranks. The scan does not yet test that agreement.
+
+### Shared completions and matched search trees
+
+Every row must use one common completion across its neighbors. The scan
+checks triangles using bit masks of compatible endpoint choices. The
+shared-choice cut rejects 385,116 further triangles at fourteen marks and
+1,298,137 at fifteen marks, all surviving the earlier truncated slope
+cycle test. `Model.shared_outer_control` verifies a representative
+obstruction: two neighbors force the same exterior mark to two
+different ranks. These are triangle counts, not additional tree savings.
+
+For the fifteen-label target (fourteen marks), run:
+
+    c++ -std=c++17 -O3 -Wall -Wextra -Werror outer_tree_ab.cpp -o /tmp/outer_tree_ab
+    /tmp/outer_tree_ab --14
+    /tmp/outer_tree_ab --14 --outer
+    /tmp/outer_tree_ab --14 --reverse
+    /tmp/outer_tree_ab --14 --reverse --outer
+
+The last column is visited nodes. Across all 37 eligible profiles:
+
+| Row order | Baseline | Outer pair cut | Reduction |
+|---|---:|---:|---:|
+| Forward | 1,399,024 | 1,046,004 | 25.23% |
+| Reverse | 5,540,567 | 3,945,242 | 28.79% |
+
+All four runs found zero unresolved leaves. Reversal changes the tree,
+not the problem. The search benchmark does not include the shared
+triangle cut and does not discharge the Lean coverage obligation.

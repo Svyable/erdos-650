@@ -66,9 +66,35 @@ theorem outer_pair_truncated_control :
   refine ⟨pos, by decide +kernel, ⟨20, by decide +kernel⟩, ⟨50, ?_⟩⟩
   decide +kernel
 
+def sharedLong : Block := ⟨1,2,3,3,4,10⟩
+def sharedFour : Block := ⟨0,2,4,2,4,11⟩
+def sharedThree : Block := ⟨0,3,12,0,3,12⟩
+
+/-- One neighbor forces the same long-row extension to rank 11, while
+the other forces it to rank 12. The witness must be shared. -/
+theorem Model.shared_outer_control {x : ℕ → ℤ} {n L H : ℕ} {s : Bool} {S : Family}
+    (h : Model x n L H s S) (ha : sharedLong ∈ S)
+    (hb : sharedFour ∈ S) (hc : sharedThree ∈ S) : False := by
+  obtain ⟨a,pa⟩ := h.blocks sharedLong ha
+  obtain ⟨b,pb⟩ := h.blocks sharedFour hb
+  obtain ⟨c,pc⟩ := h.blocks sharedThree hc
+  obtain ⟨w,z,hw,_,_,_,hu,ht,_,_,hz⟩ :=
+    pa.seven_points (by simp [Long,sharedLong])
+  obtain ⟨hb₁,hb₂,hb₃,hb₄⟩ := pb.ap
+  obtain ⟨hc₁,hc₂,_,_⟩ := pc.ap
+  have hcut := pc.shape.2.2.2.2.2.1
+  simp only [sharedLong,sharedFour,sharedThree] at *
+  have ew : w = 0 := by omega
+  subst w
+  have e₁ : x z = x 11 := by omega
+  have e₂ : x z = x 12 := by omega
+  exact (h.frame.increasing 11 12 (by decide) hcut).ne (e₁.symm.trans e₂)
+
 end PacketSixteen
 
 #print axioms PacketSixteen.Realizes.seven_points
 #print axioms PacketSixteen.Model.reject_outer_pair
 #print axioms PacketSixteen.Model.outer_pair_control
 #print axioms PacketSixteen.outer_pair_truncated_control
+
+#print axioms PacketSixteen.Model.shared_outer_control
