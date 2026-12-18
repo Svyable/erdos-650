@@ -43,7 +43,7 @@ jobs:
           python3 - <<'PY'
           import pathlib,re
           expected={'good_at_max_iff','contained_window_card','sliding_span_barrier',
-                    'contained_window_eq','largest_deleted_clearance','dual_owner_cut',
+                    'sliding_span_atMost','spanShortLabels_normalized','contained_window_eq','largest_deleted_clearance','dual_owner_cut',
                     'reflected_left','reflected_middle','reflected_right','boundary_at_most_one','reflected_divisibility',
                     'tight_card','row_check','generated_marks','exact_offsets','matching_control'}
           allowed={'propext','Classical.choice','Quot.sound'}
