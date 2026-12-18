@@ -127,3 +127,8 @@ order-preserving rank embedding. The C++ counts are not Lean proofs of the
 individual motifs. The color-only work is separate (236,327 terminal color
 returns and 467,238 parent-prefix color returns in this replay); neither
 these counts nor the arithmetic supports establish tree coverage.
+
+Identifying a minimized shadow with its rank reversal and exchanging row
+ends reduces the 9,497 patterns to **8,414**. `Model.mirrorShadow` checks
+the transport by negating the reflected coordinates. This symmetry is for
+arithmetic shadows only, not a quotient of the whole Hall tree.

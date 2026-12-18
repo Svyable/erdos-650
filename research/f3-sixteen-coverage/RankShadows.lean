@@ -45,7 +45,45 @@ theorem Model.reject_shadow {x : ℕ → ℤ} {m n L H : ℕ} {s : Bool} {S T : 
     (refute : ∀ y, ShadowRealizes y m S → False) : False :=
   refute _ (h.shadow f order inside rows injectRows)
 
+/-- Reflect both exterior/interior roles and the rank direction. -/
+def Block.reflect (f : ℕ → ℕ) (b : Block) : Block :=
+  ⟨f b.j, f b.v, f b.s, f b.t, f b.u, f b.i⟩
+
+/-- Reversing the order of the selected ranks and negating the coordinates
+preserves the shadow, including distinct step lengths. -/
+theorem Model.mirrorShadow {x : ℕ → ℤ} {m n L H : ℕ} {s : Bool} {S T : Family}
+    (h : Model x n L H s T) (f : ℕ → ℕ)
+    (order : ∀ i j, i < j → j < m → f j < f i)
+    (inside : ∀ i, i < m → f i < n)
+    (rows : ∀ b ∈ S, b.reflect f ∈ T)
+    (injectRows : ∀ b ∈ S, ∀ d ∈ S, b.reflect f = d.reflect f → b = d) :
+    ShadowRealizes (fun i => -x (f i)) m S := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro i j hi hj
+    have small := h.frame.increasing _ _ (order i j hi hj) (inside i (hi.trans hj))
+    change -x (f i) < -x (f j)
+    omega
+  · intro b hb
+    obtain ⟨a, ha⟩ := h.blocks _ (rows b hb)
+    obtain ⟨h₁,h₂,h₃,h₄⟩ := ha.ap
+    simp only [Block.reflect] at h₁ h₂ h₃ h₄
+    refine ⟨a, ?_, ?_, ?_, ?_⟩ <;> dsimp <;> omega
+  · intro b hb d hd e
+    apply injectRows b hb d hd
+    apply h.unique _ (rows b hb) _ (rows d hd)
+    obtain ⟨_, p⟩ := h.blocks _ (rows b hb)
+    obtain ⟨_, q⟩ := h.blocks _ (rows d hd)
+    have a := p.ap.1
+    have b' := p.ap.2.2.2
+    have c := q.ap.1
+    have d' := q.ap.2.2.2
+    simp only [Block.reflect] at a b' c d' ⊢
+    dsimp at e
+    omega
+
 end PacketSixteen
 
 #print axioms PacketSixteen.Model.shadow
 #print axioms PacketSixteen.Model.reject_shadow
+
+#print axioms PacketSixteen.Model.mirrorShadow

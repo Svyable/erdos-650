@@ -136,7 +136,7 @@ struct Pattern{
 };
 
 bool outer=false, count_supports=false;
-std::set<std::string> raw_conflicts, normalized_conflicts, reduced_conflicts;
+std::set<std::string> raw_conflicts, normalized_conflicts, reduced_conflicts, mirrors;
 long long closure_nodes=0, color_nodes=0, color_pages=0;
 std::array<long long,17> support_hist{};
 std::string key(const Block *v,int n,bool compact){
@@ -165,7 +165,19 @@ void log_conflict(Closure &c, const Block *v,int n){
   if(c.check(w,n-1)!=Closure::unresolved) --n;
   else {std::move_backward(w+i,w+n-1,w+n);w[i]=saved;}
  }
- ++support_hist[n]; reduced_conflicts.insert(key(w,n,true));
+ ++support_hist[n];
+ std::string k=key(w,n,true); reduced_conflicts.insert(k);
+ char top=*std::max_element(k.begin(),k.end());
+ std::vector<std::string> mirror;
+ for(size_t i=0;i<k.size();i+=6){
+  std::string s=k.substr(i,6); std::reverse(s.begin(),s.end());
+  for(char &d:s)d=char(top-(d-'A'));
+  mirror.push_back(s);
+ }
+ std::sort(mirror.begin(),mirror.end());
+ std::string reflected;
+ for(const auto&s:mirror)reflected+=s;
+ mirrors.insert(std::min(k,reflected));
 }
 bool extendedCompatible(const Pattern&a,const Pattern&b){
     for(const auto& ca:a.cand)for(const auto& cb:b.cand)if(fits(ca,cb))return true;
@@ -303,7 +315,7 @@ int main(int argc, char **argv) {
     const int expected = (lo <= 14 && 14 <= hi ? 37 : 0) + (lo <= 15 && 15 <= hi ? 48 : 0);
 if (count_supports) {
  std::cerr<<"cuts "<<closure_nodes<<" raw "<<raw_conflicts.size()<<" normalized "<<normalized_conflicts.size()<<" minimized "<<reduced_conflicts.size()
- <<" color_terminations "<<color_nodes<<" color_prefixes "<<color_pages<<'\n';
+ <<" mirrored "<<mirrors.size()<<" color_terminations "<<color_nodes<<" color_prefixes "<<color_pages<<'\n';
  for(int i=0;i<17;i++)if(support_hist[i])std::cerr<<i<<":"<<support_hist[i]<<" ";
  std::cerr<<'\n';
  }
