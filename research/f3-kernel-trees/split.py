@@ -95,12 +95,43 @@ def main(path, outroot):
     s = 'true' if d['s'] else 'false'
     keys = ','.join(f'({i},{u})' for i,u in d['keys'])
     G = int(os.environ.get('G', '8'))
-    base = [f'import TreeDefs\nset_option maxRecDepth 100000\nnamespace {name}\nopen KernelTree\n',
+    rows_per_file = int(os.environ.get('TABLE_ROWS', '0'))
+    if rows_per_file < 0:
+        raise ValueError('TABLE_ROWS must be nonnegative')
+    header = f'set_option maxRecDepth 100000\nnamespace {name}\nopen KernelTree\n'
+    table = [f'import TreeDefs\n{header}',
         f'def p : Prof := ⟨{d["n"]},{d["L"]},{d["H"]},{s}⟩',
         f'def keys : List (Nat × Nat) := [{keys}]',
-        'def vs : List Vtx := [' + ',\n  '.join(f'⟨{blk(b)},{a},{c},{e},{f},{g}⟩' for b,a,c,e,f,g in V) + ']',
-        'theorem vok : vtxsOK p keys vs = true := by decide +kernel',
-        f'end {name}\n']
+        'def vs : List Vtx := [' + ',\n  '.join(f'⟨{blk(b)},{a},{c},{e},{f},{g}⟩' for b,a,c,e,f,g in V) + ']']
+    table_files = []
+    if rows_per_file:
+        open(f'{outroot}/{name}/TableData.lean','w').write('\n'.join(
+            table + [f'end {name}\n']))
+        table_files.append('TableData')
+        starts = list(range(0, len(V), rows_per_file))
+        base = [f'import {name}.TableData']
+        for r, st in enumerate(starts):
+            fn = f'TableRows{r}'
+            ln = min(rows_per_file, len(V)-st)
+            table_files.append(fn)
+            base.append(f'import {name}.{fn}')
+            with open(f'{outroot}/{name}/{fn}.lean','w') as out:
+                out.write(f'import {name}.TableData\n{header}'
+                    f'theorem tableRows{r} : tablePrefixOK {st} {ln} (vs.drop {st}) = true := '
+                    f'by decide +kernel\nend {name}\n')
+        base += [header, 'theorem vok : vtxsOK p keys vs = true := by',
+            '  unfold vtxsOK', '  apply Bool.and_eq_true_iff.mpr',
+            '  refine ⟨by decide +kernel, ?_⟩',
+            f'  have suffix{len(starts)} : tableOK {len(V)} (vs.drop {len(V)}) = true := by decide +kernel']
+        for r, st in reversed(list(enumerate(starts))):
+            ln = min(rows_per_file, len(V)-st)
+            base += [f'  have suffix{r} : tableOK {st} (vs.drop {st}) = true := by',
+                f'    refine tableOK_of_prefix_drop {st} {ln} _ tableRows{r} ?_',
+                f'    rw [List.drop_drop]', f'    exact suffix{r+1}']
+        base += ['  exact suffix0']
+    else:
+        base = table + ['theorem vok : vtxsOK p keys vs = true := by decide +kernel']
+    base += [f'end {name}\n']
     open(f'{outroot}/{name}/Base.lean','w').write('\n'.join(base))
     open(f'{outroot}/{name}/Subs.lean','w').write(
         f'import {name}.Base\nset_option maxRecDepth 100000\nnamespace {name}\nopen KernelTree\n'
@@ -133,7 +164,7 @@ def main(path, outroot):
         f'#print axioms {name}.closed\n')
     # modules in dependency order; Q files and Root are independent of each other
     with open(f'{outroot}/{name}/modules.txt','w') as mf:
-        mf.write('\n'.join([f'{name}/Base', f'{name}/Subs'] + [f'{name}/{fn}' for fn in files] + [f'{name}/Root', f'{name}/All']) + '\n')
+        mf.write('\n'.join([f'{name}/{fn}' for fn in table_files] + [f'{name}/Base', f'{name}/Subs'] + [f'{name}/{fn}' for fn in files] + [f'{name}/Root', f'{name}/All']) + '\n')
     print(name, len(V), len(pieces), len(files), len(root))
 
 if __name__ == '__main__':

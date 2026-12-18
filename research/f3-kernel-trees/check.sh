@@ -44,6 +44,11 @@ jobs=${F3_JOBS:-2}
 profiles=$(for f in "$@"; do b=$(basename "$f" .json); echo "P${b#p_}"; done)
 if [ -n "$profiles" ]; then
   # Base files first (vertex tables), then Subs, then all Q and Root pieces, then All.
+  if [ "${TABLE_ROWS:-0}" -gt 0 ]; then
+    printf '%s\n' $profiles | sed 's|$|/TableData|' | xargs -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
+    for p in $profiles; do grep -E '/TableRows[0-9]+$' "$p/modules.txt" || true; done | \
+      xargs -r -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
+  fi
   for stage in Base Subs; do
     printf '%s\n' $profiles | sed "s|\$|/$stage|" | xargs -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
   done

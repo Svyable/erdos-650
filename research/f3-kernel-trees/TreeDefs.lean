@@ -273,6 +273,26 @@ def tableOK : Nat → List Vtx → Bool
   | _, [] => true
   | v, y :: ys => rowOK y (v+1) ys && tableOK (v+1) ys
 
+/-- Check just the first `len` rows, still against their entire upper suffix. -/
+def tablePrefixOK (k : Nat) : Nat → List Vtx → Bool
+  | 0, _ => true
+  | _ + 1, [] => true
+  | len + 1, y :: ys => rowOK y (k+1) ys && tablePrefixOK (k+1) len ys
+
+theorem tableOK_of_prefix_drop (k len : Nat) (vs : List Vtx)
+    (hp : tablePrefixOK k len vs = true)
+    (hs : tableOK (k+len) (vs.drop len) = true) : tableOK k vs = true := by
+  induction len generalizing k vs with
+  | zero => simpa using hs
+  | succ n ih =>
+    cases vs with
+    | nil => rfl
+    | cons y ys =>
+      have h := Bool.and_eq_true_iff.mp hp
+      have hs' : tableOK ((k+1)+n) (ys.drop n) = true := by
+        simpa only [List.drop_succ_cons, Nat.add_assoc, Nat.add_comm 1 n] using hs
+      exact Bool.and_eq_true_iff.mpr ⟨h.1, ih (k+1) ys h.2 hs'⟩
+
 /-- The vertex table is literal data; this checks its blocks and that its masks are wide enough. -/
 def vtxsOK (p : Prof) (keys : List (Nat × Nat)) (vs : List Vtx) : Bool :=
   keysComplete p keys && blocksEq vs (blocksOf p keys) && tableOK 0 vs

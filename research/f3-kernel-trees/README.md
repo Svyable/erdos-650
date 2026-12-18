@@ -66,3 +66,27 @@ At 60 core-hours, 20 runners need at least 3 hours before queueing.
     research/f3-kernel-trees/check-apex.sh
 
 `gen.py n L H s OUT` needs numpy and scipy.
+
+### Direct 16-label replay
+
+`samples/n15-extra/` contains three more 15-mark profile certificates
+(the mark cap needed at 16 labels). Each profile is a separate proof;
+these samples do not discharge the full coverage premise. Run them with:
+
+    TABLE_ROWS=24 F3_JOBS=3 research/f3-kernel-trees/check.sh \
+      research/f3-kernel-trees/samples/n15-extra/*.json
+
+`TABLE_ROWS` is opt-in. It splits the Boolean vertex-table check into
+independently compiled row segments. Every row is still checked against its
+entire upper suffix, including vertices outside the segment. The final proof
+reassembles the original `vtxsOK`; it does not weaken or replace that predicate.
+Reduce `TABLE_ROWS` or `F3_JOBS` to lower peak memory. With the variable unset,
+the original one-file vertex-table proof is unchanged.
+
+Lean 4.33.1 replay: the 425-vertex profile `15_2_13_1` completed with
+24-row segments after the monolithic table process was killed. The extra
+profiles `15_4_8_0` and `15_6_9_0` passed the original checker. A separate
+proof for `15_7_11_0` (47,317 nodes) passed with `G=1`; regenerate it
+with `gen.py 15 7 11 0 /tmp/p_15_7_11_0.json` and pass the resulting file
+to `check.sh`. A changed row with necessary adjacency bits removed was
+rejected by a one-row segment that still scanned later rows.
