@@ -31,10 +31,13 @@ every Hall profile up to 11 labels (5 nontrivial profiles) is closed.
   nontrivial profiles. The 16-label binary tree is about 26 times larger than
   the replay's colour-bounded search on the profiles compared, so the full
   run waits on a colouring bound in the checker.
-- The bridge from `kernel_coverage` (stated with `Model`) to
-  `PacketSixteen.Coverage` (stated with `Clash`): `deficit` passes through
-  `Ranked`, which has a `Model`, so a `Model`-form `deficit` should feed
-  `SixteenApex.first_failure_of_coverage`. Not written yet.
+
+After coverage builds, `check-apex.sh` generates and compiles `KernelApex.lean`.
+It consumes the generated coverage
+using the actual window model retained by the Hall reduction. At cap 11 this
+checks the matching theorem itself. At cap 16 the same build also checks that
+17 is the first failure, using the existing 17-label obstruction; until
+every required tree is present, neither coverage nor this conclusion builds.
 
 ## Fan-out
 
@@ -58,7 +61,162 @@ At 60 core-hours, 20 runners need at least 3 hours before queueing.
 
 ## Local run
 
-    F3_MATHLIB=/path/to/mathlib4@0df444a F3_COVERAGE=1 F3_NMAX=10 \
-      research/f3-kernel-trees/check.sh
+    export F3_MATHLIB=/path/to/mathlib4@0df444a F3_WORK="$(mktemp -d)" F3_NMAX=10
+    F3_COVERAGE=1 research/f3-kernel-trees/check.sh research/f3-kernel-trees/samples/n10/*.json
+    research/f3-kernel-trees/check-apex.sh
 
 `gen.py n L H s OUT` needs numpy and scipy.
+
+### Direct 16-label replay
+
+`samples/n15-extra/` contains three more 15-mark profile certificates
+(the mark cap needed at 16 labels). Each profile is a separate proof;
+these samples do not discharge the full coverage premise. Run them with:
+
+    TABLE_ROWS=24 F3_JOBS=3 research/f3-kernel-trees/check.sh \
+      research/f3-kernel-trees/samples/n15-extra/*.json
+
+`TABLE_ROWS` is opt-in. It splits the Boolean vertex-table check into
+independently compiled row segments. Every row is still checked against its
+entire upper suffix, including vertices outside the segment. The final proof
+reassembles the original `vtxsOK`; it does not weaken or replace that predicate.
+Reduce `TABLE_ROWS` or `F3_JOBS` to lower peak memory. With the variable unset,
+the original one-file vertex-table proof is unchanged.
+
+Lean 4.33.1 replay: the 425-vertex profile `15_2_13_1` completed with
+24-row segments after the monolithic table process was killed. The extra
+profiles `15_4_8_0` and `15_6_9_0` passed the original checker. A separate
+proof for `15_7_11_0` (47,317 nodes) passed with `G=1`; regenerate it
+with `gen.py 15 7 11 0 /tmp/p_15_7_11_0.json` and pass the resulting file
+to `check.sh`. A changed row with necessary adjacency bits removed was
+rejected by a one-row segment that still scanned later rows.
+
+### Race the 48 profiles at the 16-label frontier
+
+`python3 -I probe.py --seconds 30 --jobs 7 /tmp/f3-probe` tries each of
+the 48 nontrivial profiles with 15 marks (the 16-label rung) under the
+same bounded generator budget. It records profiles in completion order.
+A timeout is not a survivor, and a generated token file is not a proof.
+Compile the generated files with the existing checker.
+
+For a strict profile and its loose sibling with the same `(n,L,H)`,
+the omitted `u = H - 1` keys are first in the current generator ordering.
+The strict vertex list is therefore a suffix. Reuse the loose pair table
+without shifting the masks: the search starts at the suffix's original
+index, and the old mask positions remain valid. Lean checks strict key
+completeness and exact suffix equality before accepting the root. The
+strict profile still needs its own search tree and arithmetic leaves.
+
+Use the same `F3_WORK` for both commands, and check the loose certificate
+first. For the pilot pair:
+
+    bash check.sh /tmp/f3-probe/p_15_2_13_0.json
+    SUFFIX_PARENT=/tmp/f3-probe/p_15_2_13_0.json \
+      bash check.sh /tmp/f3-probe/p_15_2_13_1.json
+
+Use `TABLE_ROWS=20` on both commands if the loose table does not fit as
+one kernel job. The reuse path is opt-in and does not enable CI fan-out.
+
+The bounded 30-second, seven-worker run recorded in `probe-dec18.jsonl`
+produced 16 token files and timed out on 32 profiles. The quickest
+complete sibling pair was `15_2_13_{0,1}` (about one second each once
+scheduled). In the manifest, 22 strict profiles are exact suffixes of
+their required loose siblings. Reusing those tables removes 3,783,773
+of 8,110,406 pair checks (46.65%) among the 48; that percentage is
+not an end-to-end runtime prediction. For timeouts, changing the
+generator's branching and pruning matters more than replay table reuse.
+
+For the pilot, the two input files are also in `samples/n15-extra/`.
+The strict proof reuses all 90,100 of its table pairs; both trees still
+have their own kernel-checked root. A control that drops one extra vertex
+fails the strict suffix-equality test.
+
+To replay a batch, use one work directory per sibling pair and let the
+driver select the shared-table path only after the loose proof passes:
+
+    TABLE_ROWS=20 F3_JOBS=2 G=2 python3 -I replay_batch.py \
+      --out /tmp/f3-replay --jobs 3 /tmp/f3-probe/p_*.json
+
+This does not invoke the apex coverage theorem. The result file contains
+one status per profile; only a successful exit with an axiom audit is
+counted as checked. The ordinary checker entry point is unchanged.
+
+For exploratory generator passes, `F3_DIRECT_DUAL=1` skips the initial
+feasibility solve and queries the normalized Farkas dual directly.
+Dual infeasibility only means no pruning at that step. An emitted
+multiplier still has to pass the generator's exact integer identity
+check and the independent Lean leaf checker. This is opt-in; it does
+not change the Lean checker or the search branching rule.
+
+To revisit only timeouts and keep the first race intact:
+
+    F3_DIRECT_DUAL=1 python3 -I probe.py --seconds 100 --jobs 4 \
+      --retry-from /tmp/f3-probe/results.jsonl /tmp/f3-retry
+
+The compressed certificates in `samples/n15-retry/` can be replayed
+without SciPy or regenerating the search:
+
+    TABLE_ROWS=20 F3_JOBS=2 G=2 python3 -I replay_batch.py \
+      --out /tmp/f3-retry-replay --jobs 3 samples/n15-retry/*.json.gz
+
+Gzip is only for storage. The driver feeds the decompressed tokens to
+the same Lean checker.
+
+The second-pass search receipt is `retry-generation-dec18.jsonl`; it
+records the generator and time cap used per profile. These caps differ,
+so this is a search receipt, not a controlled speed comparison. The
+separate `retry-lean-dec18.jsonl` records successful local kernel replays
+and SHA-256 digests of the uncompressed inputs. These results still do
+not discharge the full 16-label coverage premise.
+
+### Mixed projected-cover leaves
+
+Set `F3_PROJECTED_COVER=1` to let the generator propose a mixed cover of
+left keys `(i,u)` and right keys `(v,j)`. A realizable packet uses each
+key at most once on its own side; assign each remaining block a selected
+key on a covering side. Lean checks the cover against every live vertex
+and checks that the selected blocks plus the cover size fall strictly below
+the target. It does not trust maximum matching, certificates of optimality,
+SciPy, or the generator. The old leaf tokens are unchanged.
+
+Full A/B on a control profile (keep both files in separate directories
+for kernel replay; their module names are the same):
+
+```sh
+for mode in 0 1; do
+  mkdir -p "/tmp/cover-$mode"
+  F3_PROJECTED_COVER=$mode F3_DIRECT_DUAL=1 OPENBLAS_NUM_THREADS=1 \
+    python3 -I gen.py 15 7 11 1 "/tmp/cover-$mode/p_15_7_11_1.json"
+done
+```
+
+The control went from 52,685 nodes to 40,091, including 848 mixed-cover
+leaves, and closed in both modes. On the harder profile `15_5_9_0`,
+the subtree reached by excluding vertices 0–19 and including vertex 20
+went from 1,977 nodes to 673. Re-run that slice with:
+
+```sh
+for mode in 0 1; do
+  F3_PROBE_INCLUDE=20 F3_PROJECTED_COVER=$mode F3_DIRECT_DUAL=1 \
+    OPENBLAS_NUM_THREADS=1 python3 -I gen.py 15 5 9 0
+done
+```
+
+The slice is a benchmark, not a root certificate. `F3_PROBE_NODES`
+can bound a probe; any reported frontier means the subtree did not
+finish. These numbers don't establish coverage for the 16-label rung.
+
+For the first 48 include slices of `15_5_9_0`, with a cap of 7,500 nodes
+per slice and mode, 39 pairs completed in both modes: 17,349 total nodes
+without the cut and 9,169 with it. The top five paired savings were at
+vertices 9, 20, 4, 14 and 28, accounting for 6,618 of the 8,180 nodes
+saved in those completed pairs. Slices 15 and 21 completed only with the
+cut; 5, 10, 11, 16, 17, 22 and 23 still hit the cap in both modes.
+These are direct subtree probes, not an exhaustive coverage run.
+
+The compressed control token stream can be replayed without SciPy:
+
+```sh
+gzip -dc samples/mixed-cover/p_15_7_11_1.json.gz > /tmp/p_15_7_11_1.json
+bash check.sh /tmp/p_15_7_11_1.json
+```

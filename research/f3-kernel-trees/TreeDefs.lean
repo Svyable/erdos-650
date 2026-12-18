@@ -194,6 +194,13 @@ def refOK (subs : List St) (j k : Nat) (P : List Block) (C KL KR : Nat) : Bool :
   | some st => stEq st k P C KL KR
   | none => false
 
+/-- Every live vertex is incident to a key in one of the two cover masks. -/
+def coverOK (ML MR C : Nat) : Nat → List Vtx → Bool
+  | _, [] => true
+  | k, y :: ys =>
+    (!C.testBit k || ML.testBit (keyL y.b) || MR.testBit (keyR y.b)) &&
+      coverOK ML MR C (k + 1) ys
+
 def dfs (p : Prof) (subs : List St) : Nat → Nat → List Vtx → List Block → Nat → Nat → Nat →
     List Nat → Option (List Nat)
   | 0, _, _, _, _, _, _, _ => none
@@ -222,6 +229,18 @@ def dfs (p : Prof) (subs : List St) : Nat → Nat → List Vtx → List Block �
               (if tok == 1 then KL else KR)) then some toks' else none
         | none => none
       | [] => none
+    else if tok == 7 then
+      match toks with
+      | q :: ts =>
+        match readList q ts with
+        | some (ls, r :: ts') =>
+          match readList r ts' with
+          | some (rs, tail) =>
+            if decide (P.length + q + r < p.T) &&
+              coverOK (maskOf ls) (maskOf rs) C k rest then some tail else none
+          | none => none
+        | _ => none
+      | [] => none
     else if tok == 3 then
       match toks with
       | m :: toks =>
@@ -239,6 +258,22 @@ def dfs (p : Prof) (subs : List St) : Nat → Nat → List Vtx → List Block �
         | none => none
       | _ => none
     else none
+
+section CoverControls
+
+private def shadowVertex (l r : Nat) : Vtx := ⟨⟨0,l,0,0,0,r⟩,0,0,0,0,0⟩
+private def shadow : List Vtx :=
+  [shadowVertex 0 0, shadowVertex 0 1, shadowVertex 0 2, shadowVertex 1 0, shadowVertex 2 0]
+
+-- Each side has three keys, but a mixed cover of size two closes the branch.
+example : dfs ⟨3,0,0,true⟩ [] 1 0 shadow [] 31 7 7 [7,1,0,1,0] = some [] := by decide
+
+-- Omit one key, use a cover that only ties the target, and truncate the token.
+example : dfs ⟨3,0,0,true⟩ [] 1 0 shadow [] 31 7 7 [7,1,0,0] = none := by decide
+example : dfs ⟨2,0,0,true⟩ [] 1 0 shadow [] 31 7 7 [7,1,0,1,0] = none := by decide
+example : dfs ⟨3,0,0,true⟩ [] 1 0 shadow [] 31 7 7 [7,1,0,1] = none := by decide
+
+end CoverControls
 
 def keysComplete (p : Prof) (keys : List (Nat × Nat)) : Bool :=
   (List.range p.L).all fun i => (List.range' p.L (p.H - p.L)).all fun u =>
@@ -273,6 +308,26 @@ def tableOK : Nat → List Vtx → Bool
   | _, [] => true
   | v, y :: ys => rowOK y (v+1) ys && tableOK (v+1) ys
 
+/-- Check just the first `len` rows, still against their entire upper suffix. -/
+def tablePrefixOK (k : Nat) : Nat → List Vtx → Bool
+  | 0, _ => true
+  | _ + 1, [] => true
+  | len + 1, y :: ys => rowOK y (k+1) ys && tablePrefixOK (k+1) len ys
+
+theorem tableOK_of_prefix_drop (k len : Nat) (vs : List Vtx)
+    (hp : tablePrefixOK k len vs = true)
+    (hs : tableOK (k+len) (vs.drop len) = true) : tableOK k vs = true := by
+  induction len generalizing k vs with
+  | zero => simpa using hs
+  | succ n ih =>
+    cases vs with
+    | nil => rfl
+    | cons y ys =>
+      have h := Bool.and_eq_true_iff.mp hp
+      have hs' : tableOK ((k+1)+n) (ys.drop n) = true := by
+        simpa only [List.drop_succ_cons, Nat.add_assoc, Nat.add_comm 1 n] using hs
+      exact Bool.and_eq_true_iff.mpr ⟨h.1, ih (k+1) ys h.2 hs'⟩
+
 /-- The vertex table is literal data; this checks its blocks and that its masks are wide enough. -/
 def vtxsOK (p : Prof) (keys : List (Nat × Nat)) (vs : List Vtx) : Bool :=
   keysComplete p keys && blocksEq vs (blocksOf p keys) && tableOK 0 vs
@@ -281,6 +336,13 @@ def vtxsOK (p : Prof) (keys : List (Nat × Nat)) (vs : List Vtx) : Bool :=
 def rootOK (p : Prof) (vs : List Vtx) (subs : List St) (data : List Nat) : Bool :=
   (dfs p subs (vs.length + 1) 0 vs [] (2 ^ vs.length - 1)
      (maskOf (vs.map fun y => keyL y.b)) (maskOf (vs.map fun y => keyR y.b)) (decode data)).isSome
+
+/-- Reuse the table's original indices while starting at a checked suffix. -/
+def rootSuffixOK (p : Prof) (k : Nat) (vs : List Vtx) (subs : List St) (data : List Nat) : Bool :=
+  let rest := vs.drop k
+  (dfs p subs (vs.length + 1) k rest [] (maskOf (List.range' k rest.length))
+     (maskOf (rest.map fun y => keyL y.b)) (maskOf (rest.map fun y => keyR y.b))
+     (decode data)).isSome
 
 /-- Piece `j` may refer only to earlier pieces. -/
 def pieceOK (p : Prof) (vs : List Vtx) (subs : List St) (j : Nat) (data : List Nat) : Bool :=
