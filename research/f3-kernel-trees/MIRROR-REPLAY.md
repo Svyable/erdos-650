@@ -87,3 +87,12 @@ with warnings fatal and standard axioms only. The donor used the
 Replay used #118 split settings `TABLE_ROWS=24 CH=350 G=4`. The mate uses
 `refuteLooseMirror (n := 15) (L := 5) (H := 13) (T := 16)` applied to
 `fun _ _ dm ds => P15_2_10_0.closed dm ds`. No independent mate tree.
+
+### Strict long-budget replay
+
+`P15_4_9_1.closed` passed warning-fatal Lean and a standard-only axiom audit.
+This was a timeout in the 9 s search. A longer frozen-colour search found a
+19,391-node certificate (486 vertices), SHA-256
+`e8a564ae7d6a451aa1d40533355c221cf56d7cd4949917baa809d6a4bfcfef94`.
+Reproduce with profile arguments `15 4 9 1` and the same `TABLE_ROWS=24 CH=350 G=4`
+split as above. It is strict, so there is no reflected closure claim.
