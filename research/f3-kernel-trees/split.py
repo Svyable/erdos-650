@@ -35,7 +35,7 @@ def vertices(d):
         V.append((b,adj,kal,kar,lm,rm))
     return V
 
-def split(d, V):
+def split(d, V, start=0):
     toks = d['toks']; pos = [0]
     subs = []; pieces = []
     def rd():
@@ -69,8 +69,8 @@ def split(d, V):
         return out, nodes
     Vn = len(V)
     KL0 = 0; KR0 = 0
-    for x in V: KL0 |= 1 << kl(x[0]); KR0 |= 1 << kr(x[0])
-    root, _ = rec(0, [], (1 << Vn) - 1, KL0, KR0, root=True)
+    for x in V[start:]: KL0 |= 1 << kl(x[0]); KR0 |= 1 << kr(x[0])
+    root, _ = rec(start, [], (1 << Vn) - (1 << start), KL0, KR0, root=True)
     assert pos[0] == len(toks)
     return subs, pieces, root
 
@@ -88,8 +88,22 @@ def blk(b): return '⟨' + ','.join(map(str, b)) + '⟩'
 
 def main(path, outroot):
     d = json.load(open(path))
-    V = vertices(d)
-    subs, pieces, root = split(d, V)
+    parent_path = os.environ.get('SUFFIX_PARENT')
+    shared, start = None, 0
+    if parent_path:
+        parent = json.load(open(parent_path))
+        if parent['s'] or not d['s'] or any(parent[k] != d[k] for k in ('n', 'L', 'H')):
+            raise ValueError('suffix reuse requires the loose sibling')
+        pk, dk = parent['keys'], d['keys']
+        offset = len(pk) - len(dk)
+        if offset < 0 or pk[offset:] != dk:
+            raise ValueError('strict key list is not the loose suffix')
+        start = sum(len(bok(d['n'], d['H'], *k)) for k in pk[:offset])
+        shared = 'P' + os.path.basename(parent_path)[2:-5]
+        V = vertices(parent)
+    else:
+        V = vertices(d)
+    subs, pieces, root = split(d, V, start)
     name = 'P' + os.path.basename(path)[2:-5]
     os.makedirs(f'{outroot}/{name}', exist_ok=True)
     s = 'true' if d['s'] else 'false'
@@ -104,7 +118,16 @@ def main(path, outroot):
         f'def keys : List (Nat × Nat) := [{keys}]',
         'def vs : List Vtx := [' + ',\n  '.join(f'⟨{blk(b)},{a},{c},{e},{f},{g}⟩' for b,a,c,e,f,g in V) + ']']
     table_files = []
-    if rows_per_file:
+    if shared:
+        base = [f'import {shared}.Base', header,
+            f'def p : Prof := ⟨{d["n"]},{d["L"]},{d["H"]},{s}⟩',
+            f'def keys : List (Nat × Nat) := [{keys}]',
+            f'abbrev vs := {shared}.vs',
+            'theorem keysOK : keysComplete p keys = true := by decide +kernel',
+            f'theorem suffixOK : blocksEq (vs.drop {start}) (blocksOf p keys) = true := by decide +kernel',
+            'theorem tableShared : tableOK 0 vs = true :=',
+            f'  (Bool.and_eq_true_iff.mp {shared}.vok).2']
+    elif rows_per_file:
         open(f'{outroot}/{name}/TableData.lean','w').write('\n'.join(
             table + [f'end {name}\n']))
         table_files.append('TableData')
@@ -146,10 +169,12 @@ def main(path, outroot):
                 f'theorem ok{j} : pieceOK p vs subs {j} d{j} = true := by decide +kernel\n')
         body.append(f'end {name}\n')
         open(f'{outroot}/{name}/{fn}.lean','w').write('\n'.join(body))
+    root_check = f'rootSuffixOK p {start} vs subs dr' if shared else 'rootOK p vs subs dr'
+    sound = 'profile_suffix_sound (by decide) keysOK suffixOK tableShared' if shared else 'profile_sound (by decide) vok'
     open(f'{outroot}/{name}/Root.lean','w').write(
         f'import {name}.Subs\nset_option maxRecDepth 100000\nnamespace {name}\nopen KernelTree\n'
         f'def dr : {chunks(root)}\n'
-        f'theorem okr : rootOK p vs subs dr = true := by decide +kernel\nend {name}\n')
+        f'theorem okr : {root_check} = true := by decide +kernel\nend {name}\n')
     imps = ''.join(f'import {name}.{fn}\n' for fn in files)
     cases = ''.join(f'    | {j}, _ => ⟨d{j}, ok{j}⟩\n' for j in range(len(pieces)))
     open(f'{outroot}/{name}/All.lean','w').write(
@@ -160,7 +185,7 @@ def main(path, outroot):
         f'theorem closed {{x : ℕ → ℤ}} {{S : Finset PacketSixteen.Block}}\n'
         f'    (model : PacketSixteen.Model x p.n p.L p.H p.s S)\n'
         f'    (search : PacketSixteen.Search p.n p.L p.H p.s p.T S) : False :=\n'
-        f'  profile_sound (by decide) vok pieces okr model search\nend {name}\n'
+        f'  {sound} pieces okr model search\nend {name}\n'
         f'#print axioms {name}.closed\n')
     # modules in dependency order; Q files and Root are independent of each other
     with open(f'{outroot}/{name}/modules.txt','w') as mf:

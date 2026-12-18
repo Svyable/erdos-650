@@ -302,6 +302,13 @@ def rootOK (p : Prof) (vs : List Vtx) (subs : List St) (data : List Nat) : Bool 
   (dfs p subs (vs.length + 1) 0 vs [] (2 ^ vs.length - 1)
      (maskOf (vs.map fun y => keyL y.b)) (maskOf (vs.map fun y => keyR y.b)) (decode data)).isSome
 
+/-- Reuse the table's original indices while starting at a checked suffix. -/
+def rootSuffixOK (p : Prof) (k : Nat) (vs : List Vtx) (subs : List St) (data : List Nat) : Bool :=
+  let rest := vs.drop k
+  (dfs p subs (vs.length + 1) k rest [] (maskOf (List.range' k rest.length))
+     (maskOf (rest.map fun y => keyL y.b)) (maskOf (rest.map fun y => keyR y.b))
+     (decode data)).isSome
+
 /-- Piece `j` may refer only to earlier pieces. -/
 def pieceOK (p : Prof) (vs : List Vtx) (subs : List St) (j : Nat) (data : List Nat) : Bool :=
   match subs[j]? with

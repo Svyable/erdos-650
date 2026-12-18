@@ -90,3 +90,43 @@ proof for `15_7_11_0` (47,317 nodes) passed with `G=1`; regenerate it
 with `gen.py 15 7 11 0 /tmp/p_15_7_11_0.json` and pass the resulting file
 to `check.sh`. A changed row with necessary adjacency bits removed was
 rejected by a one-row segment that still scanned later rows.
+
+### Race the 48 profiles at the 16-label frontier
+
+`python3 -I probe.py --seconds 30 --jobs 7 /tmp/f3-probe` tries each of
+the 48 nontrivial profiles with 15 marks (the 16-label rung) under the
+same bounded generator budget. It records profiles in completion order.
+A timeout is not a survivor, and a generated token file is not a proof.
+Compile the generated files with the existing checker.
+
+For a strict profile and its loose sibling with the same `(n,L,H)`,
+the omitted `u = H - 1` keys are first in the current generator ordering.
+The strict vertex list is therefore a suffix. Reuse the loose pair table
+without shifting the masks: the search starts at the suffix's original
+index, and the old mask positions remain valid. Lean checks strict key
+completeness and exact suffix equality before accepting the root. The
+strict profile still needs its own search tree and arithmetic leaves.
+
+Use the same `F3_WORK` for both commands, and check the loose certificate
+first. For the pilot pair:
+
+    bash check.sh /tmp/f3-probe/p_15_2_13_0.json
+    SUFFIX_PARENT=/tmp/f3-probe/p_15_2_13_0.json \
+      bash check.sh /tmp/f3-probe/p_15_2_13_1.json
+
+Use `TABLE_ROWS=20` on both commands if the loose table does not fit as
+one kernel job. The reuse path is opt-in and does not enable CI fan-out.
+
+The bounded 30-second, seven-worker run recorded in `probe-dec18.jsonl`
+produced 16 token files and timed out on 32 profiles. The quickest
+complete sibling pair was `15_2_13_{0,1}` (about one second each once
+scheduled). In the manifest, 22 strict profiles are exact suffixes of
+their required loose siblings. Reusing those tables removes 3,783,773
+of 8,110,406 pair checks (46.65%) among the 48; that percentage is
+not an end-to-end runtime prediction. For timeouts, changing the
+generator's branching and pruning matters more than replay table reuse.
+
+For the pilot, the two input files are also in `samples/n15-extra/`.
+The strict proof reuses all 90,100 of its table pairs; both trees still
+have their own kernel-checked root. A control that drops one extra vertex
+fails the strict suffix-equality test.

@@ -783,6 +783,47 @@ theorem profile_sound {p : Prof} {keys : List (ℕ × ℕ)} {vs : List Vtx} {sub
     · rw [testBit_maskOf]; exact List.mem_map.mpr ⟨y, hy, by rw [hyb]⟩
     · rw [testBit_maskOf]; exact List.mem_map.mpr ⟨y, hy, by rw [hyb]⟩
 
+/-- The restricted root cannot omit a legal block: Lean checks the exact suffix
+    against the target profile's complete key set. Pair checks stay at the original indices. -/
+theorem profile_suffix_sound {p : Prof} {keys : List (ℕ × ℕ)} {vs : List Vtx} {subs : List St}
+    {k : ℕ} {dr : List ℕ} (small : p.n ≤ 64)
+    (hk : keysComplete p keys = true) (hb : blocksEq (vs.drop k) (blocksOf p keys) = true)
+    (ht : tableOK 0 vs = true)
+    (hp : ∀ j < subs.length, ∃ d, pieceOK p vs subs j d = true)
+    (hr : rootSuffixOK p k vs subs dr = true)
+    {x : ℕ → ℤ} {S : Finset PacketSixteen.Block}
+    (model : PacketSixteen.Model x p.n p.L p.H p.s S)
+    (search : PacketSixteen.Search p.n p.L p.H p.s p.T S) : False := by
+  have hmap := blocksEq_map _ _ hb
+  have cx : Ctx p vs x S := ⟨model, search, small, fun v w y z vw hy hz => by
+    simpa using tableOK_spec vs 0 ht v w y z vw hy hz⟩
+  unfold rootSuffixOK at hr
+  simp only [Option.isSome_iff_exists] at hr
+  obtain ⟨t, ht'⟩ := hr
+  refine dfs_sound cx (pieces_closed cx hp) _ _ _ _ _ _ _ _ _ ht' rfl ⟨by simp, ?_, ?_⟩
+  · intro b hbS _
+    have hm : conv b ∈ (vs.drop k).map (·.b) := by
+      rw [hmap]
+      exact mem_blocksOf hk (search.shape b hbS)
+    obtain ⟨y, hy, hyb⟩ := List.mem_map.mp hm
+    obtain ⟨w, hw⟩ := List.mem_iff_getElem?.mp hy
+    have wl : w < (vs.drop k).length := by
+      by_contra hc
+      rw [List.getElem?_eq_none (by omega)] at hw
+      exact absurd hw (by simp)
+    refine ⟨k+w, y, by omega, ?_, ?_, hyb⟩
+    · rw [testBit_maskOf, List.mem_range'_1]
+      omega
+    · simpa [List.getElem?_drop] using hw
+  · intro b hbS _
+    have hm : conv b ∈ (vs.drop k).map (·.b) := by
+      rw [hmap]
+      exact mem_blocksOf hk (search.shape b hbS)
+    obtain ⟨y, hy, hyb⟩ := List.mem_map.mp hm
+    constructor
+    · rw [testBit_maskOf]; exact List.mem_map.mpr ⟨y, hy, by rw [hyb]⟩
+    · rw [testBit_maskOf]; exact List.mem_map.mpr ⟨y, hy, by rw [hyb]⟩
+
 
 
 end KernelTree
@@ -829,5 +870,6 @@ theorem search_le_right {n L H T : ℕ} {s : Bool} {S : Finset PacketSixteen.Blo
 end KernelTree
 #print axioms KernelTree.dfs_sound
 #print axioms KernelTree.profile_sound
+#print axioms KernelTree.profile_suffix_sound
 #print axioms KernelTree.search_le_left
 #print axioms KernelTree.search_le_right

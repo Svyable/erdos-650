@@ -22,6 +22,10 @@ fi
 base_only=
 if [ "${1:-}" = "--base" ]; then base_only=1; set --
 elif [ $# -eq 0 ]; then set -- "$here"/samples/*.json "$here"/samples/n10/*.json; fi
+if [ -n "${SUFFIX_PARENT:-}" ] && [ "$#" -ne 1 ]; then
+  echo "SUFFIX_PARENT reuses one already checked loose sibling in F3_WORK" >&2
+  exit 1
+fi
 [ -n "$base_only" ] || CH=${CH:-1000} G=${G:-8} python3 -I "$here/split.py" "$w" "$@"
 cd "$w"
 export LEAN_PATH="$w:$math/.lake/build/lib/lean"
@@ -45,7 +49,8 @@ profiles=$(for f in "$@"; do b=$(basename "$f" .json); echo "P${b#p_}"; done)
 if [ -n "$profiles" ]; then
   # Base files first (vertex tables), then Subs, then all Q and Root pieces, then All.
   if [ "${TABLE_ROWS:-0}" -gt 0 ]; then
-    printf '%s\n' $profiles | sed 's|$|/TableData|' | xargs -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
+    for p in $profiles; do grep -E '/TableData$' "$p/modules.txt" || true; done | \
+      xargs -r -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
     for p in $profiles; do grep -E '/TableRows[0-9]+$' "$p/modules.txt" || true; done | \
       xargs -r -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
   fi
@@ -62,6 +67,7 @@ if [ -n "${F3_COVERAGE:-}" ]; then
   compile Coverage
 fi
 want="KernelTree.dfs_sound KernelTree.profile_sound KernelTree.search_le_left KernelTree.search_le_right"
+[ -z "${SUFFIX_PARENT:-}" ] || want="$want KernelTree.profile_suffix_sound"
 for p in $profiles; do want="$want $p.closed"; done
 [ -f Coverage.log ] && want="$want KernelCoverage.kernel_coverage"
 python3 -I "$here/audit.py" "$w" $want
