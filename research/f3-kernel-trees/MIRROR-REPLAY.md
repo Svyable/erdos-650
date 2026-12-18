@@ -68,3 +68,11 @@ Closure to assert the exact first failure at 17.
   `P15_3_10_0 P15_3_10_1 P15_3_11_0 P15_3_11_1 P15_3_12_0 P15_3_12_1 P15_3_13_1 P15_3_9_0 P15_3_9_1 P15_4_10_0 P15_4_10_1 P15_4_11_0 P15_4_11_1 P15_4_12_1 P15_4_13_1 P15_4_9_0 P15_4_9_1 P15_5_10_0 P15_5_10_1 P15_5_11_1 P15_5_12_1 P15_5_13_1 P15_5_9_0 P15_6_11_1 P15_6_12_1`
 
 Use `F3_FREEZE_COLOUR=1 python3 gen.py 15 5 9 0 /path/to/p_15_5_9_0.json` for the hard control. Generator timing and the Q timing were different runs; do not sum or compare them as a controlled total replay benchmark.
+
+### Additional checked strict profile
+
+`P15_5_9_1.closed` compiled in warning-fatal Lean with standard axioms only,
+independently of the loose mirror pair. No reflection is used. Reproduce:
+`F3_FREEZE_COLOUR=1 python3 gen.py 15 5 9 1 /path/to/p_15_5_9_1.json`.
+The certificate has 375 nodes (350 vertices), SHA-256 `0ad02de5d90e08b7dadca6a0571cd0fb0088f34886ae545419b2dd03d0886b1b`.
+Replay used #118’s sharded splitter with `TABLE_ROWS=24 CH=350 G=1`.
