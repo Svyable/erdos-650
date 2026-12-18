@@ -1,0 +1,122 @@
+name: f3 cut battery (oracle, tree counts, divisibility cut)
+on:
+  push:
+    paths:
+      - 'research/f3-cut-battery/**'
+      - 'research/f3-first-failure/full_menu.py'
+      - 'research/f3-first-failure/strengthen.py'
+      - 'research/f3-sixteen-coverage/WindowBudget.lean'
+      - 'research/f3-sixteen-coverage/PacketRanks.lean'
+      - 'research/f3-sixteen-coverage/PacketRules.lean'
+      - '.github/workflows/f3-cut-battery.yml'
+  pull_request:
+    paths:
+      - 'research/f3-cut-battery/**'
+      - '.github/workflows/f3-cut-battery.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  certify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: research/f3-cut-battery
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Record head, no escape hatches
+        run: |
+          git rev-parse HEAD | tee head-sha.txt
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+          if grep -En '\b(sorry|admit|native_decide)\b|^[[:space:]]*(axiom|unsafe)[[:space:]]' -- *.lean; then
+            exit 1
+          fi
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: research/f3-cut-battery
+          build: true
+          test: false
+          lint: false
+      - name: Audit every named result
+        run: |
+          set -o pipefail
+          lake env lean -DwarningAsError=true Audit.lean | tee audit.log
+          python3 audit_axioms.py audit.log
+      - name: Exact oracle and measured tree counts
+        run: |
+          set -o pipefail
+          bash check.sh | tee replay.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: f3-cut-battery-evidence
+          path: |
+            research/f3-cut-battery/head-sha.txt
+            research/f3-cut-battery/audit.log
+            research/f3-cut-battery/replay.log
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: dd03a994c49c83ebfbf1b24f53f2c175f2c4226d
+          path: kernel-pinned
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+      - name: Fetch pinned imports
+        working-directory: mathlib-pinned
+        run: |
+          mapfile -t deps < <(awk '/^import Mathlib\./ {print $NF}' ../research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure}.lean ../kernel-pinned/research/f3-kernel-trees/{TreeDefs,TreeSound}.lean ../research/f3-cut-battery/{DivisibilityModel,DivToken}.lean | sort -u)
+          lake exe cache get "${deps[@]}"
+      - name: Divisibility cut on the packet model
+        shell: bash
+        run: |
+          set -euo pipefail
+          m="$PWD/mathlib-pinned"
+          test "$(git -C "$m" rev-parse HEAD)" = 0df444a360eaa60ab8c11dca51a86af692955474
+          w=$(mktemp -d)
+          cp research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure}.lean research/f3-cut-battery/{DivisibilityModel,DivToken}.lean "$w/"
+          cp kernel-pinned/research/f3-kernel-trees/{TreeDefs,TreeSound}.lean "$w/"
+          cd "$w"
+          export LEAN_PATH="$w:$m/.lake/build/lib/lean"
+          for d in "$m"/.lake/packages/*/.lake/build/lib/lean; do export LEAN_PATH="$LEAN_PATH:$d"; done
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' *.lean; then exit 1; fi
+          printf '%s\n' 'import DivToken' \
+            '#print axioms PacketSixteen.Ranked.dblock' '#print axioms PacketSixteen.Ranked.dmodel' \
+            '#print axioms PacketSixteen.DModel.model' '#print axioms PacketSixteen.div_cut' \
+            '#print axioms PacketSixteen.div_cut_two' '#print axioms KernelTree.div_sound' > AuditModel.lean
+          for mod in WindowBudget PacketRanks PacketRules PacketClosure TreeDefs TreeSound DivisibilityModel DivToken; do
+            elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true -o "$mod.olean" "$mod.lean" 2>&1 | tee "$mod.log"
+            test "${PIPESTATUS[0]}" = 0
+          done
+          elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true AuditModel.lean 2>&1 | tee audit.log
+          python3 - <<'PY'
+          import re
+          s = open("audit.log").read()
+          rows = re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)", s)
+          want = {"PacketSixteen.Ranked.dblock", "PacketSixteen.Ranked.dmodel", "PacketSixteen.DModel.model", "PacketSixteen.div_cut", "PacketSixteen.div_cut_two", "KernelTree.div_sound"}
+          assert {n for n, _ in rows} == want and len(rows) == len(want), rows
+          for name, ax in rows:
+              assert {a.strip() for a in ax.split(",") if a.strip()} <= {"propext", "Classical.choice", "Quot.sound"}, (name, ax)
+          print("DIVISIBILITY_MODEL_EXIT=0", len(rows), "standard-axiom audits")
+          PY
