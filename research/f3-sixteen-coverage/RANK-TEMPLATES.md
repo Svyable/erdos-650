@@ -49,3 +49,26 @@ claims about a full Hall model.
 `Refute.of_triangle` checks an increasing embedding and row membership,
 then closes that branch without enumerating any descendants. The
 certificate does not assume consecutive marks or an exact profile.
+
+## The exterior marks of long rows
+
+A long row is not just a five-term progression. The real Hall model
+forces it to extend to seven terms within the same rank window.
+`Realizes.seven_points` derives the exact steps. `Model.reject_outer_pair`
+reduces a contradiction to checking the finite possible exterior ranks.
+The fixed fifteen-mark control survives the truncated row equations but
+cannot fit the forced rank-zero endpoint: the long row and a short row
+then give different ranks to the same double gap.
+
+In the external pair-only scan, the extension cut rejects 164,185 of
+818,167 surviving pairs across 37 fourteen-mark profiles, and 398,113
+of 1,917,367 across 48 fifteen-mark profiles. Replay:
+
+    c++ -std=c++17 -O3 -Wall -Wextra -Werror outer_pair_scan.cpp -o /tmp/outer_pair_scan
+    /tmp/outer_pair_scan
+
+The scan uses a necessary ordered-interpolation test on extended APs,
+not a full feasibility test. Its counts are not Lean certificates, do
+not include full families, and do not establish a search speedup. The
+outer-rank cut uses actual window bounds, so it cannot be blindly
+reindexed like a core depending only on its visible rows.
