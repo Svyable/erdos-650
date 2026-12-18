@@ -69,6 +69,18 @@ theorem Ranked.reflectStrict {k : ℤ} {D A : Marks} {x : ℕ → ℤ} {n L H : 
   · rw [yn]
     exact h.removed
 
+/-- A certified strict donor closes the reflected ranked profile. -/
+theorem Ranked.closeViaStrictMirror {k : ℤ} {D A : Marks} {x : ℕ → ℤ}
+    {n L H : ℕ} (h : Ranked k D A x n L H true) (hL : 2 ≤ L) (sz : D.card = n)
+    (donor : ∀ (y : ℕ → ℤ) (S : Family),
+      Model y n (n-H+1) (n-L+1) true S → Search n (n-H+1) (n-L+1) true n S → False) :
+    False := by
+  obtain ⟨S,c,m⟩ := (h.reflectStrict hL).model
+  rw [sz] at c
+  exact donor _ S m
+    ⟨c,m.candidate.uniqueL,m.candidate.uniqueR,m.candidate.shape,fun _ _ _ _ _ _ a b =>
+       (m.candidate.order _ _ _ (.inl a) _ _ _ (.inl b)).1⟩
+
 /-- The strict case with cut pair (3,10) needs no tree at 15 marks. -/
 theorem strict_15_3_10_no_tree {k : ℤ} {D A : Marks} {x : ℕ → ℤ}
     (h : Ranked k D A x 15 3 10 true) (sz : D.card=15) : False := by
@@ -83,3 +95,4 @@ theorem strict_15_3_10_no_tree {k : ℤ} {D A : Marks} {x : ℕ → ℤ}
 end PacketSixteen
 #print axioms PacketSixteen.Ranked.reflectStrict
 #print axioms PacketSixteen.strict_15_3_10_no_tree
+#print axioms PacketSixteen.Ranked.closeViaStrictMirror
