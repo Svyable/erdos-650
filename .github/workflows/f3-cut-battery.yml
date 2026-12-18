@@ -97,7 +97,8 @@ jobs:
           if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' *.lean; then exit 1; fi
           printf '%s\n' 'import DivisibilityModel' \
             '#print axioms PacketSixteen.Ranked.dblock' '#print axioms PacketSixteen.Ranked.dmodel' \
-            '#print axioms PacketSixteen.DModel.model' '#print axioms PacketSixteen.div_cut' > AuditModel.lean
+            '#print axioms PacketSixteen.DModel.model' '#print axioms PacketSixteen.div_cut' \
+            '#print axioms PacketSixteen.div_cut_two' > AuditModel.lean
           for mod in WindowBudget PacketRanks PacketRules DivisibilityModel; do
             elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true -o "$mod.olean" "$mod.lean" 2>&1 | tee "$mod.log"
             test "${PIPESTATUS[0]}" = 0
@@ -107,7 +108,7 @@ jobs:
           import re
           s = open("audit.log").read()
           rows = re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)", s)
-          want = {"PacketSixteen.Ranked.dblock", "PacketSixteen.Ranked.dmodel", "PacketSixteen.DModel.model", "PacketSixteen.div_cut"}
+          want = {"PacketSixteen.Ranked.dblock", "PacketSixteen.Ranked.dmodel", "PacketSixteen.DModel.model", "PacketSixteen.div_cut", "PacketSixteen.div_cut_two"}
           assert {n for n, _ in rows} == want and len(rows) == len(want), rows
           for name, ax in rows:
               assert {a.strip() for a in ax.split(",") if a.strip()} <= {"propext", "Classical.choice", "Quot.sound"}, (name, ax)

@@ -2,6 +2,8 @@ import PacketRules
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
 
+set_option linter.unusedVariables false
+
 /-!
 # The divisibility cut on the packet model
 
@@ -133,7 +135,7 @@ namespace DivCut
 theorem below_last {e y z N : ℤ} (he : 0 < e) (hd : e ∣ y - z) (hy : y ≤ N)
     (hz : N < z + e) : y ≤ z := by
   obtain ⟨m, hm⟩ := hd
-  rcases le_or_lt m 0 with h | h
+  by_cases h : m ≤ 0
   · have := mul_le_mul_of_nonneg_left h he.le
     linarith
   · have h1 : (1 : ℤ) ≤ m := by omega
@@ -143,7 +145,7 @@ theorem below_last {e y z N : ℤ} (he : 0 < e) (hd : e ∣ y - z) (hy : y ≤ N
 theorem above_first {e y z M : ℤ} (he : 0 < e) (hd : e ∣ y - z) (hy : M < y)
     (hz : z - e ≤ M) : z ≤ y := by
   obtain ⟨m, hm⟩ := hd
-  rcases le_or_lt 0 m with h | h
+  by_cases h : 0 ≤ m
   · have := mul_le_mul_of_nonneg_left h he.le
     linarith
   · have h1 : m ≤ -1 := by omega
@@ -168,11 +170,21 @@ theorem three_values {e y z : ℤ} (he : 0 < e) (hd : e ∣ y - z) (h1 : z ≤ y
   · right; left; linarith
   · right; right; linarith
 
+theorem dsub {e y z : ℤ} (h1 : e ∣ y) (h2 : e ∣ z) : e ∣ y - z := by
+  obtain ⟨c, rfl⟩ := h1
+  obtain ⟨d, rfl⟩ := h2
+  exact ⟨c - d, by ring⟩
+
+theorem dadd {e y z : ℤ} (h1 : e ∣ y) (h2 : e ∣ z) : e ∣ y + z := by
+  obtain ⟨c, rfl⟩ := h1
+  obtain ⟨d, rfl⟩ := h2
+  exact ⟨c + d, by ring⟩
+
 theorem shift {e X Y X' Y' s t : ℤ} (h : e ∣ X - Y) (hs : e ∣ s) (ht : e ∣ t)
     (hX : X' = X + s) (hY : Y' = Y + t) : e ∣ X' - Y' := by
   have q : X' - Y' = (X - Y) + s - t := by rw [hX, hY]; ring
   rw [q]
-  exact dvd_sub (dvd_add h hs) ht
+  exact dsub (dadd h hs) ht
 
 end DivCut
 
@@ -224,14 +236,14 @@ theorem div_cut (F : Frame x n L H strict) {b c : Block} {e : ℤ}
     b.i ≤ c.i ∧ c.j ≤ b.j ∧ ∀ r, Mid b r → Mid c r := by
   have he : 0 < e := hc.step.1
   obtain ⟨bi, bu, bv, bj, -, buv, -, bvH⟩ := hb.places F
-  obtain ⟨ci, cu, -, cj, cjn, cuv, -, cvH⟩ := hc.places F
+  obtain ⟨ci, cu, cv, cj, cjn, cuv, -, cvH⟩ := hc.places F
   obtain ⟨m, -, -, ou, ot, ov, oj⟩ := hb.offsets
   obtain ⟨m', -, m3, pu, -, pv, pj⟩ := hc.offsets
   obtain ⟨hL, hLH, hHn⟩ := F.sizes
   have base : e ∣ x b.i - x c.i := by
     have q : x b.i - x c.i = (k + x b.i) - (k + x c.i) := by ring
     rw [q]
-    exact dvd_sub (dvd_trans hp hbd) hcd
+    exact dsub (dvd_trans hp hbd) hcd
   have bin : b.i < n := by
     have sh : Shape n L H strict b := hb.shape
     unfold Shape at sh
@@ -245,7 +257,7 @@ theorem div_cut (F : Frame x n L H strict) {b c : Block} {e : ℤ}
     linarith
   · have hd : e ∣ x b.j - x c.j :=
       shift base (Dvd.dvd.mul_left hp _) (dvd_mul_left e (m' + 1)) oj pj
-    have hle : x c.j ≤ x b.j := above_first he hd bj (by linarith)
+    have hle : x c.j ≤ x b.j := above_first he hd bj (by rw [pj]; rw [pv] at cv; linarith)
     by_contra hh
     have hh' : b.j < c.j := by omega
     have := F.increasing _ _ hh' cjn
@@ -290,5 +302,71 @@ theorem div_cut (F : Frame x n L H strict) {b c : Block} {e : ℤ}
       · exact Or.inl (F.inject rn cun q)
       · exact Or.inr (Or.inr ⟨ut, by omega, F.inject rn ctn (by linarith)⟩)
       · exact Or.inr (Or.inl (F.inject rn cvn (by linarith)))
+
+/-- When the step of `c` divides the step of `b` properly and `b` has two middle
+ranks, those ranks are the first and last middle ranks of `c`, and `c` is long.
+With `div_cut` this is the whole index test the search uses (`crtClash`). -/
+theorem div_cut_two (F : Frame x n L H strict) {b c : Block} {e : ℤ}
+    (hb : Realizes x n L H strict a b) (hbd : a ∣ k + x b.i)
+    (hc : Realizes x n L H strict e c) (hcd : e ∣ k + x c.i) (hp : e ∣ a) (hne : a ≠ e)
+    (huv : b.u < b.v) : b.u = c.u ∧ b.v = c.v ∧ c.u < c.t ∧ c.t < c.v := by
+  have he : 0 < e := hc.step.1
+  have ha : 0 < a := hb.step.1
+  obtain ⟨-, -, -, -, -, cuv, -, cvH⟩ := hc.places F
+  obtain ⟨-, -, -, -, -, -, -, bvH⟩ := hb.places F
+  obtain ⟨hL, hLH, hHn⟩ := F.sizes
+  obtain ⟨-, -, mid⟩ := div_cut F hb hbd hc hcd hp
+  obtain ⟨m, -, -, ou, -, ov, -⟩ := hb.offsets
+  obtain ⟨m', -, m3, pu, -, pv, -⟩ := hc.offsets
+  -- the two middle values of `b` are at least `2e` apart
+  have bvn : b.v < n := by omega
+  have inc := F.increasing _ _ huv bvn
+  have hm2 : (2 : ℤ) ≤ m := by
+    by_contra hh
+    have h1 : m ≤ 1 := by omega
+    have := mul_le_mul_of_nonneg_right h1 ha.le
+    linarith
+  have hma := mul_le_mul_of_nonneg_right hm2 ha.le
+  obtain ⟨q, hq⟩ := hp
+  have hq2 : (2 : ℤ) ≤ q := by
+    by_contra hh
+    have h1 : q ≤ 1 := by omega
+    by_cases h0 : q ≤ 0
+    · have := mul_le_mul_of_nonneg_left h0 he.le
+      linarith
+    · have : q = 1 := by omega
+      subst this
+      exact hne (by rw [hq]; ring)
+  have hqe := mul_le_mul_of_nonneg_left hq2 he.le
+  -- the middle values of `c` lie in `[x c.u, x c.u + 2e]`
+  have m3e := mul_le_mul_of_nonneg_right m3 he.le
+  have span : ∀ r, Mid c r → c.u ≤ r ∧ r ≤ c.v := by
+    intro r hr
+    rcases hr with rfl | rfl | ⟨ut, tv, rfl⟩
+    · exact ⟨le_refl _, cuv⟩
+    · exact ⟨cuv, le_refl _⟩
+    · exact ⟨ut.le, tv.le⟩
+  have cun : c.u < n := by omega
+  have cvn : c.v < n := by omega
+  obtain ⟨u1, -⟩ := span _ (mid _ (Or.inl rfl))
+  obtain ⟨-, v1⟩ := span _ (mid _ (Or.inr (Or.inl rfl)))
+  have xu := F.le u1 (by omega)
+  have xv := F.le v1 cvn
+  have eu : x b.u = x c.u := by linarith
+  have ev : x b.v = x c.v := by linarith
+  have wide : x c.v - x c.u = 2 * e := by linarith
+  refine ⟨F.inject (by omega) cun eu, F.inject bvn cvn ev, ?_⟩
+  have sh : Shape n L H strict c := hc.shape
+  unfold Shape at sh
+  obtain ⟨-, -, -, -, -, -, -, sh⟩ := sh
+  obtain ⟨_, a2, _, _⟩ := hc.ap
+  rcases sh with ⟨uv, _, _⟩ | ⟨_, tv, _⟩ | ⟨ut, ts, sv, _, _⟩
+  · exfalso
+    have : x c.v = x c.u := by rw [uv]
+    linarith
+  · exfalso
+    rw [tv] at a2
+    linarith
+  · exact ⟨ut, by omega⟩
 
 end PacketSixteen
