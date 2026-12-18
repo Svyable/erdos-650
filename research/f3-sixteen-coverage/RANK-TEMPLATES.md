@@ -132,3 +132,39 @@ Identifying a minimized shadow with its rank reversal and exchanging row
 ends reduces the 9,497 patterns to **8,414**. `Model.mirrorShadow` checks
 the transport by negating the reflected coordinates. This symmetry is for
 arithmetic shadows only, not a quotient of the whole Hall tree.
+
+## Exact sign cut for positive rank gaps
+
+Use adjacent gaps `g_i = x_(i+1) - x_i > 0`, not floating-point
+coordinates. Each chosen block gives two AP equations and an equality between
+its first and last step. All are homogeneous in the gaps. Fraction-free
+elimination runs on the equations and on a probe for each row's first step.
+Two identical residual probes imply equal steps on the solution space
+(and thus violate distinctness). If an equation after elimination has all
+coefficients of one weak sign and at least one nonzero coefficient, it
+contradicts positivity even **without** step distinctness or the window frame.
+
+There is no modular rank heuristic. Integer division checks for zero
+remainder, and checked 128-bit intermediate arithmetic fails closed on
+coefficient overflow. Skipped free columns stay zero in the active equations;
+their probe coordinates may keep the earlier common scale without changing
+equality comparisons. The sign test checks pivot rows only; failure to find a
+contradiction does not imply feasibility.
+
+```sh
+g++ -std=c++17 -O3 -Wall -Wextra -Werror outer_tree_ab.cpp -o /tmp/outer-tree
+/tmp/outer-tree --controls
+/tmp/outer-tree --outer --14 --signs
+```
+
+The test uses 5,000 realizable distinct-step controls and their 5,000
+reflections; it also includes the known equal-step rectangle. The
+forward pair-filter tree at 15 labels (14 marks) drops from 1,046,004
+to 1,001,420 nodes over the same 37 profiles. The new pass finds 3,778
+equal-step rejections and 5,537 sign rejections, with zero unresolved
+terminal leaves. These are outside-kernel search results, not coverage.
+
+A positive-gap witness from the run forces `4*g_9 + g_11 = 0`.
+The Lean file isolates that contradiction without assuming either the frame
+or uniqueness of row steps. It does not certify the other leaves, the
+search branching, or any exact threshold.

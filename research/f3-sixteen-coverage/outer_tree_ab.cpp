@@ -4,6 +4,9 @@
 #include <array>
 #include <bitset>
 #include <iostream>
+#include <cstdint>
+#include <limits>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -106,6 +109,66 @@ struct Closure {
     }
 };
 
+// Work in positive adjacent gaps. Fraction-free elimination applies the
+// same pivots to every step probe: equal residuals imply equal original
+// steps on the row-equation kernel. A nonzero one-sign equation is
+// impossible on positive gaps. Every division is checked at runtime.
+struct ExactSpan {
+    using Int = std::int64_t;
+    using Vec = std::array<Int,ranks-1>;
+    static void add(Vec &v, int a, int b, int sign) {
+        for (int j=a;j<b;++j) v[j]+=sign;
+    }
+    static bool one_sign(const Vec& v) {
+        bool p=false,m=false;
+        for (Int a:v) {p |= a>0; m |= a<0;}
+        return p!=m;
+    }
+    static Int update(Int p,Int a,Int b,Int c,Int d) {
+        const __int128 z=__int128(p)*a-__int128(b)*c;
+        if (z%d) throw std::logic_error("nonexact Bareiss division");
+        const __int128 q=z/d;
+        if(q<std::numeric_limits<Int>::min() || q>std::numeric_limits<Int>::max())
+            throw std::overflow_error("Bareiss coefficient overflow");
+        return static_cast<Int>(q);
+    }
+    enum Result { pass, order, equal_step };
+    static Result check(const Block* rows, int n, bool sign_cut) {
+        std::array<Vec,4*(ranks+1)> eq{};
+        Vec step[ranks+1]{};
+        for(int i=0;i<n;++i) {
+            const auto [a,b]=rows[i];
+            add(step[i],a.i,a.t,1);
+            int row=3*i;
+            for(AP t:{a,b}) {
+                auto &v=eq[row++];
+                add(v,t.i,t.t,1);add(v,t.t,t.j,-1);
+            }
+            auto &v=eq[3*i+2];v=step[i];add(v,b.t,b.j,-1);
+        }
+        Int prev=1; int d=0;
+        for(int j=0;j<ranks-1;++j) {
+            int k=d;
+            while(k<3*n && !eq[k][j]) ++k;
+            if(k==3*n) continue;
+            std::swap(eq[d],eq[k]);
+            if(sign_cut && one_sign(eq[d])) return order;
+            const Int p=eq[d][j];
+            auto reduce=[&](Vec &r) {
+                const Int b=r[j];
+                // Do not skip a zero factor: all rows/probes share the scaling.
+                for(int t=j+1;t<ranks-1;++t) r[t]=update(p,r[t],b,eq[d][t],prev);
+                r[j]=0;
+            };
+            for(int i=d+1;i<3*n;++i) reduce(eq[i]);
+            for(int i=0;i<n;++i) reduce(step[i]);
+            prev=p;++d;
+        }
+        std::sort(step,step+n);
+        return std::adjacent_find(step,step+n)!=step+n ? equal_step : pass;
+    }
+};
+
 using Row=std::vector<int>;
 struct Cut{int l,m,r,a,b;};
 std::vector<Cut> cuts(const Row& p){
@@ -135,7 +198,8 @@ struct Pattern{
  }
 };
 
-bool outer=false, count_supports=false;
+bool outer=false, count_supports=false, span=false, signs=false;
+long long span_calls=0, span_equal=0, span_order=0;
 std::set<std::string> raw_conflicts, normalized_conflicts, reduced_conflicts, mirrors;
 long long closure_nodes=0, color_nodes=0, color_pages=0;
 std::array<long long,17> support_hist{};
@@ -260,6 +324,20 @@ struct Search {
         }
         if (size==0 || depth+color[size-1]<target) {++color_nodes;return;}
         if (depth>=4 && closure.check(chosen,depth)!=Closure::unresolved) {log_conflict(closure,chosen,depth);return;}
+        if(span && depth>=3) {
+            ++span_calls;
+            auto result=ExactSpan::check(chosen,depth,signs);
+            if(result==ExactSpan::equal_step) {++span_equal;return;}
+            if(result==ExactSpan::order) {
+                if(span_order++==0) {
+                    std::cerr<<"sign witness";
+                    for(int k=0;k<depth;++k) for(AP a:{chosen[k].a,chosen[k].b})
+                        std::cerr<<' '<<a.i<<','<<a.t<<','<<a.j;
+                    std::cerr<<'\n';
+                }
+                return;
+            }
+        }
         while (size>0) {
             --size;
             if (depth+color[size]<target) {++color_pages;return;}
@@ -281,6 +359,31 @@ void controls() {
     if (Closure(7).check(possible,3) != Closure::unresolved ||
         Closure(13).check(rectangle,4) != Closure::collision)
         throw std::runtime_error("gap control failed");
+    if(ExactSpan::check(possible,3,true)!=ExactSpan::pass ||
+       ExactSpan::check(rectangle,4,false)!=ExactSpan::equal_step)
+        throw std::runtime_error("span positive/negative control failed");
+    // Positive geometry controls: same step across each row's endpoints,
+    // distinct steps between rows. Also test relabeling by rank reflection.
+    std::minstd_rand rng(650);
+    for(int trial=0;trial<5000;++trial) {
+        int x[ranks]={};
+        for(int j=1;j<ranks;++j) x[j]=x[j-1]+1+rng()%5;
+        std::vector<AP> groups[80];
+        for(int i=0;i<ranks;++i) for(int t=i+1;t<ranks;++t)
+        for(int j=t+1;j<ranks;++j) if(x[j]-x[t]==x[t]-x[i])
+            groups[x[t]-x[i]].push_back({i,t,j});
+        Block rows[ranks+1]{}, mirror[ranks+1]{};
+        int n=0;
+        for(auto& g:groups) if(!g.empty() && n<ranks+1) {
+            auto a=g[rng()%g.size()], b=g[rng()%g.size()];
+            rows[n]={a,b};
+            auto flip=[](AP t) {return AP{ranks-1-t.j,ranks-1-t.t,ranks-1-t.i};};
+            mirror[n++]={flip(b),flip(a)};
+        }
+        if(ExactSpan::check(rows,n,true)!=ExactSpan::pass ||
+           ExactSpan::check(mirror,n,true)!=ExactSpan::pass)
+            throw std::runtime_error("realizable distinct-step control rejected");
+    }
 }
 } // namespace
 
@@ -291,6 +394,8 @@ int main(int argc, char **argv) {
         std::string arg(argv[i]);
         if (arg == "--reverse") reverse = true;
         else if (arg == "--outer") outer=true;
+        else if (arg == "--span") span=true;
+        else if (arg == "--signs") span=signs=true;
         else if (arg == "--supports") count_supports=true;
         else if (arg == "--14") lo = hi = 14;
         else if (arg == "--15") lo = hi = 15;
@@ -319,5 +424,6 @@ if (count_supports) {
  for(int i=0;i<17;i++)if(support_hist[i])std::cerr<<i<<":"<<support_hist[i]<<" ";
  std::cerr<<'\n';
  }
+    if(span) std::cerr << "exact span calls=" << span_calls << " equal=" << span_equal << " order=" << span_order << '\n';
     return profiles == expected && sums[2] == 0 ? 0 : 1;
 }
