@@ -50,61 +50,9 @@ jobs=${F3_JOBS:-2}
 profiles=$(for f in "$@"; do b=$(basename "$f" .json); echo "P${b#p_}"; done)
 if [ -n "$profiles" ]; then
   # TableData and TableRows shards first (when sharded), then Base, Subs, Q/Root pieces, and All.
-  for p in $profiles; do grep -E '/TableData
-    printf '%s\n' $profiles | sed "s|\$|/$stage|" | xargs -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
-  done
-  for p in $profiles; do grep -E '/(Q[0-9]+|Root)$' "$p/modules.txt"; done | \
+  for p in $profiles; do grep -E '/TableData$' "$p/modules.txt" || true; done | \
     xargs -r -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
-  printf '%s\n' $profiles | sed 's|$|/All|' | xargs -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
-fi
-if [ -n "${F3_COVERAGE:-}" ]; then
-  # The coverage theorem names every nontrivial profile; a missing tree is a Lean error.
-  python3 -I "$here/coverage.py" "$w" $profiles
-  compile Coverage
-fi
-closed=
-if [ -n "${F3_CLOSE:-}" ]; then
-  # f3 m = m for every m <= F3_NMAX + 1, from the coverage theorem
-  for m in PacketWindow GadgetCRT ThreePools PinnedDefinitions ApexAdapter FinalGadgets SixteenApex KernelBridge; do
-    compile "$m"
-  done
-  closed=$(python3 -I "$here/closure.py" "$w")
-  compile Closure
-fi
-want="KernelTree.dfs_sound KernelTree.profile_sound KernelTree.search_le_left KernelTree.search_le_right"
-for p in $profiles; do want="$want $p.closed"; done
-[ -f Coverage.log ] && want="$want KernelCoverage.kernel_coverage"
-want="$want $closed"
-python3 -I "$here/audit.py" "$w" $want
- "$p/modules.txt" || true; done | \
-    xargs -r -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
-  for p in $profiles; do grep -E '/TableRows[0-9]+
-    printf '%s\n' $profiles | sed "s|\$|/$stage|" | xargs -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
-  done
-  for p in $profiles; do grep -E '/(Q[0-9]+|Root)$' "$p/modules.txt"; done | \
-    xargs -r -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
-  printf '%s\n' $profiles | sed 's|$|/All|' | xargs -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
-fi
-if [ -n "${F3_COVERAGE:-}" ]; then
-  # The coverage theorem names every nontrivial profile; a missing tree is a Lean error.
-  python3 -I "$here/coverage.py" "$w" $profiles
-  compile Coverage
-fi
-closed=
-if [ -n "${F3_CLOSE:-}" ]; then
-  # f3 m = m for every m <= F3_NMAX + 1, from the coverage theorem
-  for m in PacketWindow GadgetCRT ThreePools PinnedDefinitions ApexAdapter FinalGadgets SixteenApex KernelBridge; do
-    compile "$m"
-  done
-  closed=$(python3 -I "$here/closure.py" "$w")
-  compile Closure
-fi
-want="KernelTree.dfs_sound KernelTree.profile_sound KernelTree.search_le_left KernelTree.search_le_right"
-for p in $profiles; do want="$want $p.closed"; done
-[ -f Coverage.log ] && want="$want KernelCoverage.kernel_coverage"
-want="$want $closed"
-python3 -I "$here/audit.py" "$w" $want
- "$p/modules.txt" || true; done | \
+  for p in $profiles; do grep -E '/TableRows[0-9]+$' "$p/modules.txt" || true; done | \
     xargs -r -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
   for stage in Base Subs; do
     printf '%s\n' $profiles | sed "s|\$|/$stage|" | xargs -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
