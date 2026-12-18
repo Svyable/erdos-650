@@ -72,6 +72,11 @@ jobs:
           ref: 0df444a360eaa60ab8c11dca51a86af692955474
           path: mathlib-pinned
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: dd03a994c49c83ebfbf1b24f53f2c175f2c4226d
+          path: kernel-pinned
+          persist-credentials: false
       - name: Install Lean
         run: |
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
@@ -81,7 +86,7 @@ jobs:
       - name: Fetch pinned imports
         working-directory: mathlib-pinned
         run: |
-          mapfile -t deps < <(awk '/^import Mathlib\./ {print $NF}' ../research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules}.lean ../research/f3-cut-battery/DivisibilityModel.lean | sort -u)
+          mapfile -t deps < <(awk '/^import Mathlib\./ {print $NF}' ../research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure}.lean ../kernel-pinned/research/f3-kernel-trees/{TreeDefs,TreeSound}.lean ../research/f3-cut-battery/{DivisibilityModel,DivToken}.lean | sort -u)
           lake exe cache get "${deps[@]}"
       - name: Divisibility cut on the packet model
         shell: bash
@@ -90,16 +95,17 @@ jobs:
           m="$PWD/mathlib-pinned"
           test "$(git -C "$m" rev-parse HEAD)" = 0df444a360eaa60ab8c11dca51a86af692955474
           w=$(mktemp -d)
-          cp research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules}.lean research/f3-cut-battery/DivisibilityModel.lean "$w/"
+          cp research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure}.lean research/f3-cut-battery/{DivisibilityModel,DivToken}.lean "$w/"
+          cp kernel-pinned/research/f3-kernel-trees/{TreeDefs,TreeSound}.lean "$w/"
           cd "$w"
           export LEAN_PATH="$w:$m/.lake/build/lib/lean"
           for d in "$m"/.lake/packages/*/.lake/build/lib/lean; do export LEAN_PATH="$LEAN_PATH:$d"; done
           if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' *.lean; then exit 1; fi
-          printf '%s\n' 'import DivisibilityModel' \
+          printf '%s\n' 'import DivToken' \
             '#print axioms PacketSixteen.Ranked.dblock' '#print axioms PacketSixteen.Ranked.dmodel' \
             '#print axioms PacketSixteen.DModel.model' '#print axioms PacketSixteen.div_cut' \
-            '#print axioms PacketSixteen.div_cut_two' > AuditModel.lean
-          for mod in WindowBudget PacketRanks PacketRules DivisibilityModel; do
+            '#print axioms PacketSixteen.div_cut_two' '#print axioms KernelTree.div_sound' > AuditModel.lean
+          for mod in WindowBudget PacketRanks PacketRules PacketClosure TreeDefs TreeSound DivisibilityModel DivToken; do
             elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true -o "$mod.olean" "$mod.lean" 2>&1 | tee "$mod.log"
             test "${PIPESTATUS[0]}" = 0
           done
@@ -108,7 +114,7 @@ jobs:
           import re
           s = open("audit.log").read()
           rows = re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)", s)
-          want = {"PacketSixteen.Ranked.dblock", "PacketSixteen.Ranked.dmodel", "PacketSixteen.DModel.model", "PacketSixteen.div_cut", "PacketSixteen.div_cut_two"}
+          want = {"PacketSixteen.Ranked.dblock", "PacketSixteen.Ranked.dmodel", "PacketSixteen.DModel.model", "PacketSixteen.div_cut", "PacketSixteen.div_cut_two", "KernelTree.div_sound"}
           assert {n for n, _ in rows} == want and len(rows) == len(want), rows
           for name, ax in rows:
               assert {a.strip() for a in ax.split(",") if a.strip()} <= {"propext", "Classical.choice", "Quot.sound"}, (name, ax)
