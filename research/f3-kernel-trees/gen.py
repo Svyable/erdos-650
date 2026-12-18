@@ -212,6 +212,70 @@ ORD=sorted(range(V), key=(lambda x: (B[x][0],B[x][5],B[x][1],B[x][4],B[x][2]))
            if FREEZE else (lambda x: -popc(sadj[x])))
 LKM=[0]*len(keys); RKM=[0]*len(rkeys)
 for x in range(V): LKM[lid[(B[x][0],B[x][1])]]|=1<<x; RKM[rid[(B[x][4],B[x][5])]]|=1<<x
+def minimum_key_cover(rows):
+    """Minimum vertex cover of a small bipartite graph (integer bit rows)."""
+    owner = {}
+    def augment(l, seen):
+        m = rows[l]
+        while m:
+            bit = m & -m
+            m ^= bit
+            r = bit.bit_length() - 1
+            if r in seen:
+                continue
+            seen.add(r)
+            if r not in owner or augment(owner[r], seen):
+                owner[r] = l
+                return True
+        return False
+
+    for l, m in enumerate(rows):
+        if m:
+            augment(l, set())
+    reached_r = 0
+    matched_l = set(owner.values())
+    reached_l = {l for l, m in enumerate(rows) if m and l not in matched_l}
+    stack = list(reached_l)
+    while stack:
+        m = rows[stack.pop()] & ~reached_r
+        reached_r |= m
+        while m:
+            bit = m & -m
+            m ^= bit
+            l = owner.get(bit.bit_length() - 1)
+            if l is not None and l not in reached_l:
+                reached_l.add(l)
+                stack.append(l)
+    return [l for l, m in enumerate(rows) if m and l not in reached_l], reached_r
+
+
+HALL_CUT = os.environ.get("F3_KEY_COVER") == "1"
+def key_cover_colour(C, KL, KR, need):
+    # Skip expensive matching when the active key sets dwarf the target.
+    if min(len(KL), len(KR)) > 2 * need:
+        return None
+    rows = [0] * len(LKM)
+    for l in KL:
+        live = C & LKM[l]
+        rows[l] = sum(1 << r for r in KR if live & RKM[r])
+    left, right = minimum_key_cover(rows)
+    if len(left) + right.bit_count() >= need:
+        return None
+    groups = []
+    for m in [LKM[l] for l in left] + [RKM[r] for r in KR if right >> r & 1]:
+        m &= C
+        C ^= m
+        group = []
+        while m:
+            bit = m & -m
+            m ^= bit
+            group.append(bit.bit_length() - 1)
+        if group:
+            groups.append(group)
+    if C:
+        raise ArithmeticError("key cover missed a live candidate")
+    return groups
+
 def colour(C):
     """Greedy colouring of the live candidates in degree order: independent classes."""
     nb=[]; mem=[]
@@ -226,6 +290,12 @@ def visit(P,C,fresh,frozen=None):
     KL=[b for b in range(len(keys)) if C&LKM[b]]; KR=[b for b in range(len(rkeys)) if C&RKM[b]]
     if len(P)+len(KL)<T: toks.extend([1,len(KL)]+[keys[b][0]*64+keys[b][1] for b in KL]); st['count']+=1; return
     if len(P)+len(KR)<T: toks.extend([2,len(KR)]+[rkeys[b][0]*64+rkeys[b][1] for b in KR]); st['count']+=1; return
+    if HALL_CUT and C and len(P)<T:
+        key_cls = key_cover_colour(C, KL, KR, T-len(P))
+        if key_cls is not None:
+            toks.extend([7,len(key_cls)]+[z for cl in key_cls for z in [len(cl)]+cl])
+            st['keycover']+=1
+            return
     if fresh and len(P)>=2:
         R=rows_of(P)
         f=farkas(R)
