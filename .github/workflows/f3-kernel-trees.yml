@@ -91,7 +91,9 @@ jobs:
           F3_NMAX=13 python3 -I research/f3-kernel-trees/coverage.py --required > "$RUNNER_TEMP/req.txt"
           test "$(wc -l < "$RUNNER_TEMP/req.txt")" = 56
           xargs -P 4 -L1 bash -c 'set -euo pipefail; "$RUNNER_TEMP/venv/bin/python" -I research/f3-kernel-trees/gen.py "$@" "$RUNNER_TEMP/trees/p_$1_$2_$3_$4.json" | tail -1' _ < "$RUNNER_TEMP/req.txt"
-          test "$(ls "$RUNNER_TEMP"/trees/*.json | wc -l)" = 56"
+          shopt -s nullglob
+          trees=("$RUNNER_TEMP"/trees/*.json)
+          test "${#trees[@]}" -eq 56
       - name: Build all 56 trees, coverage up to fourteen labels, and f3 m = m for m <= 14
         shell: bash
         run: |
