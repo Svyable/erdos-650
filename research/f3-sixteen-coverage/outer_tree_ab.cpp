@@ -199,6 +199,8 @@ struct Pattern{
 };
 
 bool outer=false, count_supports=false, span=false, signs=false;
+bool tight_color=false;
+long long tight_nodes=0, tight_children=0;
 long long span_calls=0, span_equal=0, span_order=0;
 std::set<std::string> raw_conflicts, normalized_conflicts, reduced_conflicts, mirrors;
 long long closure_nodes=0, color_nodes=0, color_pages=0;
@@ -341,6 +343,25 @@ struct Search {
         while (size>0) {
             --size;
             if (depth+color[size]<target) {++color_pages;return;}
+            if (tight_color && depth+color[size]==target) {
+                // This entire prefix has exactly as many independent classes
+                // as the number of rows still needed. Branch on its smallest
+                // class; a target clique cannot omit this class.
+                int begin=0,end=1;
+                for (int first=0,last=0;first<=size;first=last) {
+                    last=first+1;
+                    while (last<=size && color[last]==color[first]) ++last;
+                    if (last-first < end-begin || first==0) {begin=first;end=last;}
+                }
+                ++tight_nodes;
+                for(int j=begin;j<end;++j) {
+                    int v=order[j];
+                    chosen[depth]=blocks[v];
+                    ++tight_children;
+                    visit(remaining & adj[v],depth+1);
+                }
+                return;
+            }
             // Branch by the last vertex in the remaining prefix.
             int i = order[size];
             chosen[depth] = blocks[i];
@@ -396,6 +417,7 @@ int main(int argc, char **argv) {
         else if (arg == "--outer") outer=true;
         else if (arg == "--span") span=true;
         else if (arg == "--signs") span=signs=true;
+        else if (arg == "--tight-color") tight_color=true;
         else if (arg == "--supports") count_supports=true;
         else if (arg == "--14") lo = hi = 14;
         else if (arg == "--15") lo = hi = 15;
@@ -424,6 +446,7 @@ if (count_supports) {
  for(int i=0;i<17;i++)if(support_hist[i])std::cerr<<i<<":"<<support_hist[i]<<" ";
  std::cerr<<'\n';
  }
+    if(tight_color) std::cerr << "tight color pivots=" << tight_nodes << " children=" << tight_children << '\n';
     if(span) std::cerr << "exact span calls=" << span_calls << " equal=" << span_equal << " order=" << span_order << '\n';
     return profiles == expected && sums[2] == 0 ? 0 : 1;
 }
