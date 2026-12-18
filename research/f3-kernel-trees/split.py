@@ -104,6 +104,20 @@ def braun(ix):
 
 def blk(b): return '⟨' + ','.join(map(str, b)) + '⟩'
 
+def family_literal(value):
+    """Use a balanced exact Nat expression for masks too large for numeral parsing."""
+    if value.bit_length() <= 1_000_000:
+        return str(value)
+
+    def pack(digits):
+        if len(digits) <= 2048:
+            return "0x" + digits
+        lo = len(digits) // 2
+        return f"(Nat.shiftLeft {pack(digits[:-lo])} {4*lo} + {pack(digits[-lo:])})"
+
+    return pack(format(value, "x"))
+
+
 def main(path, outroot):
     d = json.load(open(path))
     V = vertices(d)
@@ -127,7 +141,7 @@ def main(path, outroot):
         'def vt : VT := ' + braun(list(range(len(V)))),
         f'def W : Nat := {W}', f'def A : Nat := {A}']
     fam_defs = [
-        f'def F : Nat := {F}', f'def nf : Nat := {len(fam)}',
+        f'def F : Nat := {family_literal(F)}', f'def nf : Nat := {len(fam)}',
         'def fams : List (List Nat) := [' + ','.join('[' + ','.join(map(str,c)) + ']' for c in fam) + ']']
     table_files = []
     if rows_per_file > 0 and len(V) > rows_per_file:
