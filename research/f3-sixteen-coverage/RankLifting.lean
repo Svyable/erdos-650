@@ -85,6 +85,18 @@ theorem Clash.reindex {n m : ℕ} (hf : StrictMono f)
     obtain ⟨d,hd,rfl,rfl⟩ := q
     exact .right (h.reindex hf) ⟨c.reindex f,mem_reindex hc,rfl,rfl⟩
       ⟨d.reindex f,mem_reindex hd,rfl,rfl⟩ (np ne)
+  | @steps b d hb hd ne forced =>
+    refine .steps (mem_reindex hb) (mem_reindex hd) ?_ fun y rows => ?_
+    · intro e
+      apply ne
+      cases b; cases d
+      simp only [Block.reindex, Block.mk.injEq] at e
+      obtain ⟨e1,e2,e3,e4,e5,e6⟩ := e
+      rw [hf.injective e1, hf.injective e2, hf.injective e3, hf.injective e4,
+        hf.injective e5, hf.injective e6]
+    · exact forced (y ∘ f) fun q hq => by
+        simpa only [RowEquations, Block.reindex, Function.comp_apply] using
+          rows (q.reindex f) (mem_reindex hq)
 
 /-- Eight-rank normal form of the four-row width obstruction. -/
 def widthTemplate : Family :=

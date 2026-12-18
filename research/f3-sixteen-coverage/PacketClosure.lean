@@ -54,6 +54,10 @@ inductive Clash (n : ℕ) (S : Family) : Prop where
       (i,j) ≠ (a,b) → Clash n S
   | right {i j a b} : Equal S i j a b → Last S i j → Last S a b →
       (i,j) ≠ (a,b) → Clash n S
+  /-- The row equations alone force two distinct selected rows to share a step. -/
+  | steps {b d : Block} : b ∈ S → d ∈ S → b ≠ d →
+      (∀ x : ℕ → ℤ, (∀ c ∈ S, RowEquations x c) → x b.u - x b.i = x d.u - x d.i) →
+      Clash n S
 
 variable {x : ℕ → ℤ} {n L H : ℕ} {strict : Bool} {S : Family} {k : ℤ} {D A : Marks}
 
@@ -124,6 +128,10 @@ theorem Model.noClash (h : Model x n L H strict S) : ¬ Clash n S := by
   | right e f g ne =>
     obtain ⟨rfl,rfl⟩ := h.last_gap f g (e.sound h)
     exact ne rfl
+  | steps hb hd ne forced =>
+    exact ne (h.unique _ hb _ hd (forced x fun c hc => by
+      obtain ⟨a, qa⟩ := h.blocks c hc
+      exact ⟨a, qa.ap⟩))
 
 /-- This weaker specification drops translated missing cells, degree bounds,
 and all comparisons with additional middle or outer progressions. -/

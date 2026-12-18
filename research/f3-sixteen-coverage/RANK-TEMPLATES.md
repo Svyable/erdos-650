@@ -168,3 +168,32 @@ A positive-gap witness from the run forces `4*g_9 + g_11 = 0`.
 The Lean file isolates that contradiction without assuming either the frame
 or uniqueness of row steps. It does not certify the other leaves, the
 search branching, or any exact threshold.
+
+## Integer row certificates (`RowCertificates.lean`)
+
+One leaf checker for both frame-free cuts. The certificate names selected
+rows (each checked to be in the packet), integer multipliers for the three
+second-difference equations Lean rebuilds from each row, and a verdict.
+Lean rebuilds the target from the verdict and compares coefficients:
+
+- `steps b d m`: the combination is `m (step b - step d)`, `m ≠ 0`, and
+  `b ≠ d` are selected rows. This is the new `Clash.steps` constructor
+  (contradicts `Model.unique`).
+- `gaps cs`: the combination is `∑ c_k (x_(k+1) - x_k)` with all `c_k ≥ 0`,
+  one positive, every `k + 1 < n`. This is an ordinary `Clash.linear`.
+
+`equalStepPacket_clash` (a 15-mark packet that passes the pairwise tests and
+the full-frame relaxation) and `positiveGapRows_clash` (the `4 g_9 + g_11`
+witness) are checked with `decide +kernel`. Measured effect of the equal-step
+cut with the outer-mark pair edges: 16 labels from ≥ 339M nodes (7 profiles
+capped at 30M) to 19.2M nodes, 30 surviving families in 6 profiles; 15 labels
+from 13.8M to 745k nodes, none surviving. These are outside-kernel search
+counts, not coverage.
+
+`verify_leftover30.py` replays the 30 surviving sixteen-label families
+against the full frame with Motzkin certificates checked in plain integers
+(`leftover30_certificates.json`). All 30 are refuted; 29 need the frame, one
+dies by positive gaps alone. This settles those families only.
+
+Reflection is not used: rows mirrored in place can select the wrong wall
+crossing (see `WALL-REFLECTION.md`).
