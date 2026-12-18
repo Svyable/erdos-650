@@ -19,6 +19,9 @@ else
   cp "$root"/research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure}.lean \
      "$here"/{TreeDefs,TreeSound}.lean "$w/"
 fi
+if [ -n "${F3_MIRROR:-}" ]; then
+  cp "$root"/research/f3-sixteen-coverage/PacketMirror.lean "$w/"
+fi
 if [ -n "${F3_CLOSE:-}" ]; then
   # the bridge from profile coverage to f3 and its pinned dependencies
   cp "$root"/research/f3-sixteen-coverage/{PacketWindow,SixteenApex}.lean \
@@ -62,6 +65,7 @@ if [ -n "$profiles" ]; then
   printf '%s\n' $profiles | sed 's|$|/All|' | xargs -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
 fi
 if [ -n "${F3_COVERAGE:-}" ]; then
+  if [ -n "${F3_MIRROR:-}" ]; then compile PacketMirror; fi
   # The coverage theorem names every nontrivial profile; a missing tree is a Lean error.
   python3 -I "$here/coverage.py" "$w" $profiles
   compile Coverage
