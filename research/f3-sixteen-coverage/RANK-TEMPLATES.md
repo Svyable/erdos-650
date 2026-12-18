@@ -1,0 +1,24 @@
+# Reuse a clash across rank embeddings
+
+The proof-tree rule `Refute.of_rank_template` instantiates a clash proved
+on compressed ranks. It checks an increasing rank map, its window bound,
+and actual containment of all reindexed rows in the current prefix.
+It never recovers incidences from independent count histograms.
+
+`widthTemplate_clash` is an eight-rank core with four rows, obtained by
+compressing the existing width control. It uses an arithmetic-progression
+identity and the fact that a selected step is shorter than every
+two-cut span. Its proof is stored once and works with arbitrary gaps
+inserted between the ranks.
+
+In a fifteen-mark (5,5,5) profile there are 1,000 order embeddings of
+this core's three left, three middle, and two right ranks into the
+respective bands. Restricting the three used middle ranks to the first
+four leaves 400 placements in the aligned shape. These are counts of
+core placements, not of rejected full packets or certificates of
+profile coverage. The eight ranks need not form a contiguous span.
+
+A certificate generator can intern a core by its normalized rows and
+return only the ordered map plus the prefix-membership witness on a
+cache hit. Soundness does not require the cache to find every pattern.
+The full proof-tree forest and exact threshold are still open.

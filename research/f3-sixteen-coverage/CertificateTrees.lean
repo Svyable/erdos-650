@@ -1,5 +1,6 @@
 import SixteenApex
 import WidthControl
+import RankLifting
 import Mathlib.Data.Finset.Range
 import Mathlib.Order.Interval.Finset.Nat
 set_option autoImplicit false
@@ -162,6 +163,14 @@ def Forest : Prop :=
     T ≤ L * (H-L-(if s then 1 else 0)) → T ≤ (H-L)*(n-H) →
     ∃ U : Family, (∀ b, Shape n L H s b → b ∈ U) ∧ Refute n T ∅ U
 
+/-- A stored core may first be embedded into the window ranks, then used
+as a clash leaf as soon as its rows are present in the prefix. -/
+theorem Refute.of_rank_template {n m T : ℕ} {C P U : Family} {f : ℕ → ℕ}
+    (hf : StrictMono f) (bounds : ∀ k < n, f k < m)
+    (core : Clash n C) (inside : Family.reindex f C ⊆ P) :
+    Refute m T P U :=
+  .clash ((core.reindex hf bounds).mono inside)
+
 /-- A concrete branch can be pruned before inspecting any other blocks. -/
 theorem prune_width {P U : Family} {T : ℕ}
     (p : Block.mk 2 5 10 2 5 10 ∈ P)
@@ -192,3 +201,4 @@ end PacketSixteen
 #print axioms PacketSixteen.Search.cellCaps
 #print axioms PacketSixteen.forest_coverage
 #print axioms PacketSixteen.first_failure_of_forest
+#print axioms PacketSixteen.Refute.of_rank_template
