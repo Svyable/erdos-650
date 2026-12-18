@@ -57,14 +57,23 @@ def main():
     ap.add_argument("out", type=Path, help="new output directory")
     ap.add_argument("--seconds", type=int, default=30)
     ap.add_argument("--jobs", type=int, default=7)
+    ap.add_argument("--retry-from", type=Path, metavar="RESULTS",
+                    help="rerun only timed-out profiles from an earlier JSONL receipt")
     a = ap.parse_args()
     if a.seconds < 1 or a.jobs < 1:
         ap.error("--seconds and --jobs must be positive")
-    a.out.mkdir()
     required = json.loads((ROOT / "shards.json").read_text())["required"]
     profiles = sorted({tuple(p) for p in required if p[0] == 15}, key=lambda p: (vertices(p), p))
     if len(profiles) != 48:
         raise ValueError("unexpected 15-mark profile count in pinned manifest")
+    if a.retry_from:
+        with a.retry_from.open() as rows:
+            retry = {tuple(d["profile"]) for d in map(json.loads, rows)
+                     if d["status"] == "timeout"}
+        if not retry or not retry.issubset(set(profiles)):
+            ap.error("retry receipt has no timeouts or names profiles outside the pinned rung")
+        profiles = [p for p in profiles if p in retry]
+    a.out.mkdir()
     with (a.out / "results.jsonl").open("w") as output, cf.ThreadPoolExecutor(a.jobs) as pool:
         jobs = [pool.submit(probe, p, a.out.resolve(), a.seconds) for p in profiles]
         for job in cf.as_completed(jobs):

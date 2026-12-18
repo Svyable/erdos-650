@@ -1,4 +1,4 @@
-import sys, itertools, json, numpy as np
+import sys, itertools, json, os, numpy as np
 from fractions import Fraction
 from math import lcm, gcd
 from scipy.optimize import linprog
@@ -7,6 +7,7 @@ sys.setrecursionlimit(100000)
 n,L,H,al = map(int, sys.argv[1:5]); s=al
 T = n if al else n+1
 OUT = sys.argv[5] if len(sys.argv)>5 else None
+DIRECT_DUAL = os.environ.get('F3_DIRECT_DUAL') == '1'
 # ---- vertices: key-grouped, keys ordered (i,u) lexicographic? ordering by count
 def blocks_of_key(i,u):
     out=[]
@@ -95,13 +96,14 @@ def check_farkas(R,mult):
         c+=l*cc; m+=abs(l)
     return all(z==0 for z in tot) and c>0
 def farkas(R):
-    # primal feasibility first
-    Aub=[];bub=[];Aeq=[];beq=[]
-    for kind,d,c,eq in R:
-        if eq: Aeq.append(vec(d)); beq.append(c)
-        else: Aub.append(-vec(d)); bub.append(-c)
-    res=linprog(np.zeros(NV),A_ub=np.array(Aub),b_ub=np.array(bub),A_eq=np.array(Aeq) if Aeq else None,b_eq=np.array(beq) if beq else None,bounds=[(None,None)]*NV,method='highs')
-    if res.status!=2: return None
+    if not DIRECT_DUAL:
+        # primal feasibility first
+        Aub=[];bub=[];Aeq=[];beq=[]
+        for kind,d,c,eq in R:
+            if eq: Aeq.append(vec(d)); beq.append(c)
+            else: Aub.append(-vec(d)); bub.append(-c)
+        res=linprog(np.zeros(NV),A_ub=np.array(Aub),b_ub=np.array(bub),A_eq=np.array(Aeq) if Aeq else None,b_eq=np.array(beq) if beq else None,bounds=[(None,None)]*NV,method='highs')
+        if res.status!=2: return None
     # dual: vars lam (ineq >=0), mu (eq free): sum l*form = 0, sum l*c = 1, minimize sum |l|
     m=len(R); 
     # split mu = mp - mn
@@ -115,6 +117,7 @@ def farkas(R):
         for k,v in d.items(): A[k,ci]=sg*v
         A[NV,ci]=sg*c
     r=linprog(np.ones(len(cols)),A_eq=A,b_eq=b,bounds=[(0,None)]*len(cols),method='highs')
+    if DIRECT_DUAL and r.status == 2: return None
     assert r.status==0, r
     mult=[Fraction(0)]*m
     for ci,(idx,sg) in enumerate(cols):

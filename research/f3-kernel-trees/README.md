@@ -130,3 +130,41 @@ For the pilot, the two input files are also in `samples/n15-extra/`.
 The strict proof reuses all 90,100 of its table pairs; both trees still
 have their own kernel-checked root. A control that drops one extra vertex
 fails the strict suffix-equality test.
+
+To replay a batch, use one work directory per sibling pair and let the
+driver select the shared-table path only after the loose proof passes:
+
+    TABLE_ROWS=20 F3_JOBS=2 G=2 python3 -I replay_batch.py \
+      --out /tmp/f3-replay --jobs 3 /tmp/f3-probe/p_*.json
+
+This does not invoke the apex coverage theorem. The result file contains
+one status per profile; only a successful exit with an axiom audit is
+counted as checked. The ordinary checker entry point is unchanged.
+
+For exploratory generator passes, `F3_DIRECT_DUAL=1` skips the initial
+feasibility solve and queries the normalized Farkas dual directly.
+Dual infeasibility only means no pruning at that step. An emitted
+multiplier still has to pass the generator's exact integer identity
+check and the independent Lean leaf checker. This is opt-in; it does
+not change the Lean checker or the search branching rule.
+
+To revisit only timeouts and keep the first race intact:
+
+    F3_DIRECT_DUAL=1 python3 -I probe.py --seconds 100 --jobs 4 \
+      --retry-from /tmp/f3-probe/results.jsonl /tmp/f3-retry
+
+The compressed certificates in `samples/n15-retry/` can be replayed
+without SciPy or regenerating the search:
+
+    TABLE_ROWS=20 F3_JOBS=2 G=2 python3 -I replay_batch.py \
+      --out /tmp/f3-retry-replay --jobs 3 samples/n15-retry/*.json.gz
+
+Gzip is only for storage. The driver feeds the decompressed tokens to
+the same Lean checker.
+
+The second-pass search receipt is `retry-generation-dec18.jsonl`; it
+records the generator and time cap used per profile. These caps differ,
+so this is a search receipt, not a controlled speed comparison. The
+separate `retry-lean-dec18.jsonl` records successful local kernel replays
+and SHA-256 digests of the uncompressed inputs. These results still do
+not discharge the full 16-label coverage premise.
