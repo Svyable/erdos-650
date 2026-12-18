@@ -10,6 +10,8 @@ and Rank15 generated independently by coverage.py with F3_RANK_ONLY=1.
 F3_COMPOSE_RANKED=1 uses Coverage at NMAX-2, the ordinary Rank(NMAX-1)
 and RankedRank(NMAX) from ranked-coverage.py. This enables strict reflection
 at the last rung without requiring a new build of lower-rank profiles.
+F3_COMPOSE_RANKED_LOWER=1 (with F3_COMPOSE_RANKED=1) also permits strict
+reflection at the penultimate rung; that mode imports RankedRank(NMAX-1).
 """
 import os, sys
 
@@ -25,6 +27,9 @@ src = ['import Coverage', 'import KernelBridge', '',
     f'  KernelBridge.exact_of_closes {M} (by norm_num) covers hm', '']
 ordinary = os.environ.get('F3_COMPOSE_RANKS') == '1'
 ranked = os.environ.get('F3_COMPOSE_RANKED') == '1'
+ranked_lower = os.environ.get('F3_COMPOSE_RANKED_LOWER') == '1'
+if ranked_lower and not ranked:
+    sys.exit('F3_COMPOSE_RANKED_LOWER requires F3_COMPOSE_RANKED=1')
 if ranked and (ordinary or M < 2):
     sys.exit('F3_COMPOSE_RANKED requires F3_NMAX >= 2 and no F3_COMPOSE_RANKS')
 if ordinary:
@@ -42,9 +47,13 @@ if ordinary:
         '    KernelRank15.closes_rank',
     ]
 if ranked:
+    lower_import = f'RankedRank{M - 1}' if ranked_lower else f'Rank{M - 1}'
+    lower_step = (f'(KernelBridge.ranked_covers_succ {M - 2} lower.ranked '
+                  f'KernelRankedRank{M - 1}.closes_rank)' if ranked_lower else
+                  f'(KernelBridge.covers_succ {M - 2} lower KernelRank{M - 1}.closes_rank).ranked')
     src = [
         'import Coverage',
-        f'import Rank{M - 1}',
+        f'import {lower_import}',
         f'import RankedRank{M}',
         '',
         'set_option autoImplicit false',
@@ -57,7 +66,7 @@ if ranked:
         '    fun n L H hn hL hLH hH s x S =>',
         '      KernelCoverage.kernel_coverage n L H hn hL hLH hH s x S',
         f'  exact KernelBridge.ranked_covers_succ {M - 1}',
-        f'    (KernelBridge.covers_succ {M - 2} lower KernelRank{M - 1}.closes_rank).ranked',
+        f'    {lower_step}',
         f'    KernelRankedRank{M}.closes_rank',
         '',
         f'/-- The pinned open-3N matching function is exact up to {M + 1}. -/',

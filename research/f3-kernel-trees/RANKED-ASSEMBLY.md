@@ -52,3 +52,27 @@ Control on pinned Lean 4.33.1 / Mathlib 0df444a: composed real coverage at
 the standard-only audit (2 required, 76 audited). Removing just
 `RankedRank6.olean` caused the import to fail. The rank-15 assembly is
 not yet certified by this control.
+
+## Apply ranked reflection to both upper rungs
+
+If the 14-mark proof is available as the ranked dispatcher instead of the
+ordinary rank proof, add `F3_COMPOSE_RANKED_LOWER=1` to the command above.
+Keep ordinary `Coverage.olean` at 13 marks. Compile `RankedRank14.lean`
+and `RankedRank15.lean` on the same pinned imports and use both checked
+objects. This does not change the final required theorem or its axioms.
+
+The preferred independent 14-mark donor list has 20 entries in this mode.
+Against the 34 reported Lean closures in #122 at
+`617cc0d093f274810274d0929a5fe3111578607f`, the ranked emitter supplies
+154 of 156 instances. The only omitted cases are `P14_4_10_0` and
+`P14_4_11_1`. The older third obligation, `P14_4_10_1`, can instead
+use the checked strict mirror `P14_5_11_1`. This is a manifest calculation
+against the reported closures, not a substitute for their imported proofs.
+In particular, the #122 ledger does not itself ship those .olean files.
+
+Pinned Lean control: compiled real coverage through rank 8, both ranked
+dispatchers (ranks 9 and 10), and the generated closure with warnings fatal.
+The final coverage and exact-value theorems depend only on `propext`,
+`Classical.choice`, and `Quot.sound`. Hiding the penultimate
+`RankedRank9.olean` forced the closure build to fail at its first import.
+The control does not certify full rank 14 or 15.
