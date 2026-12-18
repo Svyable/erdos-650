@@ -7,6 +7,13 @@ on:
       - 'research/f3-sixteen-coverage/PacketRanks.lean'
       - 'research/f3-sixteen-coverage/PacketRules.lean'
       - 'research/f3-sixteen-coverage/PacketClosure.lean'
+      - 'research/f3-sixteen-coverage/PacketWindow.lean'
+      - 'research/f3-sixteen-coverage/SixteenApex.lean'
+      - 'research/f3-crt-counterexample/PinnedDefinitions.lean'
+      - 'research/f3-crt-counterexample/ThreePools.lean'
+      - 'research/f3-crt-counterexample/ApexAdapter.lean'
+      - 'research/f3-crt-counterexample/GadgetCRT.lean'
+      - 'research/f3-crt-counterexample/FinalGadgets.lean'
       - '.github/workflows/f3-kernel-trees.yml'
   workflow_dispatch:
 permissions:
@@ -38,11 +45,58 @@ jobs:
       - name: Fetch pinned imports
         working-directory: mathlib-pinned
         run: |
-          mapfile -t deps < <(awk '/^(public )?import Mathlib\./ {print $NF}' ../research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure}.lean ../research/f3-kernel-trees/*.lean | sort -u)
+          mapfile -t deps < <(awk '/^(public )?import Mathlib\./ {print $NF}' ../research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure,PacketWindow,SixteenApex}.lean ../research/f3-crt-counterexample/{PinnedDefinitions,ThreePools,ApexAdapter,GadgetCRT,FinalGadgets}.lean ../research/f3-kernel-trees/*.lean | sort -u)
           lake exe cache get "${deps[@]}"
-      - name: Build checker, soundness, sample trees, and coverage of every profile up to eleven labels
+      - name: Build checker, soundness, sample trees, coverage up to eleven labels, and f3 m = m for m <= 11
         shell: bash
         run: |
           set -euo pipefail
-          F3_MATHLIB="$PWD/mathlib-pinned" F3_COVERAGE=1 F3_NMAX=10 F3_JOBS=4 \
+          F3_MATHLIB="$PWD/mathlib-pinned" F3_COVERAGE=1 F3_CLOSE=1 F3_NMAX=10 F3_JOBS=4 \
             research/f3-kernel-trees/check.sh
+  close-fourteen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+      - name: Fetch pinned imports
+        working-directory: mathlib-pinned
+        run: |
+          mapfile -t deps < <(awk '/^(public )?import Mathlib\./ {print $NF}' ../research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure,PacketWindow,SixteenApex}.lean ../research/f3-crt-counterexample/{PinnedDefinitions,ThreePools,ApexAdapter,GadgetCRT,FinalGadgets}.lean ../research/f3-kernel-trees/*.lean | sort -u)
+          lake exe cache get "${deps[@]}"
+      - name: Generate the tree of every nontrivial profile with at most 13 marks
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet numpy scipy
+          mkdir -p "$RUNNER_TEMP/trees"
+          F3_NMAX=13 python3 -I research/f3-kernel-trees/coverage.py --required > "$RUNNER_TEMP/req.txt"
+          test "$(wc -l < "$RUNNER_TEMP/req.txt")" = 56
+          xargs -P 4 -L1 bash -c 'set -euo pipefail; "$RUNNER_TEMP/venv/bin/python" -I research/f3-kernel-trees/gen.py "$@" "$RUNNER_TEMP/trees/p_$1_$2_$3_$4.json" | tail -1' _ < "$RUNNER_TEMP/req.txt"
+          shopt -s nullglob
+          trees=("$RUNNER_TEMP"/trees/*.json)
+          test "${#trees[@]}" -eq 56
+      - name: Build all 56 trees, coverage up to fourteen labels, and f3 m = m for m <= 14
+        shell: bash
+        run: |
+          set -euo pipefail
+          F3_MATHLIB="$PWD/mathlib-pinned" F3_COVERAGE=1 F3_CLOSE=1 F3_NMAX=13 F3_JOBS=3 \
+            research/f3-kernel-trees/check.sh "$RUNNER_TEMP"/trees/*.json

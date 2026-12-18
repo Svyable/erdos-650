@@ -101,41 +101,127 @@ def compatB (b d : Block) : Bool :=
   tripCompat b.i b.u b.t d.i d.u d.t && tripCompat b.i b.u b.t d.s d.v d.j &&
   tripCompat b.s b.v b.j d.i d.u d.t && tripCompat b.s b.v b.j d.s d.v d.j
 
+
+/-! Fast Farkas/gap evaluation with natural-number arithmetic only. -/
+
+def gN (x : Nat) : Nat := Nat.shiftLeft 1 (Nat.mul 64 x)
+
+/-- A row in split form: positive and negative generic parts, constant parts, mass, equality. -/
+structure RowN where
+  gp : Nat
+  gn : Nat
+  cp : Nat
+  cn : Nat
+  ms : Nat
+  eq : Bool
+
+def frameRowN (n L H : Nat) (s : Bool) (r : Nat) : Option RowN :=
+  bif Nat.beq r 0 then some ⟨gN 0, 0, 1, 0, 1, false⟩
+  else bif Nat.beq r 1 then some ⟨Nat.mul 3 (gN n), gN (Nat.sub n 1), 1, 0, 4, false⟩
+  else bif Nat.beq r 2 then some ⟨gN n, gN (Nat.sub L 1), 0, 0, 2, false⟩
+  else bif Nat.beq r 3 then some ⟨gN L, gN n, 1, 0, 2, false⟩
+  else bif Nat.beq r 4 then some ⟨Nat.mul 2 (gN n), gN (Nat.sub H 1), 0, 0, 3, false⟩
+  else bif Nat.beq r 5 then some ⟨gN H, Nat.mul 2 (gN n), 1, 0, 3, false⟩
+  else bif Nat.beq r 6 then (bif s then some ⟨gN (Nat.sub L 1), gN n, 0, 0, 2, true⟩ else none)
+  else bif Nat.beq r 7 then (bif s then some ⟨gN (Nat.sub H 1), Nat.mul 2 (gN n), 0, 0, 3, true⟩ else none)
+  else bif Nat.blt (Nat.sub r 7) n then some ⟨gN (Nat.sub r 7), gN (Nat.sub r 8), 1, 0, 2, false⟩ else none
+
+def isLongN (b : Block) : Bool := Nat.blt b.u b.t && Nat.beq b.t b.s && Nat.blt b.s b.v
+
+def blockRowN (n : Nat) (s : Bool) (b : Block) (k : Nat) : Option RowN :=
+  bif Nat.beq k 0 then some ⟨gN b.u, gN b.i, 1, 0, 2, false⟩
+  else bif Nat.beq k 1 then some ⟨Nat.add (gN n) (gN b.i), gN b.u, bif s then 1 else 0, 0, 3, false⟩
+  else bif Nat.beq k 2 then some ⟨Nat.add (gN b.t) (gN b.i), Nat.mul 2 (gN b.u), 0, 0, 4, true⟩
+  else bif Nat.beq k 3 then some ⟨Nat.add (gN b.v) (gN b.i), Nat.add (gN b.s) (gN b.u), 0, 0, 4, true⟩
+  else bif Nat.beq k 4 then some ⟨Nat.add (gN b.j) (gN b.i), Nat.add (gN b.v) (gN b.u), 0, 0, 4, true⟩
+  else bif isLongN b then
+    (bif Nat.beq k 5 then some ⟨Nat.mul 2 (gN b.i), Nat.add (gN 0) (gN b.u), 0, 0, 4, false⟩
+    else bif Nat.beq k 6 then some ⟨Nat.add (gN b.u) (gN (Nat.sub b.i 1)), Nat.mul 2 (gN b.i), 0, 0, 4, false⟩
+    else bif Nat.beq k 7 then some ⟨Nat.add (gN (Nat.sub n 1)) (gN b.i), Nat.add (gN b.j) (gN b.u), 0, 0, 4, false⟩
+    else bif Nat.beq k 8 then some ⟨Nat.add (gN b.u) (gN b.j), Nat.add (gN b.i) (gN (Nat.add b.j 1)), 0, 0, 4, false⟩
+    else none)
+  else none
+
+def nthB : List Block → Nat → Option Block
+  | [], _ => none
+  | b :: bs, q => bif Nat.beq q 0 then some b else nthB bs (Nat.sub q 1)
+
+def getRowN (n L H : Nat) (s : Bool) (P : List Block) (r : Nat) : Option RowN :=
+  bif Nat.blt r 64 then frameRowN n L H s r
+  else match nthB P (Nat.shiftRight (Nat.sub r 64) 4) with
+    | some b => blockRowN n s b (Nat.land (Nat.sub r 64) 15)
+    | none => none
+
+structure Acc where
+  gp : Nat
+  gn : Nat
+  cp : Nat
+  cn : Nat
+  ms : Nat
+  eq : Bool
+
+/-- Terms are (row, zigzag weight): even z is weight z/2, odd z is weight -(z+1)/2. -/
+def combN (n L H : Nat) (s : Bool) (P : List Block) : List (Nat × Nat) → Option Acc
+  | [] => some ⟨0, 0, 0, 0, 0, true⟩
+  | (r, z) :: ts =>
+    match getRowN n L H s P r, combN n L H s P ts with
+    | some w, some a =>
+      bif Nat.beq (Nat.land z 1) 0 then
+        let l := Nat.shiftRight z 1
+        some ⟨Nat.add a.gp (Nat.mul l w.gp), Nat.add a.gn (Nat.mul l w.gn),
+          Nat.add a.cp (Nat.mul l w.cp), Nat.add a.cn (Nat.mul l w.cn),
+          Nat.add a.ms (Nat.mul l w.ms), a.eq && w.eq⟩
+      else bif w.eq then
+        let l := Nat.shiftRight (Nat.add z 1) 1
+        some ⟨Nat.add a.gp (Nat.mul l w.gn), Nat.add a.gn (Nat.mul l w.gp),
+          Nat.add a.cp (Nat.mul l w.cn), Nat.add a.cn (Nat.mul l w.cp),
+          Nat.add a.ms (Nat.mul l w.ms), a.eq⟩
+      else none
+    | _, _ => none
+
+def farkasN (n L H : Nat) (s : Bool) (P : List Block) (ts : List (Nat × Nat)) : Bool :=
+  match combN n L H s P ts with
+  | some a => Nat.beq a.gp a.gn && Nat.blt a.cn a.cp && Nat.blt a.ms massBound
+  | none => false
+
+def gapN (n L H : Nat) (s : Bool) (P : List Block) (p q den : Nat) (ts : List (Nat × Nat)) : Bool :=
+  match nthB P p, nthB P q, combN n L H s P ts with
+  | some b, some d, some a =>
+      !(b == d) && !Nat.beq den 0 && a.eq && Nat.beq a.cp a.cn &&
+      Nat.beq (Nat.add a.gp (Nat.mul den (Nat.add (gN b.i) (gN d.u))))
+              (Nat.add a.gn (Nat.mul den (Nat.add (gN b.u) (gN d.i)))) &&
+      Nat.blt (Nat.add a.ms (Nat.mul 4 den)) massBound
+  | _, _, _ => false
+
+def readPairs : Nat → List Nat → Option (List (Nat × Nat) × List Nat)
+  | 0, ts => some ([], ts)
+  | m+1, r :: z :: ts => match readPairs m ts with
+    | some (l, rest) => some ((r, z) :: l, rest)
+    | none => none
+  | _+1, _ => none
+
 def keyL (b : Block) : Nat := b.i * 64 + b.u
 def keyR (b : Block) : Nat := b.v * 64 + b.j
+def sideKey (left : Bool) (b : Block) : Nat := if left then keyL b else keyR b
 
+/-- A candidate block and a mask of the candidates it is compatible with
+(a superset suffices; the table check enforces it in both directions). -/
 structure Vtx where
   b : Block
   adj : Nat
-  kal : Nat
-  kar : Nat
-  lm : Nat
-  rm : Nat
+  deriving DecidableEq
 
-structure Acc where
-  adj : Nat
-  kal : Nat
-  kar : Nat
-  lm : Nat
-  rm : Nat
+/-- A Braun tree over the vertex table: index lookups in logarithmic depth. -/
+inductive VT where
+  | nil : VT
+  | node : VT → Vtx → VT → VT
 
-def scan (b : Block) : Nat → List Block → Acc → Acc
-  | _, [], a => a
-  | w, d :: ds, a =>
-    scan b (w+1) ds
-      { adj := if compatB b d then a.adj ||| (1 <<< w) else a.adj
-        kal := if compatB b d then a.kal ||| (1 <<< keyL d) else a.kal
-        kar := if compatB b d then a.kar ||| (1 <<< keyR d) else a.kar
-        lm := if keyL d == keyL b then a.lm ||| (1 <<< w) else a.lm
-        rm := if keyR d == keyR b then a.rm ||| (1 <<< w) else a.rm }
-
-def mkVtx (v : Nat) (b : Block) (bs : List Block) : Vtx :=
-  let a := scan b (v+1) bs ⟨0,0,0,0,0⟩
-  ⟨b, a.adj, a.kal, a.kar, a.lm, a.rm⟩
-
-def mkVtxs : Nat → List Block → List Vtx
-  | _, [] => []
-  | v, b :: bs => mkVtx v b bs :: mkVtxs (v+1) bs
+def VT.get : VT → Nat → Option Vtx
+  | .nil, _ => none
+  | .node l y r, i =>
+    bif Nat.beq i 0 then some y
+    else bif Nat.beq (Nat.mod (Nat.sub i 1) 2) 0 then l.get (Nat.div (Nat.sub i 1) 2)
+    else r.get (Nat.div (Nat.sub i 1) 2)
 
 def blocksOfKey (n H : Nat) (i u : Nat) : List Block :=
   (List.range' H (n - H)).flatMap fun j =>
@@ -151,10 +237,6 @@ structure Prof where
 
 def Prof.T (p : Prof) : Nat := if p.s then p.n else p.n + 1
 
-def seek : Nat → List Vtx → Nat → Option (Nat × Vtx × List Vtx)
-  | _, [], _ => none
-  | k, y :: ys, C => if C.testBit k then some (k, y, ys) else seek (k+1) ys C
-
 def readList : Nat → List Nat → Option (List Nat × List Nat)
   | 0, ts => some ([], ts)
   | q+1, t :: ts => match readList q ts with
@@ -162,80 +244,95 @@ def readList : Nat → List Nat → Option (List Nat × List Nat)
     | none => none
   | _+1, [] => none
 
+def tb (C v : Nat) : Bool := Nat.beq (Nat.land (Nat.shiftRight C v) 1) 1
+
+def adjOf (A W i : Nat) : Nat :=
+  Nat.land (Nat.shiftRight A (Nat.mul i W)) (Nat.sub (Nat.shiftLeft 1 W) 1)
+
 def maskOf : List Nat → Nat
   | [] => 0
-  | i :: l => maskOf l ||| (1 <<< i)
+  | i :: l => Nat.lor (maskOf l) (Nat.shiftLeft 1 i)
 
 def unzig (z : Nat) : Int := if z % 2 == 0 then Int.ofNat (z / 2) else -Int.ofNat ((z + 1) / 2)
 
-def readTerms : Nat → List Nat → Option (List (Nat × Int) × List Nat)
-  | 0, ts => some ([], ts)
-  | m+1, r :: z :: ts => match readTerms m ts with
-    | some (l, rest) => some ((r, unzig z) :: l, rest)
-    | none => none
-  | _+1, _ => none
-
-def clearIf (K C2 m key : Nat) : Nat :=
-  if C2 &&& m == 0 && K.testBit key then K ^^^ (1 <<< key) else K
+/-- Every live candidate (bit set in `C`) satisfies `f`. -/
+def liveAll (f : Vtx → Bool) : Nat → List Vtx → Nat → Bool
+  | _, [], _ => true
+  | w, y :: ys, C => (!tb C w || f y) && liveAll f (w+1) ys C
 
 /-- A search state, stored as literal data where the tree is cut into pieces. -/
 structure St where
-  k : Nat
   P : List Block
   C : Nat
-  KL : Nat
-  KR : Nat
 
-def stEq (st : St) (k : Nat) (P : List Block) (C KL KR : Nat) : Bool :=
-  st.k == k && st.P == P && st.C == C && st.KL == KL && st.KR == KR
-
-def refOK (subs : List St) (j k : Nat) (P : List Block) (C KL KR : Nat) : Bool :=
+def refOK (subs : List St) (j : Nat) (P : List Block) (C : Nat) : Bool :=
   match subs[j]? with
-  | some st => stEq st k P C KL KR
+  | some st => st.P == P && st.C == C
   | none => false
 
-def dfs (p : Prof) (subs : List St) : Nat → Nat → List Vtx → List Block → Nat → Nat → Nat →
+/-- Token 0 v: branch on live vertex v (with v, then without v).
+1/2 q keys: every live candidate has its left/right key among q keys, and |P| + q < T.
+3: Farkas.  4: equal-step gap.  5 j: piece j.  6: no candidates left.
+7 q js: the family sets js (independent, checked once) cover the live candidates, and |P| + q < T. -/
+def famCover (F W nf : Nat) : List Nat → Option Nat
+  | [] => some 0
+  | j :: js => bif Nat.blt j nf then (famCover F W nf js).map (Nat.lor (adjOf F W j)) else none
+
+def dfs (p : Prof) (vs : List Vtx) (vt : VT) (A W F nf : Nat) (subs : List St) : Nat → List Block → Nat →
     List Nat → Option (List Nat)
-  | 0, _, _, _, _, _, _, _ => none
-  | _+1, _, _, _, _, _, _, [] => none
-  | fuel+1, k, rest, P, C, KL, KR, tok :: toks =>
-    if tok == 5 then
+  | 0, _, _, _ => none
+  | _+1, _, _, [] => none
+  | fuel+1, P, C, tok :: toks =>
+    bif Nat.beq tok 0 then
       match toks with
-      | j :: toks => if refOK subs j k P C KL KR then some toks else none
+      | v :: toks =>
+        bif tb C v then
+          match vt.get v with
+          | some y =>
+            match dfs p vs vt A W F nf subs fuel (y.b :: P) (Nat.land C (adjOf A W v)) toks with
+            | some toks' => dfs p vs vt A W F nf subs fuel P (Nat.xor C (Nat.shiftLeft 1 v)) toks'
+            | none => none
+          | none => none
+        else none
       | [] => none
-    else if tok == 0 then
-      match seek k rest C with
-      | none => none
-      | some (v, y, rest') =>
-        match dfs p subs fuel (v+1) rest' (y.b :: P) (C &&& y.adj) (KL &&& y.kal) (KR &&& y.kar) toks with
+    else bif Nat.beq tok 3 then
+      match toks with
+      | m :: toks =>
+        match readPairs m toks with
+        | some (ts, toks') => bif farkasN p.n p.L p.H p.s P ts then some toks' else none
         | none => none
-        | some toks' =>
-          dfs p subs fuel (v+1) rest' P (C ^^^ (1 <<< v))
-            (clearIf KL (C ^^^ (1 <<< v)) y.lm (keyL y.b))
-            (clearIf KR (C ^^^ (1 <<< v)) y.rm (keyR y.b)) toks'
-    else if tok == 1 || tok == 2 then
+      | [] => none
+    else bif Nat.beq tok 7 then
+      match toks with
+      | q :: toks =>
+        match readList q toks with
+        | some (js, toks') =>
+          match famCover F W nf js with
+          | some U => bif Nat.blt (Nat.add P.length q) p.T && Nat.beq (Nat.land C U) C then some toks' else none
+          | none => none
+        | none => none
+      | [] => none
+    else bif Nat.beq tok 5 then
+      match toks with
+      | j :: toks => bif refOK subs j P C then some toks else none
+      | [] => none
+    else bif Nat.beq tok 1 || Nat.beq tok 2 then
       match toks with
       | q :: toks =>
         match readList q toks with
         | some (ks, toks') =>
-          if decide (P.length + q < p.T) && ((if tok == 1 then KL else KR) &&& maskOf ks ==
-              (if tok == 1 then KL else KR)) then some toks' else none
+          bif Nat.blt (Nat.add P.length q) p.T &&
+              liveAll (fun y => tb (maskOf ks) (sideKey (Nat.beq tok 1) y.b))
+                0 vs C then some toks' else none
         | none => none
       | [] => none
-    else if tok == 3 then
-      match toks with
-      | m :: toks =>
-        match readTerms m toks with
-        | some (ts, toks') => if farkasOK p.n p.L p.H p.s P ts then some toks' else none
-        | none => none
-      | [] => none
-    else if tok == 6 then
-      if C == 0 && decide (P.length < p.T) then some toks else none
-    else if tok == 4 then
+    else bif Nat.beq tok 6 then
+      bif Nat.beq C 0 && Nat.blt P.length p.T then some toks else none
+    else bif Nat.beq tok 4 then
       match toks with
       | a :: b :: den :: m :: toks =>
-        match readTerms m toks with
-        | some (ts, toks') => if gapOK p.n p.L p.H p.s P a b (Int.ofNat den) ts then some toks' else none
+        match readPairs m toks with
+        | some (ts, toks') => bif gapN p.n p.L p.H p.s P a b den ts then some toks' else none
         | none => none
       | _ => none
     else none
@@ -246,7 +343,7 @@ def keysComplete (p : Prof) (keys : List (Nat × Nat)) : Bool :=
 
 def digits : Nat → Nat → List Nat → List Nat
   | 0, _, tl => tl
-  | f+1, c, tl => if c == 0 then tl else (c % 65536 - 1) :: digits f (c / 65536) tl
+  | f+1, c, tl => bif Nat.beq c 0 then tl else Nat.sub (Nat.mod c 65536) 1 :: digits f (Nat.div c 65536) tl
 
 def decode : List Nat → List Nat
   | [] => []
@@ -260,33 +357,45 @@ def blocksEq : List Vtx → List Block → Bool
   | x :: xs, b :: bs => x.b == b && blocksEq xs bs
   | _, _ => false
 
-/-- One upper vertex `d` at index `w` is accounted for in the masks of `y`. -/
-def pairOK (y : Vtx) (w : Nat) (d : Block) : Bool :=
-  ((y.adj.testBit w && y.kal.testBit (keyL d) && y.kar.testBit (keyR d)) || !compatB y.b d) &&
-  (!Nat.beq (keyL d) (keyL y.b) || y.lm.testBit w) && (!Nat.beq (keyR d) (keyR y.b) || y.rm.testBit w)
+/-- The pair `v < w`: if compatible, each lists the other in its mask. -/
+def pairOK (y : Vtx) (v w : Nat) (z : Vtx) : Bool :=
+  !compatB z.b y.b || (tb y.adj w && tb z.adj v)
 
-def rowOK (y : Vtx) : Nat → List Vtx → Bool
+def rowOK (y : Vtx) (v : Nat) : Nat → List Vtx → Bool
   | _, [] => true
-  | w, z :: zs => pairOK y w z.b && rowOK y (w+1) zs
+  | w, z :: zs => pairOK y v w z && rowOK y v (w+1) zs
 
 def tableOK : Nat → List Vtx → Bool
   | _, [] => true
-  | v, y :: ys => rowOK y (v+1) ys && tableOK (v+1) ys
+  | v, y :: ys => rowOK y v (v+1) ys && tableOK (v+1) ys
 
 /-- The vertex table is literal data; this checks its blocks and that its masks are wide enough. -/
-def vtxsOK (p : Prof) (keys : List (Nat × Nat)) (vs : List Vtx) : Bool :=
-  keysComplete p keys && blocksEq vs (blocksOf p keys) && tableOK 0 vs
+def adjsOK (A W : Nat) : Nat → List Vtx → Bool
+  | _, [] => true
+  | i, y :: ys => Nat.beq (adjOf A W i) y.adj && adjsOK A W (i+1) ys
+
+/-- The family of independent sets: set `j` is the mask `adjOf F W j`, listed as `cl`,
+and no member is adjacent to the set. -/
+def famOK (A W F : Nat) : Nat → List (List Nat) → Bool
+  | _, [] => true
+  | j, cl :: cls => Nat.beq (adjOf F W j) (maskOf cl) &&
+      cl.all (fun i => Nat.beq (Nat.land (adjOf A W i) (adjOf F W j)) 0) && famOK A W F (j+1) cls
+
+def famsOK (A W F nf : Nat) (fams : List (List Nat)) : Bool :=
+  Nat.ble nf fams.length && famOK A W F 0 fams
+
+def vtxsOK (p : Prof) (keys : List (Nat × Nat)) (vs : List Vtx) (vt : VT) : Bool :=
+  keysComplete p keys && blocksEq vs (blocksOf p keys) && tableOK 0 vs &&
+  (List.range vs.length).all fun i => decide (vt.get i = vs[i]?)
 
 /-- The root piece: the search from the full candidate set. -/
-def rootOK (p : Prof) (vs : List Vtx) (subs : List St) (data : List Nat) : Bool :=
-  (dfs p subs (vs.length + 1) 0 vs [] (2 ^ vs.length - 1)
-     (maskOf (vs.map fun y => keyL y.b)) (maskOf (vs.map fun y => keyR y.b)) (decode data)).isSome
+def rootOK (p : Prof) (vs : List Vtx) (vt : VT) (A W F nf : Nat) (subs : List St) (data : List Nat) : Bool :=
+  (dfs p vs vt A W F nf subs (vs.length + 1) [] (2 ^ vs.length - 1) (decode data)).isSome
 
 /-- Piece `j` may refer only to earlier pieces. -/
-def pieceOK (p : Prof) (vs : List Vtx) (subs : List St) (j : Nat) (data : List Nat) : Bool :=
+def pieceOK (p : Prof) (vs : List Vtx) (vt : VT) (A W F nf : Nat) (subs : List St) (j : Nat) (data : List Nat) : Bool :=
   match subs[j]? with
-  | some st => (dfs p (subs.take j) (vs.length + 1) st.k (vs.drop st.k) st.P st.C st.KL st.KR
-      (decode data)).isSome
+  | some st => (dfs p vs vt A W F nf (subs.take j) (vs.length + 1) st.P st.C (decode data)).isSome
   | none => false
 
 end KernelTree

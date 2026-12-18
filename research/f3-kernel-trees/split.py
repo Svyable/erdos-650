@@ -1,3 +1,5 @@
+import sys
+sys.set_int_max_str_digits(0)
 import json, sys, os
 sys.setrecursionlimit(100000)
 CH = int(os.environ.get('CH', '8000'))
@@ -26,33 +28,44 @@ def vertices(d):
     bs = [b for k in d['keys'] for b in bok(n, H, *k)]
     V = []
     for v,b in enumerate(bs):
-        adj=kal=kar=lm=rm=0
-        for w in range(v+1, len(bs)):
-            e = bs[w]
-            if compat(b,e): adj|=1<<w; kal|=1<<kl(e); kar|=1<<kr(e)
-            if kl(e)==kl(b): lm|=1<<w
-            if kr(e)==kr(b): rm|=1<<w
-        V.append((b,adj,kal,kar,lm,rm))
+        adj = 0
+        for w,e in enumerate(bs):
+            if w != v and compat(b,e): adj |= 1<<w
+        V.append((b,adj))
     return V
+
+def famify(toks):
+    out=[]; fam=[]; idx={}; i=0
+    while i<len(toks):
+        x=toks[i]; i+=1; out.append(x)
+        if x==0: out.append(toks[i]); i+=1
+        elif x in(1,2): q=toks[i]; out+=toks[i:i+1+q]; i+=1+q
+        elif x==3: m=toks[i]; out+=toks[i:i+1+2*m]; i+=1+2*m
+        elif x==4: m=toks[i+3]; out+=toks[i:i+4+2*m]; i+=4+2*m
+        elif x==7:
+            q=toks[i]; i+=1; js=[]
+            for _ in range(q):
+                m=toks[i]; c=tuple(sorted(toks[i+1:i+1+m])); i+=1+m
+                if c not in idx: idx[c]=len(fam); fam.append(c)
+                js.append(idx[c])
+            out+=[q]+js
+    return out, fam
 
 def split(d, V):
     toks = d['toks']; pos = [0]
     subs = []; pieces = []
     def rd():
         t = toks[pos[0]]; pos[0] += 1; return t
-    def rec(k, P, C, KL, KR, root=False):
-        st = (k, tuple(P), C, KL, KR)
+    def rec(P, C, root=False):
+        st = (tuple(P), C)
         t = rd()
         if t == 0:
-            v = k
-            while not (C >> v) & 1: v += 1
-            b,adj,kal,kar,lm,rm = V[v]
-            a, na = rec(v+1, [b]+P, C & adj, KL & kal, KR & kar)
-            C2 = C ^ (1 << v)
-            KL2 = KL ^ (1 << kl(b)) if (C2 & lm) == 0 and (KL >> kl(b)) & 1 else KL
-            KR2 = KR ^ (1 << kr(b)) if (C2 & rm) == 0 and (KR >> kr(b)) & 1 else KR
-            c, nc = rec(v+1, P, C2, KL2, KR2)
-            out = [0] + a + c; nodes = 1 + na + nc
+            v = rd()
+            assert (C >> v) & 1
+            b,adj = V[v]
+            a, na = rec([b]+P, C & adj)
+            c, nc = rec(P, C & ~(1 << v))
+            out = [0, v] + a + c; nodes = 1 + na + nc
         elif t in (1, 2):
             q = rd(); out = [t, q] + [rd() for _ in range(q)]; nodes = 1
         elif t == 3:
@@ -61,16 +74,16 @@ def split(d, V):
             out = [4] + [rd() for _ in range(3)]; m = rd(); out += [m] + [rd() for _ in range(2*m)]; nodes = 1
         elif t == 6:
             out = [6]; nodes = 1
+        elif t == 7:
+            q = rd(); out = [7, q] + [rd() for _ in range(q)]
+            nodes = 1
         else:
             raise Exception('bad token %d at %d' % (t, pos[0]))
         if not root and nodes > CH:
             subs.append(st); pieces.append(out)
             return [5, len(subs)-1], 1
         return out, nodes
-    Vn = len(V)
-    KL0 = 0; KR0 = 0
-    for x in V: KL0 |= 1 << kl(x[0]); KR0 |= 1 << kr(x[0])
-    root, _ = rec(0, [], (1 << Vn) - 1, KL0, KR0, root=True)
+    root, _ = rec([], (1 << len(V)) - 1, root=True)
     assert pos[0] == len(toks)
     return subs, pieces, root
 
@@ -84,12 +97,19 @@ def chunks(toks):
         out.append(c)
     return 'List Nat := [' + ',\n  '.join(map(str, out)) + ']'
 
+def braun(ix):
+    # index 0 at the root; odd indices to the left, even ones to the right
+    if not ix: return '.nil'
+    return f'(.node {braun(ix[1::2])} v{ix[0]} {braun(ix[2::2])})'
+
 def blk(b): return '⟨' + ','.join(map(str, b)) + '⟩'
 
 def main(path, outroot):
     d = json.load(open(path))
     V = vertices(d)
+    d['toks'], fam = famify(d['toks'])
     subs, pieces, root = split(d, V)
+    W = len(V); A = sum(a << (i*W) for i,(b,a) in enumerate(V)); F = sum(sum(1<<i for i in c) << (j*W) for j,c in enumerate(fam))
     name = 'P' + os.path.basename(path)[2:-5]
     os.makedirs(f'{outroot}/{name}', exist_ok=True)
     s = 'true' if d['s'] else 'false'
@@ -98,13 +118,19 @@ def main(path, outroot):
     base = [f'import TreeDefs\nset_option maxRecDepth 100000\nnamespace {name}\nopen KernelTree\n',
         f'def p : Prof := ⟨{d["n"]},{d["L"]},{d["H"]},{s}⟩',
         f'def keys : List (Nat × Nat) := [{keys}]',
-        'def vs : List Vtx := [' + ',\n  '.join(f'⟨{blk(b)},{a},{c},{e},{f},{g}⟩' for b,a,c,e,f,g in V) + ']',
-        'theorem vok : vtxsOK p keys vs = true := by decide +kernel',
+        '\n'.join(f'def v{w} : Vtx := ⟨{blk(b)},{a}⟩' for w,(b,a) in enumerate(V)),
+        'def vs : List Vtx := [' + ','.join(f'v{w}' for w in range(len(V))) + ']',
+        'def vt : VT := ' + braun(list(range(len(V)))),
+        f'def W : Nat := {W}', f'def A : Nat := {A}', f'def F : Nat := {F}', f'def nf : Nat := {len(fam)}',
+        'def fams : List (List Nat) := [' + ','.join('[' + ','.join(map(str,c)) + ']' for c in fam) + ']',
+        'theorem aok : adjsOK A W 0 vs = true := by decide +kernel',
+        'theorem fok : famsOK A W F nf fams = true := by decide +kernel',
+        'theorem vok : vtxsOK p keys vs vt = true := by decide +kernel',
         f'end {name}\n']
     open(f'{outroot}/{name}/Base.lean','w').write('\n'.join(base))
     open(f'{outroot}/{name}/Subs.lean','w').write(
         f'import {name}.Base\nset_option maxRecDepth 100000\nnamespace {name}\nopen KernelTree\n'
-        'def subs : List St := [' + ',\n  '.join(f'⟨{k},[{",".join(blk(b) for b in P)}],{C},{KL},{KR}⟩' for k,P,C,KL,KR in subs) + ']\n'
+        'def subs : List St := [' + ',\n  '.join(f'⟨[{",".join(blk(b) for b in P)}],{C}⟩' for P,C in subs) + ']\n'
         f'theorem subs_len : subs.length = {len(subs)} := by decide +kernel\nend {name}\n')
     files = []
     for g0 in range(0, len(pieces), G):
@@ -112,24 +138,24 @@ def main(path, outroot):
         body = [f'import {name}.Subs\nset_option maxRecDepth 100000\nnamespace {name}\nopen KernelTree\n']
         for j in range(g0, min(g0+G, len(pieces))):
             body.append(f'def d{j} : {chunks(pieces[j])}\n'
-                f'theorem ok{j} : pieceOK p vs subs {j} d{j} = true := by decide +kernel\n')
+                f'theorem ok{j} : pieceOK p vs vt A W F nf subs {j} d{j} = true := by decide +kernel\n')
         body.append(f'end {name}\n')
         open(f'{outroot}/{name}/{fn}.lean','w').write('\n'.join(body))
     open(f'{outroot}/{name}/Root.lean','w').write(
         f'import {name}.Subs\nset_option maxRecDepth 100000\nnamespace {name}\nopen KernelTree\n'
         f'def dr : {chunks(root)}\n'
-        f'theorem okr : rootOK p vs subs dr = true := by decide +kernel\nend {name}\n')
+        f'theorem okr : rootOK p vs vt A W F nf subs dr = true := by decide +kernel\nend {name}\n')
     imps = ''.join(f'import {name}.{fn}\n' for fn in files)
     cases = ''.join(f'    | {j}, _ => ⟨d{j}, ok{j}⟩\n' for j in range(len(pieces)))
     open(f'{outroot}/{name}/All.lean','w').write(
         f'import TreeSound\nimport {name}.Root\n{imps}set_option maxRecDepth 100000\nnamespace {name}\nopen KernelTree\n'
-        f'theorem pieces : ∀ j < subs.length, ∃ d, pieceOK p vs subs j d = true := by\n'
+        f'theorem pieces : ∀ j < subs.length, ∃ d, pieceOK p vs vt A W F nf subs j d = true := by\n'
         f'  rw [subs_len]\n  exact fun j hj => match j, hj with\n{cases}'
         f'    | _ + {len(pieces)}, h => absurd h (by omega)\n'
         f'theorem closed {{x : ℕ → ℤ}} {{S : Finset PacketSixteen.Block}}\n'
         f'    (model : PacketSixteen.Model x p.n p.L p.H p.s S)\n'
         f'    (search : PacketSixteen.Search p.n p.L p.H p.s p.T S) : False :=\n'
-        f'  profile_sound (by decide) vok pieces okr model search\nend {name}\n'
+        f'  profile_sound (by decide) vok aok fok pieces okr model search\nend {name}\n'
         f'#print axioms {name}.closed\n')
     # modules in dependency order; Q files and Root are independent of each other
     with open(f'{outroot}/{name}/modules.txt','w') as mf:
