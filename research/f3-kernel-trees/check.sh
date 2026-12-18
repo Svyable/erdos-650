@@ -49,7 +49,11 @@ for m in WindowBudget PacketRanks PacketRules PacketClosure TreeDefs TreeSound; 
 jobs=${F3_JOBS:-2}
 profiles=$(for f in "$@"; do b=$(basename "$f" .json); echo "P${b#p_}"; done)
 if [ -n "$profiles" ]; then
-  # Base files first (vertex tables), then Subs, then all Q and Root pieces, then All.
+  # TableData and TableRows shards first (when sharded), then Base, Subs, Q/Root pieces, and All.
+  for p in $profiles; do grep -E '/TableData$' "$p/modules.txt" || true; done | \
+    xargs -r -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
+  for p in $profiles; do grep -E '/TableRows[0-9]+$' "$p/modules.txt" || true; done | \
+    xargs -r -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
   for stage in Base Subs; do
     printf '%s\n' $profiles | sed "s|\$|/$stage|" | xargs -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
   done
