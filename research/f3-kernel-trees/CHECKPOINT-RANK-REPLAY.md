@@ -36,3 +36,19 @@ F3_FAMILY_ROWS=128 CH=1000 G=2 F3_JOBS=2 bash check.sh replay/p_14_3_8_0.json
 ```
 The recorded mirror example imports the resulting checked profile:
 compile it on the same Lean path after compiling PacketMirror.
+
+## Retry a heavy direct profile without rebuilding successful shards
+
+Set `F3_RESUME=1`, `F3_BASE` to the pinned prebuilt checker, and
+`F3_WORK` to a fresh persistent directory for one direct profile. For a
+retry, keep the same input, checker, work directory and sharding settings.
+You can lower `F3_JOBS` after an out-of-memory kill. The driver rejects
+changed inputs or prepared Lean sources and publishes compiler outputs
+only after a successful compile. Do not run two retries in the same
+directory or use this local mode to consume proof objects from elsewhere.
+
+Pinned control: a fresh, sharded `P9_2_7_0` replay reached `.closed`.
+Deleting `Root.olean` and `All.olean` made the retry rebuild only those
+two modules while preserving the prior table and base objects. The axiom
+audit passed again. Changing either the input JSON or a prepared Lean
+source was rejected before compilation.

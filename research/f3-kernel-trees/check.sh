@@ -12,47 +12,87 @@ LEAN=${F3_LEAN:-"elan run $pin lean"}
 w=${F3_WORK:-$(mktemp -d)}
 mkdir -p "$w"
 w=$(cd "$w" && pwd)
-if [ -n "${F3_BASE:-}" ]; then
-  # prebuilt checker modules from the fan-out's base job; -p keeps .olean newer than .lean
-  cp -p "$F3_BASE"/*.lean "$F3_BASE"/*.olean "$F3_BASE"/*.log "$w/"
-  touch "$w"/*.olean  # artifact downloads do not keep mtimes
-else
-  cp "$root"/research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure}.lean \
-     "$here"/{TreeDefs,TreeSound}.lean "$w/"
-fi
-if [ -n "${F3_MIRROR:-}" ]; then
-  cp "$root"/research/f3-sixteen-coverage/PacketMirror.lean "$w/"
-fi
-rank_only=${F3_RANK_ONLY:-0}
-family_rows=${F3_FAMILY_ROWS:-128}
-[[ "$family_rows" =~ ^(0|[1-9][0-9]*)$ ]] || { echo "invalid F3_FAMILY_ROWS" >&2; exit 2; }
-if [ "$rank_only" = 1 ] && { [ -z "${F3_COVERAGE:-}" ] || [ -n "${F3_CLOSE:-}" ]; }; then
-  echo "rank-only builds require F3_COVERAGE and no F3_CLOSE; compose separately" >&2
-  exit 2
-fi
-if [ "$family_rows" != 0 ]; then
-  cp "$here/FamilyShards.lean" "$w/"
-fi
-if [ -n "${F3_CLOSE:-}" ] || [ "$rank_only" = 1 ]; then
-  # the bridge from profile coverage to f3 and its pinned dependencies
-  cp "$root"/research/f3-sixteen-coverage/{PacketWindow,SixteenApex}.lean \
-     "$root"/research/f3-crt-counterexample/{PinnedDefinitions,ThreePools,ApexAdapter,GadgetCRT,FinalGadgets}.lean \
-     "$here"/KernelBridge.lean "$w/"
-  if [ "$rank_only" = 1 ]; then cp "$here/RungApex.lean" "$w/"; fi
-fi
 base_only=
 if [ "${1:-}" = "--base" ]; then base_only=1; set --
 elif [ $# -eq 0 ]; then set -- "$here"/samples/*.json "$here"/samples/n10/*.json; fi
-[ -n "$base_only" ] || CH=${CH:-1000} G=${G:-8} python3 -I "$here/split.py" "$w" "$@"
-if [ "$family_rows" != 0 ]; then
-  for f in "$@"; do
-    b=$(basename "$f" .json)
-    profile="$w/P${b#p_}"
-    if grep -q '/TableData$' "$profile/modules.txt"; then
-      python3 -I "$here/family-split.py" "$profile" --rows "$family_rows"
+# A single-profile retry may reuse outputs from an unchanged local workdir.
+# The proof, input, build parameters, and staged source files are checked
+# before skipping any preparation. This is not a cross-runner artifact cache.
+resume=${F3_RESUME:-0}
+cached=0
+if [ "$resume" = 1 ]; then
+  if [ -z "${F3_WORK:-}" ] || [ -z "${F3_BASE:-}" ] || [ "$#" != 1 ] ||
+     [ -n "$base_only${F3_COVERAGE:-}${F3_CLOSE:-}${F3_MIRROR:-}" ] ||
+     [ "${F3_RANK_ONLY:-0}" != 0 ]; then
+    echo "F3_RESUME requires one direct profile, F3_WORK, and F3_BASE" >&2
+    exit 2
+  fi
+  fingerprint=$({
+    printf '%s\n' "$math" "$(git -C "$math" rev-parse HEAD)" "$LEAN" "$($LEAN --version)" \
+      "${CH:-1000}" "${G:-8}" "${TABLE_ROWS:-24}" "${F3_FAMILY_ROWS:-128}"
+    sha256sum -- "$1" "$here"/{check.sh,split.py,family-split.py,audit.py,FamilyShards.lean} \
+      "$F3_BASE"/*.lean "$F3_BASE"/*.olean
+  } | sha256sum | cut -d' ' -f1)
+  if [ -f "$w/.resume-key" ]; then
+    if [ "$(cat "$w/.resume-key")" != "$fingerprint" ] ||
+       ! (cd "$w" && sha256sum --quiet --check .resume-sources); then
+      echo "Replay inputs or staged sources changed; use a fresh F3_WORK" >&2
+      exit 2
     fi
-  done
+    cached=1
+    echo "Reusing unchanged single-profile preparation"
+  elif [ -n "$(find "$w" -mindepth 1 -maxdepth 1 -print -quit)" ]; then
+    echo "Cannot initialize resume in a nonempty F3_WORK" >&2
+    exit 2
+  fi
 fi
+if [ "$cached" = 0 ]; then
+  if [ -n "${F3_BASE:-}" ]; then
+    # prebuilt checker modules from the fan-out's base job; -p keeps .olean newer than .lean
+    cp -p "$F3_BASE"/*.lean "$F3_BASE"/*.olean "$F3_BASE"/*.log "$w/"
+    touch "$w"/*.olean  # artifact downloads do not keep mtimes
+  else
+    cp "$root"/research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure}.lean \
+       "$here"/{TreeDefs,TreeSound}.lean "$w/"
+  fi
+  if [ -n "${F3_MIRROR:-}" ]; then
+    cp "$root"/research/f3-sixteen-coverage/PacketMirror.lean "$w/"
+  fi
+  rank_only=${F3_RANK_ONLY:-0}
+  family_rows=${F3_FAMILY_ROWS:-128}
+  [[ "$family_rows" =~ ^(0|[1-9][0-9]*)$ ]] || { echo "invalid F3_FAMILY_ROWS" >&2; exit 2; }
+  if [ "$rank_only" = 1 ] && { [ -z "${F3_COVERAGE:-}" ] || [ -n "${F3_CLOSE:-}" ]; }; then
+    echo "rank-only builds require F3_COVERAGE and no F3_CLOSE; compose separately" >&2
+    exit 2
+  fi
+  if [ "$family_rows" != 0 ]; then
+    cp "$here/FamilyShards.lean" "$w/"
+  fi
+  if [ -n "${F3_CLOSE:-}" ] || [ "$rank_only" = 1 ]; then
+    # the bridge from profile coverage to f3 and its pinned dependencies
+    cp "$root"/research/f3-sixteen-coverage/{PacketWindow,SixteenApex}.lean \
+       "$root"/research/f3-crt-counterexample/{PinnedDefinitions,ThreePools,ApexAdapter,GadgetCRT,FinalGadgets}.lean \
+       "$here"/KernelBridge.lean "$w/"
+    if [ "$rank_only" = 1 ]; then cp "$here/RungApex.lean" "$w/"; fi
+  fi
+  [ -n "$base_only" ] || CH=${CH:-1000} G=${G:-8} python3 -I "$here/split.py" "$w" "$@"
+  if [ "$family_rows" != 0 ]; then
+    for f in "$@"; do
+      b=$(basename "$f" .json)
+      profile="$w/P${b#p_}"
+      if grep -q '/TableData$' "$profile/modules.txt"; then
+        python3 -I "$here/family-split.py" "$profile" --rows "$family_rows"
+      fi
+    done
+  fi
+  if [ "$resume" = 1 ]; then
+    (cd "$w" && find . -type f \( -name '*.lean' -o -name modules.txt \) -print0 |
+      sort -z | xargs -0 -r sha256sum > .resume-sources)
+    printf '%s\n' "$fingerprint" > "$w/.resume-key"
+  fi
+fi
+family_rows=${F3_FAMILY_ROWS:-128}
+rank_only=${F3_RANK_ONLY:-0}
 cd "$w"
 export LEAN_PATH="$w:$math/.lake/build/lib/lean"
 for l in "$math"/.lake/packages/*/.lake/build/lib/lean "$math"/../*/.lake/build/lib/lean; do
@@ -66,11 +106,24 @@ compile() {
   local m=$1
   [ -f "$m.olean" ] && [ "$m.olean" -nt "$m.lean" ] && return 0
   local t0=$(date +%s)
-  $LEAN -DwarningAsError=true -o "$m.olean" "$m.lean" > "$m.log" 2>&1 \
-    || { cat "$m.log" >&2; echo "FAILED $m" >&2; return 1; }
+  local output="$m.olean" side
+  if [ "$F3_RESUME_MODE" = 1 ]; then
+    output="$m.partial.olean"
+    rm -f -- "$output" "$output.private" "$output.server"
+  fi
+  $LEAN -DwarningAsError=true -o "$output" "$m.lean" > "$m.log" 2>&1 \
+    || { rm -f -- "$output" "$output.private" "$output.server"; cat "$m.log" >&2; echo "FAILED $m" >&2; return 1; }
+  if [ "$F3_RESUME_MODE" = 1 ]; then
+    for side in private server; do
+      if [ -f "$output.$side" ]; then mv -f -- "$output.$side" "$m.olean.$side"
+      else rm -f -- "$m.olean.$side"; fi
+    done
+    mv -f -- "$output" "$m.olean"
+  fi
   echo "ok $m $(( $(date +%s) - t0 ))s"
 }
-export -f compile; export LEAN
+F3_RESUME_MODE=$resume
+export -f compile; export LEAN F3_RESUME_MODE
 for m in WindowBudget PacketRanks PacketRules PacketClosure TreeDefs TreeSound; do compile "$m"; done
 if [ "$family_rows" != 0 ]; then compile FamilyShards; fi
 jobs=${F3_JOBS:-2}
