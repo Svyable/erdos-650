@@ -31,10 +31,13 @@ every Hall profile up to 11 labels (5 nontrivial profiles) is closed.
   nontrivial profiles. The 16-label binary tree is about 26 times larger than
   the replay's colour-bounded search on the profiles compared, so the full
   run waits on a colouring bound in the checker.
-- The bridge from `kernel_coverage` (stated with `Model`) to
-  `PacketSixteen.Coverage` (stated with `Clash`): `deficit` passes through
-  `Ranked`, which has a `Model`, so a `Model`-form `deficit` should feed
-  `SixteenApex.first_failure_of_coverage`. Not written yet.
+
+After coverage builds, `check-apex.sh` generates and compiles `KernelApex.lean`.
+It consumes the generated coverage
+using the actual window model retained by the Hall reduction. At cap 11 this
+checks the matching theorem itself. At cap 16 the same build also checks that
+17 is the first failure, using the existing 17-label obstruction; until
+every required tree is present, neither coverage nor this conclusion builds.
 
 ## Fan-out
 
@@ -58,7 +61,8 @@ At 60 core-hours, 20 runners need at least 3 hours before queueing.
 
 ## Local run
 
-    F3_MATHLIB=/path/to/mathlib4@0df444a F3_COVERAGE=1 F3_NMAX=10 \
-      research/f3-kernel-trees/check.sh
+    export F3_MATHLIB=/path/to/mathlib4@0df444a F3_WORK="$(mktemp -d)" F3_NMAX=10
+    F3_COVERAGE=1 research/f3-kernel-trees/check.sh research/f3-kernel-trees/samples/n10/*.json
+    research/f3-kernel-trees/check-apex.sh
 
 `gen.py n L H s OUT` needs numpy and scipy.

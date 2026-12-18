@@ -101,16 +101,23 @@ def Coverage : Prop :=
 
 def Multiples (k N a : ℤ) : Marks := (Ioo k (k+3*N)).filter (fun z => a ∣ z)
 
-/-- Any deficit contains one with exactly one more label than marks,
-allowing the ambient marked set to retain unused multiples. -/
-theorem deficit (size : D.card ≤ 16) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N)
+
+/-- Coverage at a label cap using actual window models rather than abstract clashes. -/
+def ModelCoverage (M : ℕ) : Prop :=
+  ∀ n L H : ℕ, n < M → 0 < L → L < H → H < n →
+    ∀ (strict : Bool) (x : ℕ → ℤ) (S : Family), Model x n L H strict S →
+      Search n L H strict (if strict then n else n+1) S → False
+
+theorem deficit_model {M : ℕ} (hM : M ≤ 16) (size : D.card ≤ M) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N)
     (bad : (D.biUnion (Multiples k N)).card < D.card) :
-    ∃ n L H, n ≤ 15 ∧ 0 < L ∧ L < H ∧ H < n ∧
-      ∃ (s : Bool) (S : Family), Search n L H s (if s then n else n+1) S ∧ ¬ Clash n S := by
+    ∃ n L H, n < M ∧ 0 < L ∧ L < H ∧ H < n ∧
+      ∃ (s : Bool) (x : ℕ → ℤ) (S : Family), Model x n L H s S ∧
+        Search n L H s (if s then n else n+1) S := by
   let A := D.biUnion (Multiples k N)
   let n := A.card
   change n < D.card at bad
-  have small : n ≤ 15 := by omega
+  have small : n < M := by omega
+  have cap : n ≤ 15 := by omega
   have inside : A ⊆ Ioo k (k+3*N) := by
     intro z hz
     obtain ⟨a,_,ha⟩ := mem_biUnion.mp hz
@@ -123,10 +130,12 @@ theorem deficit (size : D.card ≤ 16) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N)
       E.card = (if s then n else n+1) ∧ (s = true → N ∉ E) ∧
       (s = true → k+N ∈ A ∧ k+2*N ∈ A) by
     obtain ⟨s,E,d,p,sz,remN,anc⟩ := aux
-    obtain ⟨x,L,H,r⟩ := rankWindow d p inside rfl small (by change n ≤ _; split_ifs at sz <;> omega) remN anc
-    obtain ⟨S,t,u⟩ := r.escape
-    rw [sz] at t
-    exact ⟨n,L,H,small,r.frame.sizes.1,r.frame.sizes.2.1,r.frame.sizes.2.2,s,S,t,u⟩
+    obtain ⟨x,L,H,r⟩ := rankWindow d p inside rfl cap (by change n ≤ _; split_ifs at sz <;> omega) remN anc
+    obtain ⟨S,hcard,m⟩ := r.model
+    have t : Search n L H s (if s then n else n+1) S :=
+      ⟨hcard.trans sz,m.candidate.uniqueL,m.candidate.uniqueR,m.candidate.shape,
+        fun _ _ _ _ _ _ a b => (m.candidate.order _ _ _ (.inl a) _ _ _ (.inl b)).1⟩
+    exact ⟨n,L,H,small,r.frame.sizes.1,r.frame.sizes.2.1,r.frame.sizes.2.2,s,x,S,m,t⟩
   by_cases exc : N ∈ B ∧ N ∣ k
   · have np := (bound N (sub exc.1)).1
     have an : k+N ∈ A ∧ k+2*N ∈ A :=
@@ -141,8 +150,8 @@ theorem deficit (size : D.card ≤ 16) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N)
   · exact ⟨false,B,⟨fun a ha => bound a (sub ha),fun h e => exc ⟨h,e⟩,covers⟩,
       card_pos.mp (by omega),sizeB,by simp,by simp⟩
 
-theorem matching_of_coverage (h : Coverage) (k N : ℤ) (D : Marks)
-    (size : D.card ≤ 16) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N) :
+theorem matching_of_model_coverage {M : ℕ} (hM : M ≤ 16) (h : ModelCoverage M) (k N : ℤ) (D : Marks)
+    (size : D.card ≤ M) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N) :
     ∃ f : D → ℤ, Function.Injective f ∧
       ∀ a : D, k < f a ∧ f a < k+3*N ∧ a.val ∣ f a := by
   let t : D → Marks := fun a => Multiples k N a.val
@@ -158,15 +167,35 @@ theorem matching_of_coverage (h : Coverage) (k N : ℤ) (D : Marks)
     have card : B.card = U.card := card_image_of_injective _ Subtype.val_injective
     by_contra! w
     rw [←eq,←card] at w
-    obtain ⟨n,L,H,hn,lp,lh,hr,s,S,r,c⟩ :=
-      deficit ((card_le_card sub).trans size) (fun a ha => bound a (sub ha)) w
-    exact c (h n L H hn lp lh hr s S r)
+    obtain ⟨n,L,H,hn,lp,lh,hr,s,x,S,m,r⟩ :=
+      deficit_model hM ((card_le_card sub).trans size) (fun a ha => bound a (sub ha)) w
+    exact h n L H hn lp lh hr s x S m r
   obtain ⟨f,inj,hf⟩ := (all_card_le_biUnion_card_iff_existsInjective' t).mp hall
   refine ⟨f,inj,fun a => ?_⟩
   obtain ⟨v,d⟩ := mem_filter.mp (hf a)
   exact ⟨(mem_Ioo.mp v).1,(mem_Ioo.mp v).2,d⟩
 
+
+
+/-- Any deficit contains one with exactly one more label than marks,
+allowing the ambient marked set to retain unused multiples. -/
+theorem deficit (size : D.card ≤ 16) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N)
+    (bad : (D.biUnion (Multiples k N)).card < D.card) :
+    ∃ n L H, n ≤ 15 ∧ 0 < L ∧ L < H ∧ H < n ∧
+      ∃ (s : Bool) (S : Family), Search n L H s (if s then n else n+1) S ∧ ¬ Clash n S := by
+  obtain ⟨n,L,H,hn,lp,lh,hr,s,x,S,m,t⟩ := deficit_model (by decide) size bound bad
+  exact ⟨n,L,H,by omega,lp,lh,hr,s,S,t,m.noClash⟩
+
+theorem matching_of_coverage (h : Coverage) (k N : ℤ) (D : Marks)
+    (size : D.card ≤ 16) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N) :
+    ∃ f : D → ℤ, Function.Injective f ∧
+      ∀ a : D, k < f a ∧ f a < k+3*N ∧ a.val ∣ f a := by
+  exact matching_of_model_coverage (by decide) (fun n L H hn lp lh hr s x S m t =>
+    m.noClash (h n L H (by omega) lp lh hr s S t)) k N D size bound
+
 end PacketSixteen
 #print axioms PacketSixteen.rankWindow
 #print axioms PacketSixteen.deficit
 #print axioms PacketSixteen.matching_of_coverage
+#print axioms PacketSixteen.deficit_model
+#print axioms PacketSixteen.matching_of_model_coverage

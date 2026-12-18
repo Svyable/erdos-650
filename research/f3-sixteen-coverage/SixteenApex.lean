@@ -30,7 +30,11 @@ theorem f3_le (m : ℕ) : Erdos650Three.f3 m ≤ m := by
   exact csSup_le ⟨0, good_zero m⟩ (fun _r hr => good_le hr)
 
 
-theorem good_of_coverage (cover : PacketSixteen.Coverage) {m : ℕ} (hm : m ≤ 16) :
+private theorem good_of_integer_matching {m : ℕ}
+    (matchInt : ∀ (k N : ℤ) (D : Finset ℤ), D.card = m →
+      (∀ a ∈ D, 0 < a ∧ a ≤ N) →
+      ∃ f : D → ℤ, Function.Injective f ∧
+        ∀ a : D, k < f a ∧ f a < k+3*N ∧ a.val ∣ f a) :
     Good m m := by
   classical
   intro N A hA size x hx
@@ -48,7 +52,7 @@ theorem good_of_coverage (cover : PacketSixteen.Coverage) {m : ℕ} (hm : m ≤ 
   have lo : (k : ℝ) ≤ x := Int.floor_le x
   have hi : x < (k : ℝ) + 1 := Int.lt_floor_add_one x
   have kp : 1 ≤ k := Int.le_floor.mpr (by simpa using hx)
-  obtain ⟨f,inj,hf⟩ := PacketSixteen.matching_of_coverage cover k N D (by omega) bd
+  obtain ⟨f,inj,hf⟩ := matchInt k N D ds bd
   let e : Fin m ≃ D := (Fintype.equivFinOfCardEq (show Fintype.card D = m by rw [Fintype.card_coe,ds])).symm
   have pos (i : Fin m) := (bd _ (e i).property).1
   have fp (i : Fin m) : 0 < f (e i) := by have := (hf (e i)).1; omega
@@ -89,6 +93,30 @@ theorem good_of_coverage (cover : PacketSixteen.Coverage) {m : ℕ} (hm : m ≤ 
       exact (hf (e i)).2.2
     exact_mod_cast dvd
 
+theorem good_of_coverage (cover : PacketSixteen.Coverage) {m : ℕ} (hm : m ≤ 16) :
+    Good m m :=
+  good_of_integer_matching (fun k N D ds bd =>
+    PacketSixteen.matching_of_coverage cover k N D (by omega) bd)
+
+theorem good_of_model_coverage {M m : ℕ} (hM : M ≤ 16)
+    (cover : PacketSixteen.ModelCoverage M) (hm : m ≤ M) : Good m m :=
+  good_of_integer_matching (fun k N D ds bd =>
+    PacketSixteen.matching_of_model_coverage hM cover k N D (by omega) bd)
+
+theorem exact_of_model_coverage {M m : ℕ} (hM : M ≤ 16)
+    (cover : PacketSixteen.ModelCoverage M) (hm : m ≤ M) : f3 m = m := by
+  refine le_antisymm (f3_le m) ?_
+  exact le_csSup (show BddAbove {r : ℕ | Good m r} from
+    ⟨m,fun _ hr => good_le hr⟩) (good_of_model_coverage hM cover hm)
+
+theorem first_failure_of_model_coverage (cover : PacketSixteen.ModelCoverage 16) :
+    IsLeast {m : ℕ | f3 m < m} 17 := by
+  refine ⟨f3_seventeen_lt,?_⟩
+  intro m h
+  change f3 m < m at h
+  by_contra! low
+  exact h.ne (exact_of_model_coverage (by decide) cover (by omega))
+
 theorem exact_of_coverage (cover : PacketSixteen.Coverage) {m : ℕ} (hm : m ≤ 16) :
     f3 m = m := by
   refine le_antisymm (f3_le m) ?_
@@ -107,3 +135,6 @@ end SixteenApex
 #print axioms SixteenApex.good_of_coverage
 #print axioms SixteenApex.exact_of_coverage
 #print axioms SixteenApex.first_failure_of_coverage
+#print axioms SixteenApex.good_of_model_coverage
+#print axioms SixteenApex.exact_of_model_coverage
+#print axioms SixteenApex.first_failure_of_model_coverage
