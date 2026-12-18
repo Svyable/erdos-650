@@ -96,3 +96,14 @@ This was a timeout in the 9 s search. A longer frozen-colour search found a
 `e8a564ae7d6a451aa1d40533355c221cf56d7cd4949917baa809d6a4bfcfef94`.
 Reproduce with profile arguments `15 4 9 1` and the same `TABLE_ROWS=24 CH=350 G=4`
 split as above. It is strict, so there is no reflected closure claim.
+
+### Third hard-cap mirror pair
+
+`P15_2_12_0.closed` and its reflected mate `P15_3_13_0.closed` passed
+warning-fatal Lean and standard-only axiom audits. The donor's 1,501-node
+certificate (570 vertices), generated with `F3_FREEZE_COLOUR=1` and profile
+arguments `15 2 12 0`, has SHA-256
+`cfe3c41ca91b7b8f549dfb1de0d9003dab82771ab13ae7d6d16fe8eed9c37fc8`.
+Replay used `TABLE_ROWS=24 CH=350 G=4`; the mate uses
+`refuteLooseMirror (n := 15) (L := 3) (H := 13) (T := 16)` and the
+checked donor, without a second tree.
