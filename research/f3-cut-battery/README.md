@@ -60,8 +60,31 @@ Then `a`'s last point ≤ N is at or before `b`'s, each middle point of `a` is a
 middle point of `b`, consecutive ones are `p` apart in `b`'s list, and `a`'s
 first point > 2N is at or after `b`'s. A family breaking this is cut.
 `DivisibilityCut.lean` proves this index statement in integer arithmetic
-(standard axioms). It is not yet tied to `PacketRules.Model`, whose blocks do
-not carry `c ∣ k + x r`; that bridge is the open step before the tree can use it.
+(standard axioms).
+
+**Tied to the model (`DivisibilityModel.lean`).** `DModel` is `Model` plus one
+fact per block: its step divides `k + x b.i`. `Ranked.dmodel` builds a `DModel`
+from an actual ranked window (one block per label, as `Ranked.model` does) and
+`DModel.model` forgets the extra fact. On model blocks, `div_cut` proves: if the
+step of `c` divides the step of `b`, then `b.i ≤ c.i`, `c.j ≤ b.j` and every
+middle rank of `b` is a middle rank of `c`. `div_cut_two` adds the spacing part:
+if the division is proper and `b` has two middle ranks, they are `c.u` and `c.v`
+and `c` is long. Together they are exactly the index test in `crtClash`.
+
+**A leaf for the kernel-tree checker (`DivToken.lean`).** Built against PR #115's
+`TreeDefs`/`TreeSound` at dd03a99. `divOK P p q mult den ts` takes blocks
+`b = P[p]`, `d = P[q]`, `mult ≥ 2`, `den ≠ 0` and an equality-only row
+combination whose generic value is `-den·(step b − mult·step d)`; it closes the
+leaf when `NestP b d` (the conclusions above) fails. `div_sound` proves it
+against `DModel`. It is not wired into `dfs` yet: that is a new token in
+`TreeDefs.lean`, with `profile_sound` taking a `DModel` (old leaves use
+`DModel.model`). The search's ExactSpan step vectors come from the equality
+rows, so the certificate terms the generator needs already exist there.
+
+The workflow's `model` job compiles these files with `-DwarningAsError=true`
+against the pinned Mathlib and requires standard axioms for `Ranked.dblock`,
+`Ranked.dmodel`, `DModel.model`, `div_cut`, `div_cut_two` and
+`KernelTree.div_sound`.
 
 ### Ownership cut (sound only with a refactor)
 
@@ -81,4 +104,5 @@ not counted as new here.
 
 `bash check.sh` (about 45 s): oracle on 50,000 windows and the controls,
 15-label totals with and without the cut, and the (5,9,0) survivors 3 → 0.
-The workflow also builds `DivisibilityCut.lean` and audits its axioms.
+The workflow also builds `DivisibilityCut.lean`, `DivisibilityModel.lean` and
+`DivToken.lean` and audits their axioms.
