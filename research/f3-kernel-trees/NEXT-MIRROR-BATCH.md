@@ -1,6 +1,6 @@
 # Next mirror batch (Dec 18)
 
-**Generated, not certified:** `P15_3_9_0` emitted a tree with no reported survivor: 125,649 nodes, 578 vertices, 3,329 family records after splitting. The generated JSON hashes to `e705cc5f2235252f08b811e873ae33c7e59a15ee58b6da003442bc1599b4f9fc`. Its mirror would establish `P15_6_12_0`; both remain out of the Lean ledger until a full replay and mirror conclusion pass.
+**Generated, not certified:** `P15_3_9_0` emitted a tree with no reported survivor: 125,649 nodes, 578 vertices, 14,976 family records and 3,329 root tokens after splitting. The generated JSON hashes to `e705cc5f2235252f08b811e873ae33c7e59a15ee58b6da003442bc1599b4f9fc`. Its mirror would establish `P15_6_12_0`; both remain out of the Lean ledger until a full replay and mirror conclusion pass.
 
 Generate on the #120 base `5be9e494adaa4056cde1917cbc2d7c04c82c5d22` or the fixed stack below:
 ```sh
@@ -13,3 +13,7 @@ Pinned Lean 4.33.1 / Mathlib 0df444a checker core built warning-fatal; all 27 pr
 **Repaired generator wall:** the old generator aborts on a real equal-step leaf for `P15_4_10_0`; the old build of `P15_3_10_0` reproduced the same exception. [Draft #121](https://github.com/Svyable/erdos-650/pull/121), exact-recovery patch `1375f228d90156def65c3cc250c08e528d607982`, adds rational elimination only when the quick numerical guess cannot be checked. It exactly recovered the first real failing leaf, and `python3 -O research/f3-kernel-trees/check-gap.py` passed 2,052 checks at `3f294158a6c1eb4943896b130447fd9c56b6b06a`. This changes the generator only, never what Lean accepts.
 
 Replays are local and still running at this checkpoint. Keep `P15_4_9_0` active and route each finished tree straight to replay. Do not increment the closure count for a generated artifact, a table-only pass, or a mirrored strict profile.
+
+## Focused replay update
+
+The single giant numeral for the packed family table was the load bottleneck. In draft #121, `35475f1f77356f57368599ec8e0dc0b8b656672a` emits a balanced tree of exact hexadecimal chunks with `Nat.shiftLeft` and addition for masks over one million bits. On the real `P15_3_9_0` table, `FamilyData.lean` compiled in 8.94 s. After applying #119's family splitter (128 rows), the first shard passed, and flipping the lowest bit of `F` caused Lean to reject the first shard. No checker predicate changed. Use both fixes in subsequent rebuilds; whole-profile verification is still in progress. The second generated tree, `P15_4_9_0`, has 228,129 nodes and 11,139 family records; all its adjacency table pieces checked but it also hit the large numeral load. Prioritize completing the first profile and its mirror before scaling search.
