@@ -1,14 +1,15 @@
 # Grok divide-and-conquer slice: full 14-mark layer (`n = 14`, 37 profiles)
 
-**Status:** IN PROGRESS — **31 / 37 Lean-closed** (4 more generated/mirrored entering replay; final 2 generating with `F3_KEY_COVER=1`)  
+**Status:** IN PROGRESS — **34 / 37 Lean-closed**, **37 / 37 generated (0 survivors)**; replaying final 3 at `jobs=3` (`P14_4_10_0` → `P14_4_11_1` → `P14_4_10_1`), then sealing `Rank14.lean` (`KernelBridge.ClosesRank 14`).  
 **Branch:** `research/f3-n14-closure-grok` (built on `#119` `4fd64ec` + `#118` `543db45` Base sharding + `#121` exact-gap `c47a50c`, hex-chunk `4df2616`, mixed-key cover `1a4d036`)  
 **Toolchain:** Lean `v4.33.1`, Mathlib `0df444a360eaa60ab8c11dca51a86af692955474`, `-DwarningAsError=true`, unchanged `TreeSound.lean` / `KernelBridge.lean`, standard axioms only (`propext`, `Classical.choice`, `Quot.sound`).
 
 ## Verified Batches
 - **Batch 1 (20 fast profiles, `< 15k` nodes):** `TABLE_ROWS=24 CH=500 G=4 F3_JOBS=4` (+ `family-split.py --rows 128` on `P14_3_12_1`), Lean wall `393.8s`, peak RSS `2.61 GiB`, `AXIOM_AUDIT_PASS`.
 - **Batch 2 (5 larger profiles + `P14_5_11_0` mirror = 26/37):** `TABLE_ROWS=24 CH=350 G=4 F3_JOBS=4` + `family-split.py --rows 128`, Lean wall `436.3s`, `AXIOM_AUDIT_PASS`.
-- **Batch 3 (`P14_4_9_0` + `P14_5_10_0` mirror + `P14_3_11_0` = 29/37):** `TABLE_ROWS=24 CH=350 G=4 F3_JOBS=4` + `family-split.py --rows 128`, peak RSS `3.48 GiB`, `AXIOM_AUDIT_PASS 34 required, 66 audited, standard axioms only`.
-- **Batch 4 (`P14_3_11_1` + `P14_5_11_1` = 31/37):** `TABLE_ROWS=24 CH=350 G=4 F3_JOBS=4` + `family-split.py --rows 128`, Lean wall `591.8s`, peak RSS `3.26 GiB`, `AXIOM_AUDIT_PASS`, standard axioms only.
+- **Batch 3 (`P14_4_9_0` + `P14_5_10_0` mirror + `P14_3_11_0` = 29/37):** `TABLE_ROWS=24 CH=350 G=4 F3_JOBS=4` + `family-split.py --rows 128`, peak RSS `3.48 GiB`, `AXIOM_AUDIT_PASS`.
+- **Batch 4 (`P14_3_11_1` + `P14_5_11_1` = 31/37):** `TABLE_ROWS=24 CH=350 G=4 F3_JOBS=4` + `family-split.py --rows 128`, Lean wall `591.8s`, peak RSS `3.26 GiB`, `AXIOM_AUDIT_PASS`.
+- **Batch 5 (`P14_3_10_0` + `P14_4_11_0` mirror + `P14_3_10_1` = 34/37):** `TABLE_ROWS=24 CH=350 G=4 F3_JOBS=3` + `family-split.py --rows 128`, `AXIOM_AUDIT_PASS 39 required, 71 audited, standard axioms only`.
 
 ## `n = 14` Ledger (37 profiles)
 
@@ -26,10 +27,10 @@
 | `P14_6_9_0` | `14 6 9 0` | **LEAN_PASS** | 31 | 0.52 | batch-1 (20) | ≤3.48 GiB | `0776660505247051…` |
 | `P14_2_10_0` | `14 2 10 0` | **LEAN_PASS** | 617 | 1.40 | batch-1 (20) | ≤3.48 GiB | `edf1a4448baab8b1…` |
 | `P14_2_10_1` | `14 2 10 1` | **LEAN_PASS** | 665 | 1.52 | batch-1 (20) | ≤3.48 GiB | `e928151c7de3d4c3…` |
-| `P14_3_10_0` | `14 3 10 0` | generated (in replay) | 199101 | 269.05 | — | — | `35d6cb939760898a…` |
-| `P14_3_10_1` | `14 3 10 1` | generated (in replay) | 196127 | 274.24 | — | — | `9beda49140277cbb…` |
-| `P14_4_10_0` | `14 4 10 0` | generating (`F3_KEY_COVER=1`, 30m pass) | — | — | — | — | — |
-| `P14_4_10_1` | `14 4 10 1` | generated (in replay) | 335927 | 514.64 | — | — | `7938323f3b57ad5c…` |
+| `P14_3_10_0` | `14 3 10 0` | **LEAN_PASS** | 199101 | 269.05 | batch-5 (3) | ≤3.48 GiB | `35d6cb939760898a…` |
+| `P14_3_10_1` | `14 3 10 1` | **LEAN_PASS** | 196127 | 274.24 | batch-5 (3) | ≤3.48 GiB | `9beda49140277cbb…` |
+| `P14_4_10_0` | `14 4 10 0` | generated (replaying @ jobs=3) | 502687 | 938.24 | — | — | `49d2e925bf6a4ad4…` |
+| `P14_4_10_1` | `14 4 10 1` | generated (queued @ jobs=3) | 335927 | 514.64 | — | — | `7938323f3b57ad5c…` |
 | `P14_5_10_0` | `14 5 10 0` | **LEAN_PASS (mirror of `P14_4_9_0`)** | — | — | <2s | ≤3.48 GiB | mirror via `refuteLooseMirror` |
 | `P14_5_10_1` | `14 5 10 1` | **LEAN_PASS** | 49285 | 72.51 | batch-2 (5) | ≤3.48 GiB | `a5806ba0793cb319…` |
 | `P14_6_10_0` | `14 6 10 0` | **LEAN_PASS** | 1991 | 3.02 | batch-1 (20) | ≤3.48 GiB | `3ce1bfc31f0f51ba…` |
@@ -38,8 +39,8 @@
 | `P14_2_11_1` | `14 2 11 1` | **LEAN_PASS** | 1079 | 2.02 | batch-1 (20) | ≤3.48 GiB | `a82ef20647d0b74a…` |
 | `P14_3_11_0` | `14 3 11 0` | **LEAN_PASS** | 114821 | 158.32 | batch-3 (3) | ≤3.48 GiB | `f11150961e456984…` |
 | `P14_3_11_1` | `14 3 11 1` | **LEAN_PASS** | 162055 | 230.70 | batch-4 (2) | ≤3.48 GiB | `426ee55103cfd525…` |
-| `P14_4_11_0` | `14 4 11 0` | mirror of `P14_3_10_0` (in replay) | — | — | — | — | — |
-| `P14_4_11_1` | `14 4 11 1` | generating (`F3_KEY_COVER=1`, 30m pass) | — | — | — | — | — |
+| `P14_4_11_0` | `14 4 11 0` | **LEAN_PASS (mirror of `P14_3_10_0`)** | — | — | <2s | ≤3.48 GiB | mirror via `refuteLooseMirror` |
+| `P14_4_11_1` | `14 4 11 1` | generated (queued @ jobs=3) | 443017 | 846.97 | — | — | `412ebb468256db0b…` |
 | `P14_5_11_0` | `14 5 11 0` | **LEAN_PASS (mirror of `P14_3_9_0`)** | — | — | <2s | ≤3.48 GiB | mirror via `refuteLooseMirror` |
 | `P14_5_11_1` | `14 5 11 1` | **LEAN_PASS** | 168785 | 251.90 | batch-4 (2) | ≤3.48 GiB | `90658ae06ddccb9c…` |
 | `P14_6_11_0` | `14 6 11 0` | **LEAN_PASS** | 3309 | 4.99 | batch-1 (20) | ≤3.48 GiB | `59431d7f73f06670…` |
