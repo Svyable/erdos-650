@@ -19,6 +19,12 @@ else
   cp "$root"/research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure}.lean \
      "$here"/{TreeDefs,TreeSound}.lean "$w/"
 fi
+if [ -n "${F3_CLOSE:-}" ]; then
+  # the bridge from profile coverage to f3 and its pinned dependencies
+  cp "$root"/research/f3-sixteen-coverage/{PacketWindow,SixteenApex}.lean \
+     "$root"/research/f3-crt-counterexample/{PinnedDefinitions,ThreePools,ApexAdapter,GadgetCRT,FinalGadgets}.lean \
+     "$here"/KernelBridge.lean "$w/"
+fi
 base_only=
 if [ "${1:-}" = "--base" ]; then base_only=1; set --
 elif [ $# -eq 0 ]; then set -- "$here"/samples/*.json "$here"/samples/n10/*.json; fi
@@ -56,7 +62,17 @@ if [ -n "${F3_COVERAGE:-}" ]; then
   python3 -I "$here/coverage.py" "$w" $profiles
   compile Coverage
 fi
+closed=
+if [ -n "${F3_CLOSE:-}" ]; then
+  # f3 m = m for every m <= F3_NMAX + 1, from the coverage theorem
+  for m in PacketWindow GadgetCRT ThreePools PinnedDefinitions ApexAdapter FinalGadgets SixteenApex KernelBridge; do
+    compile "$m"
+  done
+  closed=$(python3 -I "$here/closure.py" "$w")
+  compile Closure
+fi
 want="KernelTree.dfs_sound KernelTree.profile_sound KernelTree.search_le_left KernelTree.search_le_right"
 for p in $profiles; do want="$want $p.closed"; done
 [ -f Coverage.log ] && want="$want KernelCoverage.kernel_coverage"
+want="$want $closed"
 python3 -I "$here/audit.py" "$w" $want

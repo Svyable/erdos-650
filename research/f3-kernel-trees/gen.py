@@ -32,16 +32,6 @@ def compat(p,q):
         for b in (q[0:3],q[3:6]):
             if not ordered(a,b) or not ordered(b,a): return False
     return True
-adj=[0]*V; kal=[0]*V; kar=[0]*V
-for x in range(V):
-    for y in range(x+1,V):
-        if compat(B[x],B[y]):
-            adj[x]|=1<<y; kal[x]|=1<<lid[(B[y][0],B[y][1])]; kar[x]|=1<<rid[(B[y][4],B[y][5])]
-lmask=[0]*V; rmask=[0]*V
-for x in range(V):
-    for y in range(V):
-        if B[x][0:2]==B[y][0:2]: lmask[x]|=1<<y
-        if B[x][4:6]==B[y][4:6]: rmask[x]|=1<<y
 # ---- rows: (kind, form dict, c, iseq)
 NV=n+1
 def frame_rows():
@@ -162,10 +152,28 @@ def rid_of(kind,lp):
 def zig(l): return 2*l if l>=0 else -2*l-1
 st=Counter(); toks=[]; maxmult=[0]
 def popc(x): return bin(x).count('1')
-def visit(P,C,KL,KR,fresh):
+# symmetric compatibility, the colouring order (by degree), and key masks
+sadj=[0]*V
+for x in range(V):
+    for y in range(V):
+        if x!=y and compat(B[x],B[y]): sadj[x]|=1<<y
+ORD=sorted(range(V),key=lambda x:-popc(sadj[x]))
+LKM=[0]*len(keys); RKM=[0]*len(rkeys)
+for x in range(V): LKM[lid[(B[x][0],B[x][1])]]|=1<<x; RKM[rid[(B[x][4],B[x][5])]]|=1<<x
+def colour(C):
+    """Greedy colouring of the live candidates in degree order: independent classes."""
+    nb=[]; mem=[]
+    for v in ORD:
+        if not C>>v&1: continue
+        for i in range(len(nb)):
+            if not nb[i]>>v&1: nb[i]|=sadj[v]; mem[i].append(v); break
+        else: nb.append(sadj[v]); mem.append([v])
+    return mem
+def visit(P,C,fresh):
     st['nodes']+=1
-    if len(P)+popc(KL)<T: toks.extend([1,popc(KL)]+[keys[b][0]*64+keys[b][1] for b in range(len(keys)) if KL>>b&1]); st['count']+=1; return
-    if len(P)+popc(KR)<T: toks.extend([2,popc(KR)]+[rkeys[b][0]*64+rkeys[b][1] for b in range(len(rkeys)) if KR>>b&1]); st['count']+=1; return
+    KL=[b for b in range(len(keys)) if C&LKM[b]]; KR=[b for b in range(len(rkeys)) if C&RKM[b]]
+    if len(P)+len(KL)<T: toks.extend([1,len(KL)]+[keys[b][0]*64+keys[b][1] for b in KL]); st['count']+=1; return
+    if len(P)+len(KR)<T: toks.extend([2,len(KR)]+[rkeys[b][0]*64+rkeys[b][1] for b in KR]); st['count']+=1; return
     if fresh and len(P)>=2:
         R=rows_of(P)
         f=farkas(R)
@@ -177,18 +185,20 @@ def visit(P,C,KL,KR,fresh):
             p,q,den,full=g
             tl=[(rid_of(R[k][0],len(P)),full[k]) for k in range(len(R)) if full[k]]; toks.extend([4,len(P)-1-p,len(P)-1-q,den,len(tl)]+[z for r,l in tl for z in (r,zig(l))])
             maxmult[0]=max(maxmult[0],den,max(abs(z) for z in full)); st['gap']+=1; return
-    if C==0 and len(P)<T:
-        toks.append(6); st['empty']+=1; return
-    if len(P)==T or C==0:
+    if C==0:
+        if len(P)<T: toks.append(6); st['empty']+=1; return
         print("SURVIVOR",[B[c] for c in P],flush=True); st['surv']+=1; toks.append(99); return
-    toks.append(0); st['branch']+=1
-    v=(C&-C).bit_length()-1
-    visit(P+[v], C&adj[v], KL&kal[v], KR&kar[v], True)
-    C2=C&~(1<<v); KL2=KL; KR2=KR
-    if C2&lmask[v]==0: KL2&=~(1<<lid[(B[v][0],B[v][1])])
-    if C2&rmask[v]==0: KR2&=~(1<<rid[(B[v][4],B[v][5])])
-    visit(P, C2, KL2, KR2, False)
-visit([], (1<<V)-1, (1<<len(keys))-1, (1<<len(rkeys))-1, False)
+    cls=colour(C)
+    if len(P)+len(cls)<T:
+        toks.extend([7,len(cls)]+[z for cl in cls for z in [len(cl)]+cl]); st['colour']+=1; return
+    if len(P)==T:
+        print("SURVIVOR",[B[c] for c in P],flush=True); st['surv']+=1; toks.append(99); return
+    # branch on the last vertex of the last colour class: with it, then without it
+    v=cls[-1][-1]
+    toks.extend([0,v]); st['branch']+=1
+    visit(P+[v], C&sadj[v], True)
+    visit(P, C&~(1<<v), False)
+visit([], (1<<V)-1, False)
 print(n,L,H,al,"V",V,dict(st),"maxmult",maxmult[0],flush=True)
 if OUT:
     json.dump({'n':n,'L':L,'H':H,'s':al,'keys':keys,'toks':toks},open(OUT,'w'))
