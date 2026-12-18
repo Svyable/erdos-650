@@ -19,6 +19,9 @@ else
   cp "$root"/research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure}.lean \
      "$here"/{TreeDefs,TreeSound}.lean "$w/"
 fi
+if [ -n "${F3_MIRROR:-}" ]; then
+  cp "$root"/research/f3-sixteen-coverage/PacketMirror.lean "$w/"
+fi
 if [ -n "${F3_CLOSE:-}" ]; then
   # the bridge from profile coverage to f3 and its pinned dependencies
   cp "$root"/research/f3-sixteen-coverage/{PacketWindow,SixteenApex}.lean \
@@ -49,7 +52,11 @@ for m in WindowBudget PacketRanks PacketRules PacketClosure TreeDefs TreeSound; 
 jobs=${F3_JOBS:-2}
 profiles=$(for f in "$@"; do b=$(basename "$f" .json); echo "P${b#p_}"; done)
 if [ -n "$profiles" ]; then
-  # Base files first (vertex tables), then Subs, then all Q and Root pieces, then All.
+  # TableData and TableRows shards first (when sharded), then Base, Subs, Q/Root pieces, and All.
+  for p in $profiles; do grep -E '/TableData$' "$p/modules.txt" || true; done | \
+    xargs -r -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
+  for p in $profiles; do grep -E '/TableRows[0-9]+$' "$p/modules.txt" || true; done | \
+    xargs -r -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
   for stage in Base Subs; do
     printf '%s\n' $profiles | sed "s|\$|/$stage|" | xargs -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
   done
@@ -58,6 +65,7 @@ if [ -n "$profiles" ]; then
   printf '%s\n' $profiles | sed 's|$|/All|' | xargs -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
 fi
 if [ -n "${F3_COVERAGE:-}" ]; then
+  if [ -n "${F3_MIRROR:-}" ]; then compile PacketMirror; fi
   # The coverage theorem names every nontrivial profile; a missing tree is a Lean error.
   python3 -I "$here/coverage.py" "$w" $profiles
   compile Coverage

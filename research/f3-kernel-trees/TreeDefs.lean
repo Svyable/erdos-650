@@ -384,6 +384,48 @@ def famOK (A W F : Nat) : Nat → List (List Nat) → Bool
 def famsOK (A W F nf : Nat) (fams : List (List Nat)) : Bool :=
   Nat.ble nf fams.length && famOK A W F 0 fams
 
+/-- Check just the first `len` rows starting at index `k`, each against its entire later suffix. -/
+def tablePrefixOK (k : Nat) : Nat → List Vtx → Bool
+  | 0, _ => true
+  | _ + 1, [] => true
+  | len + 1, y :: ys => rowOK y k (k+1) ys && tablePrefixOK (k+1) len ys
+
+theorem tableOK_of_prefix_drop (k len : Nat) (vs : List Vtx)
+    (hp : tablePrefixOK k len vs = true)
+    (hs : tableOK (k+len) (vs.drop len) = true) : tableOK k vs = true := by
+  induction len generalizing k vs with
+  | zero =>
+    simp only [Nat.add_zero, List.drop_zero] at hs
+    exact hs
+  | succ n ih =>
+    cases vs with
+    | nil => rfl
+    | cons y ys =>
+      have h := Bool.and_eq_true_iff.mp hp
+      rw [List.drop_succ_cons, Nat.add_succ, ← Nat.succ_add] at hs
+      exact Bool.and_eq_true_iff.mpr ⟨h.1, ih (k+1) ys h.2 hs⟩
+
+/-- Check just the first `len` entries of `adjsOK` starting at index `k`. -/
+def adjsPrefixOK (A W k : Nat) : Nat → List Vtx → Bool
+  | 0, _ => true
+  | _ + 1, [] => true
+  | len + 1, y :: ys => Nat.beq (adjOf A W k) y.adj && adjsPrefixOK A W (k+1) len ys
+
+theorem adjsOK_of_prefix_drop (A W k len : Nat) (vs : List Vtx)
+    (hp : adjsPrefixOK A W k len vs = true)
+    (hs : adjsOK A W (k+len) (vs.drop len) = true) : adjsOK A W k vs = true := by
+  induction len generalizing k vs with
+  | zero =>
+    simp only [Nat.add_zero, List.drop_zero] at hs
+    exact hs
+  | succ n ih =>
+    cases vs with
+    | nil => rfl
+    | cons y ys =>
+      have h := Bool.and_eq_true_iff.mp hp
+      rw [List.drop_succ_cons, Nat.add_succ, ← Nat.succ_add] at hs
+      exact Bool.and_eq_true_iff.mpr ⟨h.1, ih (k+1) ys h.2 hs⟩
+
 def vtxsOK (p : Prof) (keys : List (Nat × Nat)) (vs : List Vtx) (vt : VT) : Bool :=
   keysComplete p keys && blocksEq vs (blocksOf p keys) && tableOK 0 vs &&
   (List.range vs.length).all fun i => decide (vt.get i = vs[i]?)
@@ -397,5 +439,19 @@ def pieceOK (p : Prof) (vs : List Vtx) (vt : VT) (A W F nf : Nat) (subs : List S
   match subs[j]? with
   | some st => (dfs p vs vt A W F nf (subs.take j) (vs.length + 1) st.P st.C (decode data)).isSome
   | none => false
+
+
+theorem vtxsOK_of_parts {p : Prof} {keys : List (Nat × Nat)} {vs : List Vtx} {vt : VT}
+    (hk : (keysComplete p keys && blocksEq vs (blocksOf p keys)) = true)
+    (ht : tableOK 0 vs = true)
+    (hvt : ((List.range vs.length).all fun i => decide (vt.get i = vs[i]?)) = true) :
+    vtxsOK p keys vs vt = true := by
+  unfold vtxsOK
+  rw [hk, ht, hvt]
+  rfl
+
+#print axioms tableOK_of_prefix_drop
+#print axioms adjsOK_of_prefix_drop
+#print axioms vtxsOK_of_parts
 
 end KernelTree
