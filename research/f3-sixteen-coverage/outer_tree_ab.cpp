@@ -1,5 +1,5 @@
-// Paired search measurement derived from f3-threshold17-certificate/gap15full.cpp.
-// --outer alone changes the pair filter. This replay is outside the Lean kernel.
+// Exploratory enumeration for Window16.Coverage. C++17, libstdc++.
+// An external replay, outside the Lean kernel. No stored leaf lists or LP.
 #include <algorithm>
 #include <array>
 #include <bitset>
@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include <set>
 
 namespace {
 constexpr int ranks = 15, gaps = ranks*(ranks-1)/2, capacity = 1500;
@@ -134,7 +135,38 @@ struct Pattern{
  }
 };
 
-bool outer=false;
+bool outer=false, count_supports=false;
+std::set<std::string> raw_conflicts, normalized_conflicts, reduced_conflicts;
+long long closure_nodes=0, color_nodes=0, color_pages=0;
+std::array<long long,17> support_hist{};
+std::string key(const Block *v,int n,bool compact){
+ bool used[ranks]={}; int id[ranks], c=0;
+ for(int k=0;k<n;k++)for(auto [a,b,d]:{v[k].a,v[k].b})used[a]=used[b]=used[d]=true;
+ for(int j=0;j<ranks;j++)id[j]=compact? (used[j]?c++:-1):j;
+ std::vector<std::string> rows;
+ for(int k=0;k<n;k++){
+  std::string s;
+  for(auto [a,b,d]:{v[k].a,v[k].b})for(int x:{a,b,d})s+=char('A'+id[x]);
+  rows.push_back(s);
+ }
+ std::sort(rows.begin(),rows.end());
+ std::string out;
+ for(auto &s:rows)out+=s;
+ return out;
+}
+void log_conflict(Closure &c, const Block *v,int n){
+ if (!count_supports) return;
+ ++closure_nodes;
+ raw_conflicts.insert(key(v,n,false));normalized_conflicts.insert(key(v,n,true));
+ Block w[ranks+1];std::copy_n(v,n,w);
+ for(int i=n-1;i>=0;--i){
+  auto saved=w[i];
+  std::move(w+i+1,w+n,w+i);
+  if(c.check(w,n-1)!=Closure::unresolved) --n;
+  else {std::move_backward(w+i,w+n-1,w+n);w[i]=saved;}
+ }
+ ++support_hist[n]; reduced_conflicts.insert(key(w,n,true));
+}
 bool extendedCompatible(const Pattern&a,const Pattern&b){
     for(const auto& ca:a.cand)for(const auto& cb:b.cand)if(fits(ca,cb))return true;
     return false;
@@ -187,6 +219,7 @@ struct Search {
         if (depth == target) {
             auto result = closure.check(chosen,depth);
             ++totals[result];
+            if(result!=Closure::unresolved) log_conflict(closure,chosen,depth);
             if (result == Closure::unresolved) {
                 for (int k=0; k<depth; ++k) {
                     for (auto [i,t,j] : {chosen[k].a,chosen[k].b})
@@ -213,11 +246,11 @@ struct Search {
                 order[size++] = i;
             }
         }
-        if (size==0 || depth+color[size-1]<target) return;
-        if (depth>=4 && closure.check(chosen,depth)!=Closure::unresolved) return;
+        if (size==0 || depth+color[size-1]<target) {++color_nodes;return;}
+        if (depth>=4 && closure.check(chosen,depth)!=Closure::unresolved) {log_conflict(closure,chosen,depth);return;}
         while (size>0) {
             --size;
-            if (depth+color[size]<target) return;
+            if (depth+color[size]<target) {++color_pages;return;}
             // Branch by the last vertex in the remaining prefix.
             int i = order[size];
             chosen[depth] = blocks[i];
@@ -246,6 +279,7 @@ int main(int argc, char **argv) {
         std::string arg(argv[i]);
         if (arg == "--reverse") reverse = true;
         else if (arg == "--outer") outer=true;
+        else if (arg == "--supports") count_supports=true;
         else if (arg == "--14") lo = hi = 14;
         else if (arg == "--15") lo = hi = 15;
         else if (arg == "--controls") { controls(); return 0; }
@@ -267,5 +301,11 @@ int main(int argc, char **argv) {
     std::cout << "profiles=" << profiles << " nested=" << sums[0]
               << " collisions=" << sums[1] << " unresolved=" << sums[2] << '\n';
     const int expected = (lo <= 14 && 14 <= hi ? 37 : 0) + (lo <= 15 && 15 <= hi ? 48 : 0);
+if (count_supports) {
+ std::cerr<<"cuts "<<closure_nodes<<" raw "<<raw_conflicts.size()<<" normalized "<<normalized_conflicts.size()<<" minimized "<<reduced_conflicts.size()
+ <<" color_terminations "<<color_nodes<<" color_prefixes "<<color_pages<<'\n';
+ for(int i=0;i<17;i++)if(support_hist[i])std::cerr<<i<<":"<<support_hist[i]<<" ";
+ std::cerr<<'\n';
+ }
     return profiles == expected && sums[2] == 0 ? 0 : 1;
 }

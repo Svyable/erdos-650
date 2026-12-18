@@ -110,3 +110,20 @@ The last column is visited nodes. Across all 37 eligible profiles:
 All four runs found zero unresolved leaves. Reversal changes the tree,
 not the problem. The search benchmark does not include the shared
 triangle cut and does not discharge the Lean coverage obligation.
+
+### Arithmetic supports, not whole-tree nodes
+
+Run `./outer_tree_ab --outer --14 --supports` for the forward 15-label replay.
+Of the 1,046,004 visits, arithmetic closure cut 342,438 (including the one
+terminal leaf). There were 306,894 distinct original rank tuples, 235,708
+after dense order renumbering, and **9,497** after greedy row deletion followed
+by dense order renumbering. Deletion rechecks the contradiction after every
+step; the remaining support need not be globally minimum. 255,346 of the
+342,438 cuts use three or four rows after deletion.
+
+`Model.reject_shadow` in `RankShadows.lean` transports a refutation using
+row equations, strict coordinate order, and distinct step lengths across any
+order-preserving rank embedding. The C++ counts are not Lean proofs of the
+individual motifs. The color-only work is separate (236,327 terminal color
+returns and 467,238 parent-prefix color returns in this replay); neither
+these counts nor the arithmetic supports establish tree coverage.
