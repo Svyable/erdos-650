@@ -1,0 +1,211 @@
+name: Kernel tree fan-out (manual only)
+# Manual only. `shards: all` is refused while shards.json has "enabled": false,
+# which stays false until the Lean colouring bound is proved and timed.
+# A subset of shards (or explicit profiles) can be run for benchmarks.
+# Coverage is decided only by the final Lean build of Coverage.lean, which names
+# every nontrivial profile; green shard jobs alone prove nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      shards:
+        description: "Shard ids from research/f3-kernel-trees/shards.json, comma separated, or 'all'"
+        required: false
+        default: ''
+      profiles:
+        description: "Benchmark profiles as n_L_H_s, comma separated (one job); ignored when shards is set"
+        required: false
+        default: ''
+permissions:
+  contents: read
+env:
+  PIN: leanprover/lean4:v4.33.1
+  MATHLIB_REV: 0df444a360eaa60ab8c11dca51a86af692955474
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      full: ${{ steps.plan.outputs.full }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          SHARDS: ${{ inputs.shards }}
+          PROFILES: ${{ inputs.profiles }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys
+          d = json.load(open('research/f3-kernel-trees/shards.json'))
+          ids = [s.strip() for s in os.environ['SHARDS'].split(',') if s.strip()]
+          prof = [p.strip() for p in os.environ['PROFILES'].split(',') if p.strip()]
+          full = ids == ['all']
+          if full and not d['enabled']:
+              sys.exit('full run is off: shards.json has "enabled": false until the colouring bound is proved and timed')
+          if full:
+              jobs = [{'id': s['id'], 'profiles': ' '.join('_'.join(map(str, t)) for t in s['profiles'])} for s in d['shards']]
+          elif ids:
+              by = {s['id']: s for s in d['shards']}
+              bad = [i for i in ids if i not in by]
+              if bad: sys.exit(f'unknown shards {bad}')
+              jobs = [{'id': i, 'profiles': ' '.join('_'.join(map(str, t)) for t in by[i]['profiles'])} for i in ids]
+          elif prof:
+              if not all(re.fullmatch(r'\d+_\d+_\d+_[01]', p) for p in prof): sys.exit('profiles must look like 15_5_9_1')
+              jobs = [{'id': 'bench', 'profiles': ' '.join(prof)}]
+          else:
+              sys.exit('give shards or profiles')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write('matrix=' + json.dumps({'include': jobs}) + '\n')
+              f.write('full=' + ('true' if full else 'false') + '\n')
+          PY
+
+  base:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$PIN"
+      - name: Fetch pinned imports
+        working-directory: mathlib-pinned
+        run: |
+          mapfile -t deps < <(awk '/^(public )?import Mathlib\./ {print $NF}' ../research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure}.lean ../research/f3-kernel-trees/*.lean | sort -u)
+          lake exe cache get "${deps[@]}"
+      - name: Build checker and soundness
+        shell: bash
+        run: |
+          set -euo pipefail
+          # no token files: builds and audits only the checker modules
+          F3_MATHLIB="$PWD/mathlib-pinned" F3_WORK="$RUNNER_TEMP/base" \
+            research/f3-kernel-trees/check.sh --base
+      - uses: actions/upload-artifact@v4
+        with:
+          name: base
+          path: |
+            ${{ runner.temp }}/base/*.lean
+            ${{ runner.temp }}/base/*.olean
+            ${{ runner.temp }}/base/*.log
+          retention-days: 7
+
+  shard:
+    needs: [plan, base]
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$PIN"
+      - name: Fetch pinned imports
+        working-directory: mathlib-pinned
+        run: |
+          mapfile -t deps < <(awk '/^(public )?import Mathlib\./ {print $NF}' ../research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure}.lean ../research/f3-kernel-trees/*.lean | sort -u)
+          lake exe cache get "${deps[@]}"
+      - uses: actions/download-artifact@v4
+        with:
+          name: base
+          path: ${{ runner.temp }}/basedl
+      - name: Generate and check trees for ${{ matrix.id }}
+        shell: bash
+        env:
+          PROFILES: ${{ matrix.profiles }}
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet numpy scipy
+          tok="$RUNNER_TEMP/tok"; mkdir -p "$tok"
+          for p in $PROFILES; do
+            IFS=_ read -r n L H s <<< "$p"
+            t0=$(date +%s)
+            python3 -I research/f3-kernel-trees/gen.py "$n" "$L" "$H" "$s" "$tok/p_$p.json" | tail -1
+            echo "gen $p $(( $(date +%s) - t0 ))s"
+          done
+          F3_MATHLIB="$PWD/mathlib-pinned" F3_BASE="$RUNNER_TEMP/basedl" F3_WORK="$RUNNER_TEMP/w" F3_JOBS=4 \
+            research/f3-kernel-trees/check.sh "$tok"/p_*.json | tee "$RUNNER_TEMP/w-timing.txt"
+          mkdir -p "$RUNNER_TEMP/out"
+          for p in $PROFILES; do cp -r "$RUNNER_TEMP/w/P$p" "$RUNNER_TEMP/out/"; done
+          cp "$RUNNER_TEMP/w-timing.txt" "$RUNNER_TEMP/out/timing-${{ matrix.id }}.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shard-${{ matrix.id }}
+          path: ${{ runner.temp }}/out
+          retention-days: 7
+
+  coverage:
+    needs: [plan, base, shard]
+    if: needs.plan.outputs.full == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$PIN"
+      - name: Fetch pinned imports
+        working-directory: mathlib-pinned
+        run: |
+          mapfile -t deps < <(awk '/^(public )?import Mathlib\./ {print $NF}' ../research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure}.lean ../research/f3-kernel-trees/*.lean | sort -u)
+          lake exe cache get "${deps[@]}"
+      - uses: actions/download-artifact@v4
+        with:
+          name: base
+          path: ${{ runner.temp }}/w
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shard-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/w
+      - name: Lean coverage theorem over every required profile
+        shell: bash
+        run: |
+          set -euo pipefail
+          here="$PWD/research/f3-kernel-trees"
+          m="$PWD/mathlib-pinned"
+          w="$RUNNER_TEMP/w"; cd "$w"
+          export LEAN_PATH="$w:$m/.lake/build/lib/lean"
+          for d in "$m"/.lake/packages/*/.lake/build/lib/lean; do export LEAN_PATH="$LEAN_PATH:$d"; done
+          built=$(ls -d P*/ | tr -d /)
+          python3 -I "$here/coverage.py" "$w" $built
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' Coverage.lean; then exit 1; fi
+          elan run "$PIN" lean -DwarningAsError=true -o Coverage.olean Coverage.lean | tee Coverage.log
+          want="KernelTree.profile_sound KernelCoverage.kernel_coverage"
+          for p in $(python3 -I "$here/coverage.py" --required | tr ' ' _); do want="$want P$p.closed"; done
+          python3 -I "$here/audit.py" "$w" $want

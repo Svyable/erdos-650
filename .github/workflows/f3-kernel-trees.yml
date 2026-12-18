@@ -1,0 +1,48 @@
+name: Kernel tree checker, soundness, and sample coverage
+on:
+  pull_request:
+    paths:
+      - 'research/f3-kernel-trees/**'
+      - 'research/f3-sixteen-coverage/WindowBudget.lean'
+      - 'research/f3-sixteen-coverage/PacketRanks.lean'
+      - 'research/f3-sixteen-coverage/PacketRules.lean'
+      - 'research/f3-sixteen-coverage/PacketClosure.lean'
+      - '.github/workflows/f3-kernel-trees.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+      - name: Fetch pinned imports
+        working-directory: mathlib-pinned
+        run: |
+          mapfile -t deps < <(awk '/^(public )?import Mathlib\./ {print $NF}' ../research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure}.lean ../research/f3-kernel-trees/*.lean | sort -u)
+          lake exe cache get "${deps[@]}"
+      - name: Build checker, soundness, sample trees, and coverage of every profile up to eleven labels
+        shell: bash
+        run: |
+          set -euo pipefail
+          F3_MATHLIB="$PWD/mathlib-pinned" F3_COVERAGE=1 F3_NMAX=10 F3_JOBS=4 \
+            research/f3-kernel-trees/check.sh
