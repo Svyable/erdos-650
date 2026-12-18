@@ -76,3 +76,14 @@ independently of the loose mirror pair. No reflection is used. Reproduce:
 `F3_FREEZE_COLOUR=1 python3 gen.py 15 5 9 1 /path/to/p_15_5_9_1.json`.
 The certificate has 375 nodes (350 vertices), SHA-256 `0ad02de5d90e08b7dadca6a0571cd0fb0088f34886ae545419b2dd03d0886b1b`.
 Replay used #118’s sharded splitter with `TABLE_ROWS=24 CH=350 G=1`.
+
+### Second hard-cap mirror pair
+
+`P15_2_10_0.closed` and `P15_5_13_0.closed` both passed pinned Lean
+with warnings fatal and standard axioms only. The donor used the
+`F3_FREEZE_COLOUR=1` generator with profile arguments `15 2 10 0`, producing
+549 nodes (584 vertices), SHA-256
+`5d2ef4d117a84856b7979550adc486e2370bdb519e63d15762297b5dc159b03c`.
+Replay used #118 split settings `TABLE_ROWS=24 CH=350 G=4`. The mate uses
+`refuteLooseMirror (n := 15) (L := 5) (H := 13) (T := 16)` applied to
+`fun _ _ dm ds => P15_2_10_0.closed dm ds`. No independent mate tree.
