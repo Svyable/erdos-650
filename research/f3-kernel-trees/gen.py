@@ -416,6 +416,39 @@ if COLOUR_FIRST_MAX_VERTICES < 0:
     raise ValueError("F3_COLOUR_FIRST_MAX_VERTICES must be nonnegative")
 CACHE_CORE = os.getenv('F3_CACHE_CORE') == '1'
 cores = {}
+# A checked infeasible core with one absent vertex makes that vertex impossible.
+PAIR_DOMINO = os.getenv("F3_PAIR_DOMINO", "0") == "1"
+UNIT_CORE = int(os.getenv("F3_UNIT_CORE", "0"))
+if UNIT_CORE < 0:
+    raise ValueError("F3_UNIT_CORE must be nonnegative")
+TIGHT_BRANCH = os.getenv("F3_TIGHT_BRANCH") == "1"
+
+def unit_core(P, C):
+    if not P or not C:
+        return None
+    chosen = set(P)
+    tried = set()
+    for anchor in P:
+        for support, witness in reversed(cores.get(anchor, ())):
+            key = tuple(witness)
+            if key in tried:
+                continue
+            tried.add(key)
+            missing = support - chosen
+            if len(missing) != 1:
+                continue
+            v = next(iter(missing))
+            if not (C >> v & 1):
+                continue
+            branch = P + [v]
+            rows = rows_of(branch)
+            weights = dict(witness)
+            full = [weights.get(global_kind(r[0], branch), 0) for r in rows]
+            if not check_farkas(rows, full):
+                raise ArithmeticError("unit-core witness did not replay")
+            return v, rows, full
+    return None
+
 def global_kind(kind,P):
     if isinstance(kind,tuple) and kind[0] != 'Finc':
         return (kind[0], P[kind[1]])
@@ -440,6 +473,29 @@ def core_store(R,P,f):
                 bucket.pop(0)
             bucket.append((support,witness))
 
+def pair_domino_probe(R,P):
+    # Only pairs touching the newly selected block can be new at this node.
+    # Recover E3_A-E1_A = x[j]-2*x[t]+x[u_A] and
+    # E2_B+E3_B-E1_B = x[j]-2*x[t]+x[i_B].
+    last = len(P) - 1
+    for q in range(last):
+        for a,b in ((q,last),(last,q)):
+            A, D = B[P[a]], B[P[b]]
+            if not (A[4] == A[2] == D[2] == D[3] and A[5] == D[5]):
+                continue
+            left, right = D[0], A[1]
+            if left == right:
+                continue
+            d = 1 if left < right else -1
+            weights = {("E1",a): d, ("E3",a): -d, ("E1",b): -d,
+                       ("E2",b): d, ("E3",b): d}
+            weights.update({("Finc",k): 1 for k in range(min(left,right),max(left,right))})
+            witness = [weights.get(row[0], 0) for row in R]
+            if not check_farkas(R,witness):
+                raise ArithmeticError("pair-domino witness did not replay")
+            return witness
+    return None
+
 def visit(P,C,fresh,frozen=None,previous=None):
     st['nodes']+=1
     KL=[b for b in range(len(keys)) if C&LKM[b]]; KR=[b for b in range(len(rkeys)) if C&RKM[b]]
@@ -462,6 +518,10 @@ def visit(P,C,fresh,frozen=None,previous=None):
         f=core_probe(R,P) if CACHE_CORE else None
         if f is not None:
             st['core_reuse'] += 1
+        elif PAIR_DOMINO and (f := pair_domino_probe(R,P)) is not None:
+            st['pair_domino'] += 1
+            if CACHE_CORE:
+                core_store(R,P,f)
         else:
             f=signcert_project(R) if PROJECT_SIGNS else None
             if f is not None:
@@ -486,14 +546,45 @@ def visit(P,C,fresh,frozen=None,previous=None):
         toks.extend([7,len(cls)]+[z for cl in cls for z in [len(cl)]+cl]); st['colour']+=1; return
     if len(P)==T:
         print("SURVIVOR",[B[c] for c in P],flush=True); st['surv']+=1; toks.append(99); return
+    if UNIT_CORE and CACHE_CORE and len(P) >= UNIT_CORE:
+        unit = unit_core(P, C)
+        if unit is not None:
+            v, R, f = unit
+            # Use only the ordinary branch and Farkas opcodes. Lean checks both.
+            tl = [(rid_of(r[0], len(P) + 1), w) for r, w in zip(R, f) if w]
+            toks.extend([0,v,3,len(tl)] + [z for r,w in tl for z in (r,zig(w))])
+            maxmult[0] = max(maxmult[0], max(abs(z) for z in f))
+            st['branch'] += 1
+            st['nodes'] += 1
+            st['farkas'] += 1
+            st['unit_core'] += 1
+            next_cls = None
+            if FREEZE:
+                next_cls = [[x for x in cl if x != v] for cl in cls]
+                next_cls = [cl for cl in next_cls if cl]
+            visit(P, C & ~(1 << v), False, next_cls, previous)
+            return
     # branch on the last vertex of the last colour class: with it, then without it
     v=cls[-1][-1]
+    if TIGHT_BRANCH:
+        need = T - len(P)
+        mandatory = ([C & LKM[l] for l in KL] if len(KL) == need else [])
+        mandatory += ([C & RKM[r] for r in KR] if len(KR) == need else [])
+        if mandatory:
+            mask = min(mandatory, key=int.bit_count)
+            v = min((x for cl in cls for x in cl if (mask >> x) & 1),
+                    key=lambda x: ((C & sadj[x]).bit_count(), x))
+            st['tight_branch'] += 1
     toks.extend([0,v]); st['branch']+=1
     visit(P+[v], C&sadj[v], True, previous=previous)
     if FREEZE:
         # Excluding one vertex preserves validity of this colouring.
-        tail = cls[-1][:-1]
-        rest = cls[:-1] + ([tail] if tail else [])
+        if v == cls[-1][-1]:
+            tail = cls[-1][:-1]
+            rest = cls[:-1] + ([tail] if tail else [])
+        else:
+            rest = [[x for x in cl if x != v] for cl in cls]
+            rest = [cl for cl in rest if cl]
         visit(P, C&~(1<<v), False, rest, previous)
     else:
         visit(P, C&~(1<<v), False, previous=previous)
