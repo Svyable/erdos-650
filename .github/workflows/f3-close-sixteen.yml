@@ -165,6 +165,9 @@ jobs:
           # self-mirror tree generated and saved in run 50451677446; replay stopped at subs
           - {donor: P15_5_11_1, src: raw, run: '50451677446', artifact: raw-unverified-P15_5_11_1, sha: 6988bd22170372185443d51cbc29724c62fd9e2f143ff99e1b0924674155aa6c}
           - {donor: P15_4_11_0, src: raw, run: '50451677446', artifact: raw-unverified-P15_4_11_0, sha: 053e0f8842b84494a344f50ae46ee485cc523c46a248ea81b3ccc3763a831154}
+          - {donor: P15_3_10_0, src: prior, run: '50459201927'}
+          - {donor: P15_3_11_0, src: raw, run: '50439554112', artifact: generated-input-P15_3_11_0, sha: 280350e77534807ee9d844af8b7989b94f3d0040498ef0c6c79e8c3f54fa2553}
+          - {donor: P15_4_10_0, src: raw, run: '50459201927', artifact: raw-unverified-P15_4_10_0, sha: 51111f4431b1b206fa1c24dc6ed96b08de24f2483a512b8bbd6a5093ea9619c7}
     env:
       HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       DONOR: ${{ matrix.donor }}
@@ -245,9 +248,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # raises the pieces and subs elaboration budgets (resource limits only),
+          # writes subs and pieces in chunks with larger budgets (resource limits only),
           # replays on F3_BASE, audits <donor>.closed, checks base hashes, packs
-          F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/replay-donor.sh \
+          F3_JOBS=4 F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/replay-donor.sh \
             "$PWD/tools" "$RUNNER_TEMP/base" "$RUNNER_TEMP/w" "$RUNNER_TEMP/in/p_${DONOR#P}.json" "$RUNNER_TEMP/$DONOR.tar.zst" \
             2>&1 | tee "$RUNNER_TEMP/replay.log"
           grep AXIOM_AUDIT_PASS "$RUNNER_TEMP/replay.log" | tee -a "$GITHUB_STEP_SUMMARY"
