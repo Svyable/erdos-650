@@ -1,5 +1,9 @@
 """Exercise the Q partition/join without needing Lean or hosted runners."""
 from pathlib import Path
+
+def check(ok):
+    if not ok:
+        raise AssertionError("control failed")
 import subprocess
 import sys
 import tempfile
@@ -10,7 +14,12 @@ subprocess.run(["bash", "-n", str(here / "donor-fanout.sh")], check=True)
 
 ns={"__name__":"exercise"}; exec(src,ns)
 d="P15_4_11_0"
-assert len(set(sum(ns["groups"]([f"Q{i}" for i in range(895)]),[])))==895
+qs = [f"Q{i}" for i in range(895)]
+groups = ns["groups"](qs)
+check(len(groups) == 36)
+check(sorted(sum(groups, [])) == sorted(qs))
+for runner in range(12):
+    check(sorted(sum(groups[runner::12], [])) == sorted(qs[runner::12]))
 mods=[f"{d}/{x}" for x in ("TableData","TableRows0","Base","Subs","Root","All")] + [f"{d}/Q{i}" for i in range(25)]
 def fail(fn):
     try: fn()
@@ -44,12 +53,17 @@ with tempfile.TemporaryDirectory() as t:
         cmd("pack","--shards",str(b/f"q-batch-{i}"),"--batch",str(i))
         for x in batch:
             for ext in ("olean","log"): (w/f"{x}.{ext}").unlink()
+    cmd("verify-piece","--shards",str(b/"q-batch-0"),"--batch","0")
+    fail(lambda: cmd("verify-piece","--shards",str(b/"q-batch-0"),"--batch","12"))
     f=b/"q-batch-0"/d/"Q0.olean"; tmp=f.read_text();f.unlink()
-    fail(lambda: cmd("join","--shards",str(b))); assert not list((w/d).glob("*.olean"))
-    f.write_text(tmp+"changed");fail(lambda: cmd("join","--shards",str(b)));f.write_text(tmp)
+    fail(lambda: cmd("join","--shards",str(b))); check(not list((w/d).glob("*.olean")))
+    f.write_text(tmp+"changed")
+    fail(lambda: cmd("verify-piece","--shards",str(b/"q-batch-0"),"--batch","0"))
+    fail(lambda: cmd("join","--shards",str(b)))
+    f.write_text(tmp)
     rec=b/"q-batch-11"/"receipt.json"; rr=rec.read_text()
     v=json.loads(rr);v["plan"]="0"*64;rec.write_text(json.dumps(v))
     fail(lambda: cmd("join","--shards",str(b))); rec.write_text(rr)
     cmd("join","--shards",str(b))
-    assert len(list((w/d).glob("Q*.olean"))) == 25
-print("PASS: independent complete partition, changed raw/input, dropped import, missing/altered shard, wrong receipt plan, successful join")
+    check(len(list((w/d).glob("Q*.olean"))) == 25)
+print("PASS: independent complete partition, changed raw/input, dropped import, missing/altered shard, wrong checkpoint/index/plan, successful join")

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# donor-fanout.sh prepare|piece|final TOOLS BASE WORK RAW [SHARDS [INDEX]]
+# donor-fanout.sh prepare|piece|verify-piece|final TOOLS BASE WORK RAW [SHARDS [INDEX]]
 set -euo pipefail
 mode=$1 tools=$2 base=$3 work=$4 raw=$5
 here=$(cd "$(dirname "$0")" && pwd)
@@ -41,16 +41,18 @@ PY
     plan plan
     exit 0
     ;;
-  piece|final) ;;
+  piece|verify-piece|final) ;;
   *) exit 2 ;;
 esac
 
 work=$(realpath "$work")
 shards=$(realpath -m "$6")
+if [ "$mode" = verify-piece ]; then
+  plan verify-piece --batch "$7" --shards "$shards"
+  exit 0
+fi
 if [ "$mode" = final ]; then
   plan join --shards "$shards"
-else
-  plan list --batch "$7"
 fi
 cd "$work"
 export LEAN_PATH="$work:$math/.lake/build/lib/lean"

@@ -7,7 +7,9 @@ from pathlib import Path
 import re
 import shutil
 
-BATCHES = 12
+RUNNERS = 12
+CHECKPOINTS = 3
+BATCHES = RUNNERS * CHECKPOINTS
 
 def digest(path):
     if not path.is_file() or path.is_symlink():
@@ -70,7 +72,7 @@ def verify_receipt(path, plan, pin, batch):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("mode", choices=("plan", "list", "pack", "join", "verify"))
+    p.add_argument("mode", choices=("plan", "list", "pack", "join", "verify", "verify-piece"))
     p.add_argument("work", type=Path)
     p.add_argument("donor")
     p.add_argument("raw", type=Path)
@@ -100,6 +102,9 @@ def main():
         return
     if args.mode == "list":
         print("\n".join(manifest["batches"][args.batch]))
+        return
+    if args.mode == "verify-piece":
+        verify_receipt(args.shards, manifest, pin, args.batch)
         return
     if args.mode == "pack":
         args.shards.mkdir()

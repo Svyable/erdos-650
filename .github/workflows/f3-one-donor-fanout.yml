@@ -96,19 +96,46 @@ jobs:
           cd "$RUNNER_TEMP"
           sha256sum --strict -c shared.sha256
           tar -I zstd -xf shared.tar.zst
-      - name: Compile only the assigned Q leaves
+      - name: Compile or recover Q checkpoint 0
         env:
           BATCH: ${{ matrix.id }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          set -euo pipefail
-          F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/donor-fanout.sh piece \
-            tools "$RUNNER_TEMP/base" "$RUNNER_TEMP/work" "$RUNNER_TEMP/input/p_15_4_11_0.json" \
-            "$RUNNER_TEMP/out" "$BATCH"
+          F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/checkpoint-piece.sh "$BATCH" 0
       - uses: actions/upload-artifact@v4
+        if: env.RECOVERED == 'false'
         with:
-          name: q-batch-${{ matrix.id }}
-          path: ${{ runner.temp }}/out
+          name: ${{ env.CHECKPOINT_NAME }}
+          path: ${{ runner.temp }}/${{ env.CHECKPOINT_NAME }}
+          if-no-files-found: error
+          retention-days: 7
+      - name: Compile or recover Q checkpoint 1
+        env:
+          BATCH: ${{ matrix.id }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/checkpoint-piece.sh "$BATCH" 1
+      - uses: actions/upload-artifact@v4
+        if: env.RECOVERED == 'false'
+        with:
+          name: ${{ env.CHECKPOINT_NAME }}
+          path: ${{ runner.temp }}/${{ env.CHECKPOINT_NAME }}
+          if-no-files-found: error
+          retention-days: 7
+      - name: Compile or recover Q checkpoint 2
+        env:
+          BATCH: ${{ matrix.id }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/checkpoint-piece.sh "$BATCH" 2
+      - uses: actions/upload-artifact@v4
+        if: env.RECOVERED == 'false'
+        with:
+          name: ${{ env.CHECKPOINT_NAME }}
+          path: ${{ runner.temp }}/${{ env.CHECKPOINT_NAME }}
           if-no-files-found: error
           retention-days: 7
 
