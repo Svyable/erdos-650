@@ -31,5 +31,12 @@ controls under `python -O`. P15_4_8_0 replayed with compression through All;
 its proof and the new Lean controls passed the 12-required, 36-audited
 standard-axiom check on Lean v4.33.1 / Mathlib 0df444a.
 
+The 29,117-node `P15_3_13_1` certificate also passed all 17 Q modules,
+Root and All, followed by the 12-required, 36-audited standard-axiom check.
+It is an additional closed profile, not a whole-rung result. Replay uses
+`TABLE_ROWS=24 F3_FAMILY_ROWS=128 CH=350 G=4 F3_JOBS=2 F3_FAMILY_SHADOW=1`.
+The final runner script separately passed the same audit end to end on
+the P9_2_7_0 control.
+
 The priority workflow uses this option for the archived strict donor on the
 exact PR head. No entire rung is certified by this workflow.

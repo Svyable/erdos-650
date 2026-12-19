@@ -66,7 +66,7 @@ probe. No cap is presumed universally best.
 | `p_15_2_11_0.json.gz` | 2,101 | `6e3c94076ac3a46a82364e37ab8ad61b7c91934445013b6e5956a804b9cd5573` | Lean All and axiom audit passed |
 | `p_15_2_12_0.json.gz` | 1,501 | `7944f68cd6b14ba265d914dda8aea4761e5338508542cc5834726021fe1de879` | Lean All and axiom audit passed |
 | `p_15_2_13_0.json.gz` | 119 | `ca200dbb014dc2f43276fece5868e8d1c1573c91da8bf5941dd1dcee87d0f1fc` | Lean All and axiom audit passed |
-| `pending/p_15_3_13_1.json.gz` | 29,117 | `b1b44cc811590f3c01d1aa667ca97d802bc7e55bc5c3f658da537adac4c54602` | generated only |
+| `p_15_3_13_1.json.gz` | 29,117 | `b1b44cc811590f3c01d1aa667ca97d802bc7e55bc5c3f658da537adac4c54602` | Lean All and axiom audit passed with family reuse |
 
 The P15_2_11_0 input is the colour-first + quotient-step variant, not the
 opposite-sign variant. Warning-fatal replay through `All` returned
@@ -95,6 +95,7 @@ also passed every one of its 96 Q modules, Root, All and the 8-required,
 the donor theorem. The donor's archived filename is kept unchanged for
 the priority workflow. The donor and mirror both use standard axioms only.
 
-This pass added four direct profile proofs and three checked reflections.
-P15_3_13_1 remains only a candidate in this checkpoint. Neither the
-16-label rung nor the first-failure theorem has been assembled.
+The first pass added four direct profile proofs and three checked reflections.
+The follow-up adds one direct proof: `P15_3_13_1.closed` passed on the
+compressed replay, with the same standard axioms. Neither the 16-label
+rung nor the first-failure theorem has been assembled.
