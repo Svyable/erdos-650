@@ -72,3 +72,22 @@ Center-first ran slower in both directions on this matched prefix.
 Outside-first was approximately flat, and neither variant changed
 production defaults. Prefix counts are triage evidence only. They do
 not establish full-search speed or any profile closure.
+
+### Subtree reuse: don't key on the suffix alone
+
+At real branching nodes in equal 32,768-node prefixes
+(`F3_FREEZE_COLOUR=1 F3_COLOUR_FIRST=1`), count repeated
+`(target - chosen_count, live_mask)` keys with a different chosen
+set. Forward `P15_3_11_0` had 22 hits and reverse `P15_4_12_0`
+had 3,364, out of 16,386 branching nodes each. Among the reverse
+hits, zero matched the previous rational row spaces (RREF of the
+augmented equality rows), even after eliminating columns for ranks
+that appear in no live block, retaining the endpoint coordinate.
+That is a negative result for this particular reuse key, not a
+proof that the completion sets differ.
+
+The safe alternative is directional domination of the actual Lean
+invariant, proved in [draft #127](https://github.com/Svyable/erdos-650/pull/127).
+Look for a broader already-checked donor rather than an equal suffix.
+No new profile closed; both colour-first full-generation attempts
+timed out at 180 seconds.
