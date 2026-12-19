@@ -164,6 +164,7 @@ jobs:
           - {donor: P15_5_10_0, src: prior, run: '50451677416'}
           # self-mirror tree generated and saved in run 50451677446; replay stopped at subs
           - {donor: P15_5_11_1, src: raw, run: '50451677446', artifact: raw-unverified-P15_5_11_1, sha: 6988bd22170372185443d51cbc29724c62fd9e2f143ff99e1b0924674155aa6c}
+          - {donor: P15_4_11_0, src: raw, run: '50451677446', artifact: raw-unverified-P15_4_11_0, sha: 053e0f8842b84494a344f50ae46ee485cc523c46a248ea81b3ccc3763a831154}
     env:
       HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       DONOR: ${{ matrix.donor }}
