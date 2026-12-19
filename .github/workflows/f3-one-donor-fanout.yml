@@ -1,5 +1,4 @@
-name: Replay the 16-label long donor across 12 runners
-# Opt in by explicitly labeling the draft; do not consume runners on push.
+name: Pilot checkpoint recovery for the long 16-label donor
 on:
   pull_request:
     types: [labeled]
@@ -7,7 +6,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: f3-fanout-P15_4_11_0
+  group: f3-checkpoint-pilot
   cancel-in-progress: false
 env:
   TOOLS_SHA: 38aeaf9355d4470dd1636985a615dfddc5d1318a
@@ -16,10 +15,10 @@ env:
   RAW_SHA: 053e0f8842b84494a344f50ae46ee485cc523c46a248ea81b3ccc3763a831154
   HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 jobs:
-  prepare:
-    if: github.event.label.name == 'f3-fanout-approved' && github.event.pull_request.head.repo.full_name == github.repository
+  capture:
+    if: github.event.label.name == 'f3-fanout-approved' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'research/f3-checkpoint-pilot'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with: {ref: '${{ env.HEAD_SHA }}', persist-credentials: false}
@@ -30,54 +29,42 @@ jobs:
       - name: Install Lean and pinned imports
         run: bash research/f3-kernel-trees/ci-lean.sh
       - uses: actions/download-artifact@v4
-        with:
-          name: base-workspace
-          run-id: '50473852490'
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/base
-      - uses: actions/download-artifact@v4
-        with:
-          name: raw-unverified-P15_4_11_0
-          run-id: '50451677446'
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/input
-      - name: Compile common prerequisites and freeze the plan
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/input"
-          f=p_15_4_11_0.json
-          if [[ ! -f "$f" ]]; then gzip -dk "$f.gz"; fi
-          printf '%s  %s\n' "$RAW_SHA" "$f" | sha256sum --strict -c -
-          cd "$GITHUB_WORKSPACE"
-          F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/donor-fanout.sh prepare \
-            tools "$RUNNER_TEMP/base" "$RUNNER_TEMP/work" "$RUNNER_TEMP/input/$f"
-          tar -C "$RUNNER_TEMP" -I 'zstd -T0 -3' -cf "$RUNNER_TEMP/shared.tar.zst" work base "input/$f"
-          (cd "$RUNNER_TEMP" && sha256sum shared.tar.zst > shared.sha256)
-      - uses: actions/upload-artifact@v4
         with:
           name: shared
-          path: |
-            ${{ runner.temp }}/shared.tar.zst
-            ${{ runner.temp }}/shared.sha256
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 7
+          run-id: '50491582225'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}
+      - name: Restore frozen inputs and plan pilot stripe
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          sha256sum --strict -c shared.sha256
+          tar -I zstd -xf shared.tar.zst
+          printf '%s  %s\n' "$RAW_SHA" input/p_15_4_11_0.json | sha256sum --strict -c -
+          mv work/fanout.json original-plan.json
+          plan="$GITHUB_WORKSPACE/research/f3-kernel-trees/donor-fanout.py"
+          python3 -I "$plan" plan work "$DONOR" input/p_15_4_11_0.json
+          stripe=$(python3 -I "$plan" list work "$DONOR" input/p_15_4_11_0.json --batch 0)
+          n=$(grep -c . <<< "$stripe")
+          test "$n" -ge 1
+          test "$n" -le 12
+          printf '%s\n' "$stripe"
+      - name: Compile a small real checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/checkpoint-piece.sh 0 0
       - uses: actions/upload-artifact@v4
         with:
-          name: base-workspace
-          path: ${{ runner.temp }}/base
+          name: q-batch-0
+          path: ${{ runner.temp }}/q-batch-0
           if-no-files-found: error
           retention-days: 7
-
-  pieces:
-    needs: prepare
+  recover:
+    needs: capture
     runs-on: ubuntu-latest
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        id: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with: {ref: '${{ env.HEAD_SHA }}', persist-credentials: false}
@@ -88,92 +75,48 @@ jobs:
       - name: Install Lean and pinned imports
         run: bash research/f3-kernel-trees/ci-lean.sh
       - uses: actions/download-artifact@v4
-        with: {name: shared, path: '${{ runner.temp }}'}
-      - name: Check the prep handoff and restore it
+        with:
+          name: shared
+          run-id: '50491582225'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}
+      - name: Restore frozen inputs and plan pilot stripe
         shell: bash
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
           sha256sum --strict -c shared.sha256
           tar -I zstd -xf shared.tar.zst
-      - name: Compile or recover Q checkpoint 0
+          printf '%s  %s\n' "$RAW_SHA" input/p_15_4_11_0.json | sha256sum --strict -c -
+          mv work/fanout.json original-plan.json
+          plan="$GITHUB_WORKSPACE/research/f3-kernel-trees/donor-fanout.py"
+          python3 -I "$plan" plan work "$DONOR" input/p_15_4_11_0.json
+          stripe=$(python3 -I "$plan" list work "$DONOR" input/p_15_4_11_0.json --batch 0)
+          n=$(grep -c . <<< "$stripe")
+          test "$n" -ge 1
+          test "$n" -le 12
+          printf '%s\n' "$stripe"
+      - name: Recover on a fresh runner without compiling
         env:
-          BATCH: ${{ matrix.id }}
           GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/checkpoint-piece.sh "$BATCH" 0
-      - uses: actions/upload-artifact@v4
-        if: env.RECOVERED == 'false'
-        with:
-          name: ${{ env.CHECKPOINT_NAME }}
-          path: ${{ runner.temp }}/${{ env.CHECKPOINT_NAME }}
-          if-no-files-found: error
-          retention-days: 7
-      - name: Compile or recover Q checkpoint 1
-        env:
-          BATCH: ${{ matrix.id }}
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/checkpoint-piece.sh "$BATCH" 1
-      - uses: actions/upload-artifact@v4
-        if: env.RECOVERED == 'false'
-        with:
-          name: ${{ env.CHECKPOINT_NAME }}
-          path: ${{ runner.temp }}/${{ env.CHECKPOINT_NAME }}
-          if-no-files-found: error
-          retention-days: 7
-      - name: Compile or recover Q checkpoint 2
-        env:
-          BATCH: ${{ matrix.id }}
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/checkpoint-piece.sh "$BATCH" 2
-      - uses: actions/upload-artifact@v4
-        if: env.RECOVERED == 'false'
-        with:
-          name: ${{ env.CHECKPOINT_NAME }}
-          path: ${{ runner.temp }}/${{ env.CHECKPOINT_NAME }}
-          if-no-files-found: error
-          retention-days: 7
-
-  final:
-    needs: [prepare, pieces]
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
-        with: {ref: '${{ env.HEAD_SHA }}', persist-credentials: false}
-      - uses: actions/checkout@v4
-        with: {ref: '${{ env.TOOLS_SHA }}', path: tools, persist-credentials: false}
-      - uses: actions/checkout@v4
-        with: {repository: leanprover-community/mathlib4, ref: '${{ env.MATHLIB_SHA }}', path: mathlib-pinned, persist-credentials: false}
-      - name: Install Lean and pinned imports
-        run: bash research/f3-kernel-trees/ci-lean.sh
-      - uses: actions/download-artifact@v4
-        with: {name: shared, path: '${{ runner.temp }}'}
-      - name: Check the prep handoff and restore it
         shell: bash
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP"
-          sha256sum --strict -c shared.sha256
-          tar -I zstd -xf shared.tar.zst
-      - uses: actions/download-artifact@v4
-        with: {pattern: 'q-batch-*', path: '${{ runner.temp }}/batches'}
-      - name: Join every Q batch, compile Root and All, and audit the original theorem
-        shell: bash
-        run: |
-          set -euo pipefail
-          F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/donor-fanout.sh final \
-            tools "$RUNNER_TEMP/base" "$RUNNER_TEMP/work" "$RUNNER_TEMP/input/p_15_4_11_0.json" \
-            "$RUNNER_TEMP/batches"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: donor-P15_4_11_0
-          path: ${{ runner.temp }}/batches/P15_4_11_0.tar.zst
-          compression-level: 0
-          if-no-files-found: error
-          retention-days: 7
+          export F3_MATHLIB="$PWD/mathlib-pinned"
+          GITHUB_RUN_ATTEMPT=2 bash research/f3-kernel-trees/checkpoint-piece.sh 0 0 | tee "$RUNNER_TEMP/recovery.log"
+          grep -Fx RECOVERED=true "$GITHUB_ENV"
+          if grep -q '^ok ' "$RUNNER_TEMP/recovery.log"; then echo 'unexpected recompilation' >&2; exit 1; fi
+          out="$RUNNER_TEMP/q-batch-0"
+          verify() {
+            bash research/f3-kernel-trees/donor-fanout.sh verify-piece tools "$RUNNER_TEMP/base" "$RUNNER_TEMP/work" "$RUNNER_TEMP/input/p_15_4_11_0.json" "$out" "$1"
+          }
+          verify 0
+          if verify 1; then echo "wrong batch accepted" >&2; exit 1; fi
+          leaf=$(find "$out/$DONOR" -name '*.olean' -print -quit)
+          test -n "$leaf"
+          mv "$leaf" "$leaf.saved"
+          if verify 0; then echo "missing module accepted" >&2; exit 1; fi
+          mv "$leaf.saved" "$leaf"
+          printf 'corrupt' >> "$leaf"
+          if verify 0; then echo "corrupt module accepted" >&2; exit 1; fi
+          echo CHECKPOINT_RECOVERY_PILOT_PASS
