@@ -161,6 +161,12 @@ jobs:
           F3_MATHLIB="$PWD/mathlib-pinned" F3_WORK="$RUNNER_TEMP/work" F3_COVERAGE=1 F3_MIRROR=1 \
             F3_CLOSE=1 F3_NMAX=13 F3_RANKED=14 F3_JOBS=2 CH=500 G=4 TABLE_ROWS=24 \
             research/f3-kernel-trees/check.sh "$RUNNER_TEMP"/trees/*.json
+      - name: First failure at 17 from the 15-mark rung; every import required
+        shell: bash
+        run: |
+          set -euo pipefail
+          F3_MATHLIB="$PWD/mathlib-pinned" research/f3-kernel-trees/check-final.sh "$RUNNER_TEMP/work" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -169,5 +175,7 @@ jobs:
             ${{ runner.temp }}/work/Coverage.lean
             ${{ runner.temp }}/work/RankedRank14.lean
             ${{ runner.temp }}/work/Closure.lean
+            ${{ runner.temp }}/work/FirstFailure*.lean
             ${{ runner.temp }}/work/*.log
+            ${{ runner.temp }}/work/*.expected-failure.txt
           if-no-files-found: warn
