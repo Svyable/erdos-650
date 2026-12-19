@@ -1,0 +1,203 @@
+name: Recover only failed 650 shard 8
+# One shot: opening this exact same-repository rescue draft starts the retry.
+on:
+  pull_request:
+    types: [opened]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: f3-fanout-rescue-shard8
+  cancel-in-progress: false
+env:
+  TOOLS_SHA: 38aeaf9355d4470dd1636985a615dfddc5d1318a
+  MATHLIB_SHA: 0df444a360eaa60ab8c11dca51a86af692955474
+  DONOR: P15_4_11_0
+  RAW_SHA: 053e0f8842b84494a344f50ae46ee485cc523c46a248ea81b3ccc3763a831154
+  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+jobs:
+  pieces:
+    if: github.event.pull_request.head.ref == 'research/f3-long-donor-shard8-rescue' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        slot: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.HEAD_SHA }}', persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.TOOLS_SHA }}', path: tools, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: leanprover-community/mathlib4, ref: '${{ env.MATHLIB_SHA }}', path: mathlib-pinned, persist-credentials: false}
+      - name: Install Lean and pinned imports
+        run: bash research/f3-kernel-trees/ci-lean.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: shared
+          run-id: '50491582225'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}
+      - name: Validate exact original run and restore frozen inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/50491582225" |
+            jq -e '.head_sha == "a36dc75714c516f25abf052eb84caa2e1b189ff5" and .event == "pull_request"'
+          cd "$RUNNER_TEMP"
+          sha256sum --strict -c shared.sha256
+          tar -I zstd -xf shared.tar.zst
+      - name: Recompile one third of only legacy shard 8
+        env:
+          SLOT: ${{ matrix.slot }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/work"
+          raw="$RUNNER_TEMP/input/p_15_4_11_0.json"
+          python3 -I research/f3-kernel-trees/donor-fanout.py list "$work" "$DONOR" "$raw" --batch 8 > "$RUNNER_TEMP/shard8"
+          math="$PWD/mathlib-pinned"
+          export LEAN_PATH="$work:$math/.lake/build/lib/lean"
+          for l in "$math"/.lake/packages/*/.lake/build/lib/lean "$math"/../*/.lake/build/lib/lean; do
+            if [ -d "$l" ]; then export LEAN_PATH="$LEAN_PATH:$l"; fi
+          done
+          cd "$work"
+          awk -v n="$SLOT" '(NR-1)%3==n' "$RUNNER_TEMP/shard8" | xargs -r -P 3 -n 1 bash -e -c '
+            elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true -o "$1.olean" "$1.lean" > "$1.log" 2>&1 ||
+              { cat "$1.log" >&2; exit 1; }
+            echo "ok $1"
+          ' _
+          python3 -I - <<'PY'
+          import hashlib, json, os, shutil
+          from pathlib import Path
+          base=Path(os.environ["RUNNER_TEMP"])
+          slot=int(os.environ["SLOT"])
+          out=base/"rescue"
+          files={}
+          for m in (base/"shard8").read_text().splitlines()[slot::3]:
+              for ext in (".olean",".log",".olean.private",".olean.server"):
+                  src=Path(m+ext)
+                  if ext not in (".olean",".log") and not src.exists():
+                      continue
+                  assert src.is_file() and not src.is_symlink(), src
+                  dst=out/src
+                  dst.parent.mkdir(parents=True,exist_ok=True)
+                  shutil.copyfile(src,dst)
+                  files[str(src)]=hashlib.sha256(dst.read_bytes()).hexdigest()
+          assert files
+          (out/"receipt.json").write_text(json.dumps(dict(slot=slot,files=files,
+             plan=hashlib.sha256(Path("fanout.json").read_bytes()).hexdigest())))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rescue-8-${{ matrix.slot }}
+          path: ${{ runner.temp }}/rescue
+          if-no-files-found: error
+          retention-days: 7
+  final:
+    needs: pieces
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.HEAD_SHA }}', persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.TOOLS_SHA }}', path: tools, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: leanprover-community/mathlib4, ref: '${{ env.MATHLIB_SHA }}', path: mathlib-pinned, persist-credentials: false}
+      - name: Install Lean and pinned imports
+        run: bash research/f3-kernel-trees/ci-lean.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: shared
+          run-id: '50491582225'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}
+      - name: Validate exact original run and restore frozen inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/50491582225" |
+            jq -e '.head_sha == "a36dc75714c516f25abf052eb84caa2e1b189ff5" and .event == "pull_request"'
+          cd "$RUNNER_TEMP"
+          sha256sum --strict -c shared.sha256
+          tar -I zstd -xf shared.tar.zst
+      - name: Wait for the original survivors to publish their artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 40); do
+            gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/50491582225/artifacts?per_page=100" |
+              jq -rs '[.[].artifacts[] | select(.expired == false) | .name] | unique | .[]' > "$RUNNER_TEMP/legacy-names"
+            missing=()
+            for n in 0 1 2 3 4 5 6 7 9 10 11; do
+              grep -Fxq "q-batch-$n" "$RUNNER_TEMP/legacy-names" || missing+=("$n")
+            done
+            if [ "${#missing[@]}" = 0 ]; then exit 0; fi
+            state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/50491582225" --jq .status)
+            echo "Still missing original batches: ${missing[*]} (run $state)"
+            if [ "$state" = completed ]; then exit 1; fi
+            sleep 60
+          done
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: 'q-batch-*'
+          run-id: '50491582225'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/batches
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: 'rescue-8-*'
+          path: ${{ runner.temp }}/rescue-pieces
+      - name: Repack the repaired legacy batch and require complete original proof replay
+        run: |
+          set -euo pipefail
+          export F3_MATHLIB="$PWD/mathlib-pinned"
+          python3 -I - <<'PY'
+          import hashlib, json, os, shutil
+          from pathlib import Path
+          base=Path(os.environ["RUNNER_TEMP"])
+          path=base/"work"/"fanout.json"
+          pin=hashlib.sha256(path.read_bytes()).hexdigest()
+          qs=json.loads(path.read_text())["batches"][8]
+          parts=base/"rescue-pieces"
+          out=base/"batches"/"q-batch-8"
+          out.mkdir(exist_ok=False)
+          files={}
+          for n in range(3):
+              part=parts/f"rescue-8-{n}"
+              receipt=json.loads((part/"receipt.json").read_text())
+              assert receipt["slot"]==n and receipt["plan"]==pin
+              result=receipt["files"]
+              want={q+e for q in qs[n::3] for e in (".olean",".log")}
+              extra={q+e for q in qs[n::3] for e in (".olean.private",".olean.server")}
+              assert want<=result.keys()<=want|extra and not (result.keys() & files.keys())
+              for f,h in result.items():
+                  src=part/f
+                  assert src.is_file() and not src.is_symlink()
+                  assert hashlib.sha256(src.read_bytes()).hexdigest()==h
+                  dest=out/f
+                  dest.parent.mkdir(parents=True,exist_ok=True)
+                  shutil.copyfile(src,dest)
+              files.update(result)
+          (out/"receipt.json").write_text(json.dumps(dict(plan=pin,batch=8,files=files)))
+          PY
+          bash research/f3-kernel-trees/donor-fanout.sh final tools "$RUNNER_TEMP/base" "$RUNNER_TEMP/work" \
+            "$RUNNER_TEMP/input/p_15_4_11_0.json" "$RUNNER_TEMP/batches"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: donor-P15_4_11_0
+          path: ${{ runner.temp }}/batches/P15_4_11_0.tar.zst
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: base-workspace
+          path: ${{ runner.temp }}/base
+          if-no-files-found: error
+          retention-days: 7
