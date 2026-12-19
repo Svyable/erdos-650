@@ -14,14 +14,15 @@ import sys
 from pathlib import Path
 
 PRIMARY = 50473852490
+CHECKPOINT = 50533799418
 HEADS = {
     PRIMARY: "87245268976c52077e8955362088b1c0291a4535",
-    50519601149: "cfc5d5c02c3eeb53f5c89a28d339d842ad6798f0",
+    CHECKPOINT: "464cea2ba4f3a74517b32caad427b60cb124d86a",
     50519827489: "09148564ffbc92d9937b67dc79f11c7d9397c493",
     50521732564: "3d1e068360841d082682ab50e5bd5db04aa5a11c",
 }
 GATHER_RUNS = {
-    "P15_4_11_0": 50519601149,
+    "P15_4_11_0": CHECKPOINT,
     "P15_4_11_1": 50521732564,
     "P15_4_12_1": 50519827489,
 }
@@ -81,6 +82,15 @@ def checked_artifact(run, name):
     )
 
 
+def expected_job(donor, run_id):
+    # Checkpoint production emits a donor only after the final Root/All audit.
+    # A successful individual Q checkpoint must never stand in for this job.
+    if run_id == CHECKPOINT:
+        return "final"
+    prefix = "Donor" if run_id == PRIMARY else "Gather"
+    return f"{prefix} {donor}"
+
+
 def plan(source, inputs):
     runs = {row["id"]: row for row in inputs}
     if len(inputs) != len(HEADS) or {i: r["head_sha"] for i, r in runs.items()} != HEADS:
@@ -96,8 +106,7 @@ def plan(source, inputs):
     missing = []
     for donor, run_id in billing.items():
         run = runs[run_id]
-        prefix = "Donor" if run_id == PRIMARY else "Gather"
-        if not checked_job(run, f"{prefix} {donor}"):
+        if not checked_job(run, expected_job(donor, run_id)):
             missing.append(f"{donor}: no exact successful job at run {run_id}")
         elif not all(checked_artifact(run, name) for name in
                      (f"donor-{donor}", "base-workspace")):
