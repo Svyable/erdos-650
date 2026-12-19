@@ -1,4 +1,4 @@
-name: Replay the 16-label long donor across 12 runners
+name: Replay the 16-label long donor with 72 independent checkpoints
 # Opt in by explicitly labeling the draft; do not consume runners on push.
 on:
   pull_request:
@@ -7,7 +7,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: f3-fanout-P15_4_11_0
+  group: f3-checkpoint-production-P15_4_11_0
   cancel-in-progress: false
 env:
   TOOLS_SHA: 38aeaf9355d4470dd1636985a615dfddc5d1318a
@@ -17,7 +17,7 @@ env:
   HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 jobs:
   prepare:
-    if: github.event.label.name == 'f3-fanout-approved' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.label.name == 'f3-fanout-approved' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'research/f3-checkpoint-production'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -31,29 +31,24 @@ jobs:
         run: bash research/f3-kernel-trees/ci-lean.sh
       - uses: actions/download-artifact@v4
         with:
-          name: base-workspace
-          run-id: '50473852490'
+          name: shared
+          run-id: '50491582225'
           github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/base
-      - uses: actions/download-artifact@v4
-        with:
-          name: raw-unverified-P15_4_11_0
-          run-id: '50451677446'
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/input
-      - name: Compile common prerequisites and freeze the plan
+          path: ${{ runner.temp }}
+      - name: Reuse frozen Lean inputs and pin the new plan
         shell: bash
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP/input"
+          cd "$RUNNER_TEMP"
+          sha256sum --strict -c shared.sha256
+          tar -I zstd -xf shared.tar.zst
           f=p_15_4_11_0.json
-          if [[ ! -f "$f" ]]; then gzip -dk "$f.gz"; fi
-          printf '%s  %s\n' "$RAW_SHA" "$f" | sha256sum --strict -c -
-          cd "$GITHUB_WORKSPACE"
-          F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/donor-fanout.sh prepare \
-            tools "$RUNNER_TEMP/base" "$RUNNER_TEMP/work" "$RUNNER_TEMP/input/$f"
-          tar -C "$RUNNER_TEMP" -I 'zstd -T0 -3' -cf "$RUNNER_TEMP/shared.tar.zst" work base "input/$f"
-          (cd "$RUNNER_TEMP" && sha256sum shared.tar.zst > shared.sha256)
+          printf '%s  %s\n' "$RAW_SHA" "input/$f" | sha256sum --strict -c -
+          mv work/fanout.json old-fanout.json
+          python3 -I "$GITHUB_WORKSPACE/research/f3-kernel-trees/donor-fanout.py" plan work "$DONOR" "input/$f"
+          tar -C "$RUNNER_TEMP" -I 'zstd -T0 -3' -cf new-shared.tar.zst work base "input/$f"
+          mv new-shared.tar.zst shared.tar.zst
+          sha256sum shared.tar.zst > shared.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: shared
@@ -73,11 +68,12 @@ jobs:
   pieces:
     needs: prepare
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 110
     strategy:
       fail-fast: false
+      max-parallel: 10
       matrix:
-        id: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        id: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71]
     steps:
       - uses: actions/checkout@v4
         with: {ref: '${{ env.HEAD_SHA }}', persist-credentials: false}
@@ -96,41 +92,13 @@ jobs:
           cd "$RUNNER_TEMP"
           sha256sum --strict -c shared.sha256
           tar -I zstd -xf shared.tar.zst
-      - name: Compile or recover Q checkpoint 0
+      - name: Compile or recover this Q checkpoint
         env:
           BATCH: ${{ matrix.id }}
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/checkpoint-piece.sh "$BATCH" 0
-      - uses: actions/upload-artifact@v4
-        if: env.RECOVERED == 'false'
-        with:
-          name: ${{ env.CHECKPOINT_NAME }}
-          path: ${{ runner.temp }}/${{ env.CHECKPOINT_NAME }}
-          if-no-files-found: error
-          retention-days: 7
-      - name: Compile or recover Q checkpoint 1
-        env:
-          BATCH: ${{ matrix.id }}
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/checkpoint-piece.sh "$BATCH" 1
-      - uses: actions/upload-artifact@v4
-        if: env.RECOVERED == 'false'
-        with:
-          name: ${{ env.CHECKPOINT_NAME }}
-          path: ${{ runner.temp }}/${{ env.CHECKPOINT_NAME }}
-          if-no-files-found: error
-          retention-days: 7
-      - name: Compile or recover Q checkpoint 2
-        env:
-          BATCH: ${{ matrix.id }}
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/checkpoint-piece.sh "$BATCH" 2
+          F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/checkpoint-piece.sh "$BATCH"
       - uses: actions/upload-artifact@v4
         if: env.RECOVERED == 'false'
         with:
