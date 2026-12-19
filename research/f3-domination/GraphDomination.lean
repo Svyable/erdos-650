@@ -14,8 +14,8 @@ variable [DecidableEq α]
 /-- Retain `v` and delete `u` if they conflict and all other live vertices
 compatible with `u` are compatible with `v`. -/
 def stepOK (C : α → α → Bool) (R : Finset α) (u v : α) : Bool :=
-  decide (u ∈ R) && decide (v ∈ R) && decide (u ≠ v) && !C u v &&
-    R.toList.all (fun w => !decide (w ≠ u) || !C u w || C v w)
+  ((((decide (u ∈ R) && decide (v ∈ R)) && decide (u ≠ v)) && !C u v) &&
+    R.toList.all (fun w => !decide (w ≠ u) || !C u w || C v w))
 
 theorem replace (C : α → α → Bool) (hsym : ∀ a b, C a b = C b a)
     {R S : Finset α} {u v : α} (hS : Fits C R S)
@@ -56,9 +56,11 @@ theorem replace (C : α → α → Bool) (hsym : ∀ a b, C a b = C b a)
 theorem stepOK_sound (C : α → α → Bool) (hsym : ∀ a b, C a b = C b a)
     {R S : Finset α} {u v : α} (h : stepOK C R u v = true) (hS : Fits C R S) :
     ∃ T, Fits C (R.erase u) T ∧ T.card = S.card := by
-  simp only [stepOK, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at h
+  simp only [stepOK, Bool.and_eq_true, decide_eq_true_eq] at h
   rcases h with ⟨⟨⟨⟨_, hv⟩, huv⟩, hc⟩, hw⟩
-  apply replace C hsym hS hv (Ne.symm huv) hc
+  have hbad : C u v = false := by
+    cases hval : C u v <;> simp_all
+  apply replace C hsym hS hv (Ne.symm huv) hbad
   intro w hm hwu hcw
   have ha := List.all_eq_true.mp hw w (by simpa using hm)
   simpa [hwu, hcw] using ha
