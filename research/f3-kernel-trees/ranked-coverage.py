@@ -2,12 +2,14 @@
 """Emit Lean coverage for one mark count, using strict and loose reflections.
 
 List sufficient donor profiles: ranked-coverage.py N --required
+Plan missing donor orbits: ranked-coverage.py N --remaining [checked donors ...]
 Build the dispatcher: ranked-coverage.py N OUTDIR [built Pn_L_H_s names ...]
 
 Lean rejects dispatchers lacking a required certificate. This script is not
 trusted: counted, reflected and directly checked profiles are all Lean proofs.
 """
 import argparse
+import sys
 from pathlib import Path
 
 
@@ -32,12 +34,28 @@ def name(t):
     return 'P{}_{}_{}_{}'.format(*t)
 
 
+def missing_orbits(cases, built):
+    """One independent job per unresolved reflection orbit; list both orientations."""
+    pending = set()
+    for t in cases:
+        m = mirror(t)
+        if count_side(t) is not None or (t[3] and m and count_side(m) is not None):
+            continue
+        if name(t) in built or (m and name(m) in built):
+            continue
+        pending.add(t)
+    return sorted({tuple(sorted({t, mirror(t)} & pending)) for t in pending},
+                  key=lambda orbit: (-len(orbit), orbit))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('n', type=int, choices=range(16))
     p.add_argument('out', nargs='?', type=Path)
     p.add_argument('built', nargs='*')
-    p.add_argument('--required', action='store_true')
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument('--required', action='store_true')
+    mode.add_argument('--remaining', nargs='*', metavar='CHECKED_DONOR')
     a = p.parse_args()
     n = a.n
     cases = [(n, l, h, s) for h in range(n) for l in range(1, h) for s in (0, 1)]
@@ -46,6 +64,19 @@ def main():
             m = mirror(t)
             if count_side(t) is None and (m is None or (count_side(m) is None and t <= m)):
                 print(*t)
+        return
+    if a.remaining is not None:
+        if a.out is not None or a.built:
+            p.error('--remaining does not take OUTDIR')
+        built = set(a.remaining)
+        invalid = built - {name(t) for t in cases}
+        if invalid:
+            p.error('unknown profile(s): ' + ' '.join(sorted(invalid)))
+        orbits = missing_orbits(cases, built)
+        for orbit in orbits:
+            print(' '.join(map(name, orbit)))
+        print(f'{sum(map(len, orbits))} missing obligations, '
+              f'{len(orbits)} independent donor jobs', file=sys.stderr)
         return
     if a.out is None:
         p.error('OUTDIR is required')
