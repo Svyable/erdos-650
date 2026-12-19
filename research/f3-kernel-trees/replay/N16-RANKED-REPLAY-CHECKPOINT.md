@@ -6,7 +6,7 @@ the dispatcher list on the strength of a generated JSON alone.
 | File | Nodes | Replay at this checkpoint | SHA-256 (raw JSON) |
 | --- | ---: | --- | --- |
 | `p_15_5_9_1.json.gz` | 375 | Lean passed through `All`, 8 required and 32 audited, standard axioms only | `31685a013c9b2a14c82369a4cb27c542e0ff80370cac64fecf570c29473e59e2` |
-| `pending/p_15_6_11_1.json.gz` | 165001 | generated only; strict mirror donor for `P15_5_10_1` | `acb72042acfd7a08a37fd8317a372d0551246a4d01c2cfa8eb68b6ff592bfb2e` |
+| `pending/p_15_6_11_1.json.gz` | 165001 | Lean All and standard-axiom audit passed; ranked mirror `P15_5_10_1.closed_ranked` passed | `acb72042acfd7a08a37fd8317a372d0551246a4d01c2cfa8eb68b6ff592bfb2e` |
 | `pending/p_15_4_9_0.json.gz` | 220387 | generated only; loose mirror donor for `P15_6_11_0` | `5c7d4da0a98e733e02b2c4da958ee1ce354b279e65997767f1e490c240f51621` |
 
 Decompress with `gzip -dc`, verify the raw hash, and pass the uncompressed
