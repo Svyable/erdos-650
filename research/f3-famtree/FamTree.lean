@@ -120,14 +120,15 @@ theorem dfsT_eq {p : Prof} {vs : List Vtx} {vt : VT} {A W F nf : Nat} {ft : MT} 
     | nil => simp only [dfsT, dfs]
     | cons tok toks =>
       simp only [dfsT, dfs, ih, famCoverT_eq h]
+      -- the two sides differ only in their auxiliary matcher names
+      rfl
 
 theorem pieceOKT_eq {p : Prof} {vs : List Vtx} {vt : VT} {A W F nf : Nat} {ft : MT}
     (h : mtOK ft F W nf = true) (subs : List St) (j : Nat) (data : List Nat) :
     pieceOKT p vs vt A W ft nf subs j data = pieceOK p vs vt A W F nf subs j data := by
   unfold pieceOKT pieceOK
-  cases subs[j]? with
-  | none => rfl
-  | some st => rw [dfsT_eq (mtOK_spec h)]
+  simp only [dfsT_eq (mtOK_spec h)]
+  rfl
 
 /-- What a profile's `All` module needs from a piece checked with `pieceOKT`. -/
 theorem pieceOK_of_T {p : Prof} {vs : List Vtx} {vt : VT} {A W F nf : Nat} {ft : MT}

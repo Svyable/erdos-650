@@ -73,6 +73,7 @@ config() {  # label CH G jobs
 }
 
 : > results.txt
+compile_one "$name/Subs" > /dev/null; cp "$name/Subs.lean" subs_350.lean
 printf 'import %s.Subs\n' "$name" > Empty.lean
 compile_one Empty | awk '{printf "startup (import Subs): %.2f s, %d MB\n", $2, $3/1024}' | tee -a results.txt
 
