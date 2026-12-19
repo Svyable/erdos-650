@@ -46,3 +46,18 @@ Closure (`f3 m = m` for `m ≤ 11`); `AXIOM_AUDIT_PASS 15 required, 78 audited`.
 Memory: with the driver defaults (CH=1000, G=8) single tree-piece modules of
 `P14_4_10_0` reach about 7 GB, so two parallel jobs do not fit a 16 GB
 runner. CH=500 G=4 (the #122 batch settings) keeps pieces smaller.
+
+## Local result (pinned Lean 4.33.1 / Mathlib 0df444a, warnings fatal)
+
+Built in one work directory from these exact inputs (13-mark trees with
+CH=1000 G=8, one Lean job for the large tree pieces):
+* `RankedRank14`: 156/156 instances; `P14_4_10_1` by strict reflection of
+  `P14_5_11_1`. Without `import P14_2_10_0.All` it fails
+  (`Unknown identifier P14_2_10_0.closed`).
+* `Coverage` (13 marks, 47 trees with loose mirrors) and `Closure`:
+  `KernelClosure.ranked_covers : RankedCovers 14` and
+  `KernelClosure.f3_exact : m ≤ 15 → f3 m = m`.
+* `AXIOM_AUDIT_PASS 78 required, 141 audited, standard axioms only`.
+
+This settles f3(m) = m through 15 labels for open-3N. It does not touch the
+16-label rung or the first failure at 17.

@@ -184,6 +184,8 @@ if [ -n "${F3_RANKED:-}" ]; then
       echo "negative control compiled without '$drop'" >&2; exit 1
     fi
     echo "negative control: RankedRank$F3_RANKED fails without '$drop'"
+    # keep the failing log out of the audit's *.log scan (it names sorryAx by design)
+    mv -f "NegRankedRank$F3_RANKED.log" "NegRankedRank$F3_RANKED.expected-failure.txt"
     rm -f "NegRankedRank$F3_RANKED.lean"
   fi
   coverage_audits="$coverage_audits KernelRankedRank$F3_RANKED.closes_rank"
