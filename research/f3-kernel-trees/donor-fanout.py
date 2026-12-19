@@ -9,7 +9,7 @@ import shutil
 
 RUNNERS = 12
 CHECKPOINTS = 3
-BATCHES = RUNNERS * CHECKPOINTS
+BATCHES = 512  # This branch is the bounded pilot, never a donor build.
 
 def digest(path):
     if not path.is_file() or path.is_symlink():
