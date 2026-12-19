@@ -41,10 +41,10 @@ jobs:
           import pathlib, re, sys
           log = pathlib.Path(sys.argv[1]).read_text()
           allowed = {"propext", "Classical.choice", "Quot.sound"}
-          for ns, decl in [("Domination", "shrink_sound"), ("Domination", "bound_of_shrink"), ("HallDual", "strict_expansion_of_complement"), ("HallDual", "complement_violation"), ("HallDual", "no_crossing")]:
+          for ns, decl in [("Domination", "shrink_sound"), ("Domination", "bound_of_shrink"), ("HallDual", "strict_expansion_of_complement"), ("HallDual", "complement_violation"), ("HallDual", "no_crossing"), ("HallDual", "strict_expansion")]:
               pat = rf"'KernelTree\.{ns}\.{decl}' depends on axioms: \[([^\]]*)\]"
               matches = re.findall(pat, log)
               if len(matches) != 1 or not {x.strip() for x in matches[0].split(",") if x.strip()} <= allowed:
                   raise SystemExit(f"Missing or nonstandard axiom audit: {decl}")
-          print("AXIOM_AUDIT_PASS: all five declarations")
+          print("AXIOM_AUDIT_PASS: all six declarations")
           PY
