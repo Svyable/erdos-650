@@ -416,6 +416,38 @@ if COLOUR_FIRST_MAX_VERTICES < 0:
     raise ValueError("F3_COLOUR_FIRST_MAX_VERTICES must be nonnegative")
 CACHE_CORE = os.getenv('F3_CACHE_CORE') == '1'
 cores = {}
+# A checked infeasible core with one absent vertex makes that vertex impossible.
+UNIT_CORE = int(os.getenv("F3_UNIT_CORE", "0"))
+if UNIT_CORE < 0:
+    raise ValueError("F3_UNIT_CORE must be nonnegative")
+TIGHT_BRANCH = os.getenv("F3_TIGHT_BRANCH") == "1"
+
+def unit_core(P, C):
+    if not P or not C:
+        return None
+    chosen = set(P)
+    tried = set()
+    for anchor in P:
+        for support, witness in reversed(cores.get(anchor, ())):
+            key = tuple(witness)
+            if key in tried:
+                continue
+            tried.add(key)
+            missing = support - chosen
+            if len(missing) != 1:
+                continue
+            v = next(iter(missing))
+            if not (C >> v & 1):
+                continue
+            branch = P + [v]
+            rows = rows_of(branch)
+            weights = dict(witness)
+            full = [weights.get(global_kind(r[0], branch), 0) for r in rows]
+            if not check_farkas(rows, full):
+                raise ArithmeticError("unit-core witness did not replay")
+            return v, rows, full
+    return None
+
 def global_kind(kind,P):
     if isinstance(kind,tuple) and kind[0] != 'Finc':
         return (kind[0], P[kind[1]])
@@ -486,14 +518,45 @@ def visit(P,C,fresh,frozen=None,previous=None):
         toks.extend([7,len(cls)]+[z for cl in cls for z in [len(cl)]+cl]); st['colour']+=1; return
     if len(P)==T:
         print("SURVIVOR",[B[c] for c in P],flush=True); st['surv']+=1; toks.append(99); return
+    if UNIT_CORE and CACHE_CORE and len(P) >= UNIT_CORE:
+        unit = unit_core(P, C)
+        if unit is not None:
+            v, R, f = unit
+            # Use only the ordinary branch and Farkas opcodes. Lean checks both.
+            tl = [(rid_of(r[0], len(P) + 1), w) for r, w in zip(R, f) if w]
+            toks.extend([0,v,3,len(tl)] + [z for r,w in tl for z in (r,zig(w))])
+            maxmult[0] = max(maxmult[0], max(abs(z) for z in f))
+            st['branch'] += 1
+            st['nodes'] += 1
+            st['farkas'] += 1
+            st['unit_core'] += 1
+            next_cls = None
+            if FREEZE:
+                next_cls = [[x for x in cl if x != v] for cl in cls]
+                next_cls = [cl for cl in next_cls if cl]
+            visit(P, C & ~(1 << v), False, next_cls, previous)
+            return
     # branch on the last vertex of the last colour class: with it, then without it
     v=cls[-1][-1]
+    if TIGHT_BRANCH:
+        need = T - len(P)
+        mandatory = ([C & LKM[l] for l in KL] if len(KL) == need else [])
+        mandatory += ([C & RKM[r] for r in KR] if len(KR) == need else [])
+        if mandatory:
+            mask = min(mandatory, key=int.bit_count)
+            v = min((x for cl in cls for x in cl if (mask >> x) & 1),
+                    key=lambda x: ((C & sadj[x]).bit_count(), x))
+            st['tight_branch'] += 1
     toks.extend([0,v]); st['branch']+=1
     visit(P+[v], C&sadj[v], True, previous=previous)
     if FREEZE:
         # Excluding one vertex preserves validity of this colouring.
-        tail = cls[-1][:-1]
-        rest = cls[:-1] + ([tail] if tail else [])
+        if v == cls[-1][-1]:
+            tail = cls[-1][:-1]
+            rest = cls[:-1] + ([tail] if tail else [])
+        else:
+            rest = [[x for x in cl if x != v] for cl in cls]
+            rest = [cl for cl in rest if cl]
         visit(P, C&~(1<<v), False, rest, previous)
     else:
         visit(P, C&~(1<<v), False, previous=previous)
