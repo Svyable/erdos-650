@@ -3,15 +3,14 @@ Copyright (c) 2026 Sven Hardy Benson. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Sven Hardy Benson
 -/
-import PacketClosure
+import RankLifting
 
 set_option autoImplicit false
 
 namespace PacketSixteen
 
-/-- A finite contradiction uses the order of its ranks, not the gaps between them. -/
-def Block.reindex (f : ℕ → ℕ) (b : Block) : Block :=
-  ⟨f b.i, f b.u, f b.t, f b.s, f b.v, f b.j⟩
+-- `Block.reindex` comes from `RankLifting`, so this file and `RowCertificates`
+-- can be imported together.
 
 /-- Projection of a realized larger packet onto a list of abstract ranks.
 The distinctness hypothesis is about step lengths, not just endpoint pairs. -/
