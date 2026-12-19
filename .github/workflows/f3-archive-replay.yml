@@ -1,4 +1,4 @@
-name: Replay two archived 16-label donors
+name: Close strict mirrors of two archived 16-label donors
 on:
   pull_request:
     paths: ['.github/workflows/f3-archive-replay.yml']
@@ -8,17 +8,20 @@ permissions:
 jobs:
   replay:
     name: Audit archived ${{ matrix.donor }}
-    timeout-minutes: 75
+    timeout-minutes: 120
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {donor: P15_4_13_1, raw_sha: be0c0e3c13be872f2b8b0761418c3bbb091b10a6ae848d62e9535291b0e4b40c}
-          - {donor: P15_5_13_1, raw_sha: a750c8bc2aada58c2cd9cddbc309163b602446261f8b40fc495556f384e5c237}
+          - {donor: P15_4_13_1, mirror: P15_3_12_1, mirror_l: 3, mirror_h: 12, raw_sha: be0c0e3c13be872f2b8b0761418c3bbb091b10a6ae848d62e9535291b0e4b40c}
+          - {donor: P15_5_13_1, mirror: P15_3_11_1, mirror_l: 3, mirror_h: 11, raw_sha: a750c8bc2aada58c2cd9cddbc309163b602446261f8b40fc495556f384e5c237}
     env:
       HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       DONOR: ${{ matrix.donor }}
+      MIRROR: ${{ matrix.mirror }}
+      MIRROR_L: ${{ matrix.mirror_l }}
+      MIRROR_H: ${{ matrix.mirror_h }}
       EXPECTED_RAW_SHA: ${{ matrix.raw_sha }}
       ARCHIVE_SHA: 712a079ba26a534fde6efa0c0912e27d78751e4e
     steps:
@@ -62,11 +65,11 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
           elan toolchain install leanprover/lean4:v4.33.1
           mapfile -t deps < <(awk '/^(public )?import Mathlib\./ {print $NF}' \
-            research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure,PacketMirror}.lean \
+            research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure,PacketMirror,StrictReflect}.lean \
             research/f3-kernel-trees/*.lean | sort -u)
           cd mathlib-pinned
           lake exe cache get "${deps[@]}"
-      - name: Kernel replay and audited donor conclusion
+      - name: Kernel replay and audit both strict profile conclusions
         shell: bash
         run: |
           set -euo pipefail
@@ -77,11 +80,35 @@ jobs:
           export F3_JOBS=2 TABLE_ROWS=24 F3_FAMILY_ROWS=128 F3_FAMILY_SHADOW=1 CH=350 G=4
           bash "$src/check.sh" "$receipt/p_${DONOR#P}.json" 2>&1 | tee "$receipt/replay.log"
           test -s "$F3_WORK/$DONOR/All.olean"
-          python3 -I "$src/audit.py" "$F3_WORK" "$DONOR.closed" | tee "$receipt/axioms.log"
+          cd "$F3_WORK"
+          export LEAN_PATH="$PWD:$F3_MATHLIB/.lake/build/lib/lean"
+          for lib in "$F3_MATHLIB"/.lake/packages/*/.lake/build/lib/lean; do
+            [[ ! -d "$lib" ]] || export LEAN_PATH="$LEAN_PATH:$lib"
+          done
+          cp "$src/../f3-sixteen-coverage/StrictReflect.lean" .
+          elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true -o StrictReflect.olean StrictReflect.lean > StrictReflect.log
+          cat > StrictMirrorReceipt.lean <<LEAN
+          import StrictReflect
+          import $DONOR.All
+          open PacketSixteen WindowBudget
+          theorem $MIRROR.ranked_closed {k : ℤ} {D A : Marks} {x : ℕ → ℤ}
+              (h : Ranked k D A x 15 $MIRROR_L $MIRROR_H true) (sz : D.card = 15) : False :=
+            h.closeViaStrictMirror (by decide) sz (fun _ _ dm ds => $DONOR.closed dm ds)
+          #print axioms $MIRROR.ranked_closed
+          LEAN
+          elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true -o StrictMirrorReceipt.olean StrictMirrorReceipt.lean > StrictMirrorReceipt.log
+          sed "s/x 15 $MIRROR_L $MIRROR_H true/x 15 $MIRROR_L $((MIRROR_H - 1)) true/" StrictMirrorReceipt.lean > WrongStrictMirror.lean
+          if elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true WrongStrictMirror.lean > "$receipt/wrong-endpoint.txt" 2>&1; then
+            echo "ERROR: wrong mirror endpoint compiled" >&2
+            exit 1
+          fi
+          grep -Eiq 'type mismatch|application mismatch' "$receipt/wrong-endpoint.txt"
+          cp StrictMirrorReceipt.lean StrictMirrorReceipt.log "$receipt/"
+          python3 -I "$src/audit.py" "$F3_WORK" "$DONOR.closed" "$MIRROR.ranked_closed" | tee "$receipt/axioms.log"
           gzip -n "$receipt/p_${DONOR#P}.json"
-          echo "Audited $DONOR.closed from the archived tree at $HEAD_SHA. Not rank coverage." >> "$GITHUB_STEP_SUMMARY"
+          echo "Audited $DONOR.closed and $MIRROR.ranked_closed at $HEAD_SHA. Not rank coverage." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: exact-receipt-${{ matrix.donor }}
+          name: strict-orbit-receipt-${{ matrix.donor }}
           path: ${{ runner.temp }}/receipt/
           if-no-files-found: error
