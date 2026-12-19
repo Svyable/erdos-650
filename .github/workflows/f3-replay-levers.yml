@@ -1,0 +1,30 @@
+name: Replay-time levers benchmark
+# Benchmark only: replays one already-closed tree under different shard settings and a
+# timing-only checker variant. Never a production replay or a coverage claim.
+on:
+  push:
+    branches: [claude/f3-tight-hall-bench]
+    paths:
+      - 'research/f3-replay-levers/**'
+      - '.github/workflows/f3-replay-levers.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  levers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+          test -x /usr/bin/time || sudo apt-get install -y time
+          nproc; free -m
+      - name: Benchmark
+        run: W="$RUNNER_TEMP/w3" research/f3-replay-levers/bench3.sh
