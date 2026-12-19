@@ -2,7 +2,7 @@ name: Replay the 16-label long donor with 72 independent checkpoints
 # Opt in by explicitly labeling the draft; do not consume runners on push.
 on:
   pull_request:
-    types: [labeled]
+    types: [opened, synchronize, labeled]
 permissions:
   contents: read
   actions: read
@@ -16,6 +16,20 @@ env:
   RAW_SHA: 053e0f8842b84494a344f50ae46ee485cc523c46a248ea81b3ccc3763a831154
   HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 jobs:
+  static:
+    if: github.event.action != 'labeled' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'research/f3-checkpoint-production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.HEAD_SHA }}', persist-credentials: false}
+      - name: Run planning and receipt falsifiers without Lean
+        run: |
+          set -euo pipefail
+          cd research/f3-kernel-trees
+          bash -n checkpoint-piece.sh
+          bash -n donor-fanout.sh
+          python3 -I test-donor-fanout.py
   prepare:
     if: github.event.label.name == 'f3-fanout-approved' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'research/f3-checkpoint-production'
     runs-on: ubuntu-latest
