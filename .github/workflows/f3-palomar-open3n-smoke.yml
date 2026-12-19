@@ -1,0 +1,44 @@
+name: Palomar open-3N witness smoke (not closure)
+on:
+  push:
+    branches: [research/f3-palomar-open3n-staging]
+    paths:
+      - 'palomar-open3n/**'
+      - '.github/workflows/f3-palomar-open3n-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  witness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: palomar-open3n
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: true
+      - name: Build exact statement and source-only upper witness
+        working-directory: palomar-open3n
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -REn '\b(sorry|admit|sorryAx|native_decide)\b|^[[:space:]]*axiom[[:space:]]' Open3N WitnessSmoke.lean; then exit 1; fi
+          lake build WitnessSmoke 2>&1 | tee witness-build.log
+          lake build Challenge
+          lake env lean -DwarningAsError=true WitnessSmoke.lean 2>&1 | tee witness-axioms.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          log = Path("witness-axioms.log").read_text()
+          match = re.search(r"'open3N_upper_smoke' depends on axioms: \[([^\]]*)\]", log)
+          assert match is not None, log
+          axioms = {name.strip() for name in match[1].split(",") if name.strip()}
+          assert axioms <= {"propext", "Classical.choice", "Quot.sound"}, axioms
+          print("WITNESS_AXIOM_AUDIT_PASS (upper side only)")
+          PY
