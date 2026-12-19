@@ -19,3 +19,13 @@ tokens, generator seconds and Lean replay milliseconds (Subs and piece
 modules) separately from the shared vertex-table build, for two generator
 settings (`plain`: defaults; `frozen`: `F3_FREEZE_COLOUR=1 F3_KEY_COVER=1`)
 with the cut off and on.
+
+## Stacked cuts on 16-label-rung slices (`bench2.sh`)
+
+Profile `P15_4_10_0`, two fixed slices: one block selected and every
+compatible block live. `F3_SECOND_HALL=1` adds the second cut: when the key
+cover is tight, branch first on a block whose inclusion leaves a key cover
+below the remaining need; its include child closes by the existing key-cover
+certificate. Configs: `prod` (no flags), `base` (`F3_KEY_COVER=1`), `cut1`
+(+ tight double-hit), `cut2` (+ second cut), `both`. Lean time is split into
+replay (Subs and pieces), `Base`, and the vertex table.

@@ -390,6 +390,31 @@ def tight_double_hit(C, KL, KR, need):
     if not both:
         return None
     return min((b.bit_length() - 1 for b in iter_bits(both)), key=ORDER_POS.__getitem__)
+SECOND_HALL = os.environ.get("F3_SECOND_HALL") == "1"
+SECOND_MAX = int(os.environ.get("F3_SECOND_MAX", "400"))
+def cover_size(C, KL, KR):
+    rows = [0] * len(LKM)
+    for l in KL:
+        live = C & LKM[l]
+        rows[l] = sum(1 << r for r in KR if live & RKM[r])
+    left, right = minimum_key_cover(rows)
+    return len(left) + right.bit_count()
+def dead_include(C, KL, KR, need):
+    """Second tight-Hall cut: a live block whose inclusion leaves a key cover
+    of size below need-1 among its compatible live blocks.  The include child
+    then closes by the existing key-cover certificate (token 7), which Lean
+    checks unchanged.  Applied only when the cover is tight, as in the
+    sampled prefixes."""
+    if C.bit_count() > SECOND_MAX or cover_size(C, KL, KR) != need:
+        return None
+    for b in sorted(iter_bits(C), key=lambda b: ORDER_POS[b.bit_length() - 1]):
+        w = b.bit_length() - 1
+        D = C & sadj[w]
+        DL = [l for l in KL if D & LKM[l]]; DR = [r for r in KR if D & RKM[r]]
+        st['second_tests'] += 1
+        if cover_size(D, DL, DR) < need - 1:
+            return w
+    return None
 def iter_bits(m):
     while m:
         b = m & -m; m ^= b; yield b
@@ -467,8 +492,11 @@ def core_store(R,P,f):
                 bucket.pop(0)
             bucket.append((support,witness))
 
+NODE_CAP = int(os.environ.get("F3_NODE_CAP", "0"))
 def visit(P,C,fresh,frozen=None,previous=None):
     st['nodes']+=1
+    if NODE_CAP and st['nodes'] > NODE_CAP:
+        print("NODE_CAP", dict(st), flush=True); os._exit(3)
     KL=[b for b in range(len(keys)) if C&LKM[b]]; KR=[b for b in range(len(rkeys)) if C&RKM[b]]
     if len(P)+len(KL)<T: toks.extend([1,len(KL)]+[keys[b][0]*64+keys[b][1] for b in KL]); st['count']+=1; return
     if len(P)+len(KR)<T: toks.extend([2,len(KR)]+[rkeys[b][0]*64+rkeys[b][1] for b in KR]); st['count']+=1; return
@@ -515,12 +543,17 @@ def visit(P,C,fresh,frozen=None,previous=None):
         print("SURVIVOR",[B[c] for c in P],flush=True); st['surv']+=1; toks.append(99); return
     # branch on the last vertex of the last colour class: with it, then without it
     v=cls[-1][-1]
-    if TIGHT_HALL:
-        w = tight_double_hit(C, KL, KR, T-len(P))
+    w = tight_double_hit(C, KL, KR, T-len(P)) if TIGHT_HALL else None
+    if w is not None:
+        st['tight_branch'] += 1
+    elif SECOND_HALL:
+        w = dead_include(C, KL, KR, T-len(P))
         if w is not None:
-            v = w; st['tight_branch'] += 1
-            cls = [[z for z in cl if z != v] for cl in cls]
-            cls = [cl for cl in cls if cl] + [[v]]
+            st['second_branch'] += 1
+    if w is not None:
+        v = w
+        cls = [[z for z in cl if z != v] for cl in cls]
+        cls = [cl for cl in cls if cl] + [[v]]
     toks.extend([0,v]); st['branch']+=1
     visit(P+[v], C&sadj[v], True, previous=previous)
     if FREEZE:
@@ -533,9 +566,13 @@ def visit(P,C,fresh,frozen=None,previous=None):
 SLICE = os.environ.get('F3_SLICE')
 t0 = time.time()
 if SLICE:
-    v0 = B.index(tuple(map(int, SLICE.split(','))))
-    start = ([v0], sadj[v0])
-    visit([v0], sadj[v0], True)
+    Ps = [B.index(tuple(map(int, blk.split(',')))) for blk in SLICE.split(';')]
+    C0 = (1 << V) - 1
+    for v0 in Ps:
+        assert C0 >> v0 & 1, ("slice prefix not compatible", B[v0])
+        C0 &= sadj[v0]
+    start = (Ps, C0)
+    visit(Ps, C0, True)
 else:
     start = ([], (1<<V)-1)
     visit([], (1<<V)-1, False)
