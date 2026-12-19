@@ -83,13 +83,20 @@ private theorem block_eq_of_images {m : ℕ} {f : ℕ → ℕ}
     (hb : b.inside m) (hd : d.inside m)
     (e : f b.i = f d.i ∧ f b.u = f d.u ∧ f b.t = f d.t ∧ f b.s = f d.s ∧
       f b.v = f d.v ∧ f b.j = f d.j) : b = d := by
-  obtain ⟨bi, bu, bt, bs, bv, bj⟩ := b
-  obtain ⟨di, du, dt, ds, dv, dj⟩ := d
+  unfold Block.inside at hb hd
   obtain ⟨hb₁, hb₂, hb₃, hb₄, hb₅, hb₆⟩ := hb
   obtain ⟨hd₁, hd₂, hd₃, hd₄, hd₅, hd₆⟩ := hd
   obtain ⟨e₁, e₂, e₃, e₄, e₅, e₆⟩ := e
-  rw [inj _ _ hb₁ hd₁ e₁, inj _ _ hb₂ hd₂ e₂, inj _ _ hb₃ hd₃ e₃,
-    inj _ _ hb₄ hd₄ e₄, inj _ _ hb₅ hd₅ e₅, inj _ _ hb₆ hd₆ e₆]
+  have h₁ := inj _ _ hb₁ hd₁ e₁
+  have h₂ := inj _ _ hb₂ hd₂ e₂
+  have h₃ := inj _ _ hb₃ hd₃ e₃
+  have h₄ := inj _ _ hb₄ hd₄ e₄
+  have h₅ := inj _ _ hb₅ hd₅ e₅
+  have h₆ := inj _ _ hb₆ hd₆ e₆
+  cases b
+  cases d
+  simp only [Block.mk.injEq]
+  exact ⟨h₁, h₂, h₃, h₄, h₅, h₆⟩
 
 private theorem inj_of_order {m : ℕ} {f : ℕ → ℕ}
     (order : ∀ i j, i < j → j < m → f i ≠ f j) :
@@ -108,7 +115,7 @@ theorem Model.reject_hit {x : ℕ → ℤ} {n L H : ℕ} {s : Bool} {T : Family}
   obtain ⟨order, within, rows⟩ := hit
   have up : ∀ i j, i < j → j < τ.ranks → embed e i < embed e j :=
     fun i j hij hj => order j hj i hij
-  have inj := inj_of_order (m := τ.ranks) fun i j hij hj => by have := up i j hij hj; omega
+  have inj := inj_of_order (m := τ.ranks) (f := embed e) fun i j hij hj => by have := up i j hij hj; omega
   refine τ.cert.refutes_shadow check _ (h.shadow (embed e) up within rows ?_)
   intro b hb d hd eq
   refine block_eq_of_images inj (inside b hb) (inside d hd) ?_
@@ -123,7 +130,7 @@ theorem Model.reject_mirrorHit {x : ℕ → ℤ} {n L H : ℕ} {s : Bool} {T : F
   obtain ⟨order, within, rows⟩ := hit
   have down : ∀ i j, i < j → j < τ.ranks → embed e j < embed e i :=
     fun i j hij hj => order j hj i hij
-  have inj := inj_of_order (m := τ.ranks) fun i j hij hj => by have := down i j hij hj; omega
+  have inj := inj_of_order (m := τ.ranks) (f := embed e) fun i j hij hj => by have := down i j hij hj; omega
   refine τ.cert.refutes_shadow check _ (h.mirrorShadow (embed e) down within rows ?_)
   intro b hb d hd eq
   refine block_eq_of_images inj (inside b hb) (inside d hd) ?_
