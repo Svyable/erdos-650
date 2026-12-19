@@ -51,8 +51,25 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          F3_MATHLIB="$PWD/mathlib-pinned" F3_COVERAGE=1 F3_CLOSE=1 F3_NMAX=10 F3_JOBS=4 \
+          F3_MATHLIB="$PWD/mathlib-pinned" F3_WORK="$RUNNER_TEMP/f3-sample" F3_COVERAGE=1 F3_CLOSE=1 F3_NMAX=10 F3_JOBS=4 \
             research/f3-kernel-trees/check.sh
+      - name: Check subtree dominance and reverse-direction controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          src="$PWD/research/f3-kernel-trees"
+          math="$PWD/mathlib-pinned"
+          cd "$RUNNER_TEMP/f3-sample"
+          export LEAN_PATH="$PWD:$math/.lake/build/lib/lean"
+          for lib in "$math"/.lake/packages/*/.lake/build/lib/lean; do
+            [[ ! -d "$lib" ]] || export LEAN_PATH="$LEAN_PATH:$lib"
+          done
+          cp "$src/SubtreeDominance.lean" .
+          elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true SubtreeDominance.lean > SubtreeDominance.log
+          cat SubtreeDominance.log
+          python3 -I "$src/audit.py" . KernelTree.StateCovers.inv KernelTree.StateCovers.close \
+            KernelTree.stateCovers_inclusion_child KernelTree.stateCovers_reverse_rejected \
+            KernelTree.stateCovers_missing_moved_block_rejected
   close-fourteen:
     runs-on: ubuntu-latest
     timeout-minutes: 180
