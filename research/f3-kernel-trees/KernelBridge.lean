@@ -14,13 +14,18 @@ def Covers (M : ℕ) : Prop :=
   ∀ n L H : ℕ, n ≤ M → 0 < L → L < H → H < n → ∀ (s : Bool) (x : ℕ → ℤ) (S : Family),
     Model x n L H s S → Search n L H s (if s then n else n + 1) S → False
 
+/-- Coverage of actual ranked windows permits reflection before rows are chosen. -/
+def RankedCovers (M : ℕ) : Prop :=
+  ∀ n L H : ℕ, n ≤ M → ∀ (s : Bool) (k : ℤ) (D A : Marks) (x : ℕ → ℤ),
+    Ranked k D A x n L H s → D.card = (if s then n else n+1) → False
+
 variable {k N : ℤ} {D : Marks}
 
-theorem deficit_model (M : ℕ) (hM : M ≤ 15) (size : D.card ≤ M+1) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N)
+theorem deficit_ranked (M : ℕ) (hM : M ≤ 15) (size : D.card ≤ M+1)
+    (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N)
     (bad : (D.biUnion (Multiples k N)).card < D.card) :
-    ∃ n L H, n ≤ M ∧ 0 < L ∧ L < H ∧ H < n ∧
-      ∃ (s : Bool) (x : ℕ → ℤ) (S : Family), Model x n L H s S ∧
-        Search n L H s (if s then n else n+1) S := by
+    ∃ n L H, n ≤ M ∧ ∃ (s : Bool) (E A : Marks) (x : ℕ → ℤ),
+      Ranked k E A x n L H s ∧ E.card = (if s then n else n+1) := by
   let A := D.biUnion (Multiples k N)
   let n := A.card
   change n < D.card at bad
@@ -39,11 +44,7 @@ theorem deficit_model (M : ℕ) (hM : M ≤ 15) (size : D.card ≤ M+1) (bound :
       (s = true → k+N ∈ A ∧ k+2*N ∈ A) by
     obtain ⟨s,E,d,p,sz,remN,anc⟩ := aux
     obtain ⟨x,L,H,r⟩ := rankWindow d p inside rfl small (by change n ≤ _; split_ifs at sz <;> omega) remN anc
-    obtain ⟨S,card,m⟩ := r.model
-    rw [sz] at card
-    exact ⟨n,L,H,smallM,r.frame.sizes.1,r.frame.sizes.2.1,r.frame.sizes.2.2,s,x,S,m,
-      ⟨card,m.candidate.uniqueL,m.candidate.uniqueR,m.candidate.shape,fun _ _ _ _ _ _ a b =>
-        (m.candidate.order _ _ _ (.inl a) _ _ _ (.inl b)).1⟩⟩
+    exact ⟨n,L,H,smallM,s,E,A,x,r,sz⟩
   by_cases exc : N ∈ B ∧ N ∣ k
   · have np := (bound N (sub exc.1)).1
     have an : k+N ∈ A ∧ k+2*N ∈ A :=
@@ -58,7 +59,27 @@ theorem deficit_model (M : ℕ) (hM : M ≤ 15) (size : D.card ≤ M+1) (bound :
   · exact ⟨false,B,⟨fun a ha => bound a (sub ha),fun h e => exc ⟨h,e⟩,covers⟩,
       card_pos.mp (by omega),sizeB,by simp,by simp⟩
 
-theorem matching_of_closes (M : ℕ) (hM : M ≤ 15) (h : Covers M) (k N : ℤ) (D : Marks)
+theorem deficit_model (M : ℕ) (hM : M ≤ 15) (size : D.card ≤ M+1) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N)
+    (bad : (D.biUnion (Multiples k N)).card < D.card) :
+    ∃ n L H, n ≤ M ∧ 0 < L ∧ L < H ∧ H < n ∧
+      ∃ (s : Bool) (x : ℕ → ℤ) (S : Family), Model x n L H s S ∧
+        Search n L H s (if s then n else n+1) S := by
+  obtain ⟨n,L,H,hn,s,E,A,x,r,sz⟩ := deficit_ranked M hM size bound bad
+  obtain ⟨S,card,m⟩ := r.model
+  rw [sz] at card
+  exact ⟨n,L,H,hn,r.frame.sizes.1,r.frame.sizes.2.1,r.frame.sizes.2.2,s,x,S,m,
+    ⟨card,m.candidate.uniqueL,m.candidate.uniqueR,m.candidate.shape,fun _ _ _ _ _ _ a b =>
+      (m.candidate.order _ _ _ (.inl a) _ _ _ (.inl b)).1⟩⟩
+
+theorem Covers.ranked {M : ℕ} (h : Covers M) : RankedCovers M := by
+  intro n L H hn s k D A x r sz
+  obtain ⟨S,card,m⟩ := r.model
+  rw [sz] at card
+  exact h n L H hn r.frame.sizes.1 r.frame.sizes.2.1 r.frame.sizes.2.2 s x S m
+    ⟨card,m.candidate.uniqueL,m.candidate.uniqueR,m.candidate.shape,fun _ _ _ _ _ _ a b =>
+      (m.candidate.order _ _ _ (.inl a) _ _ _ (.inl b)).1⟩
+
+theorem matching_of_ranked_closes (M : ℕ) (hM : M ≤ 15) (h : RankedCovers M) (k N : ℤ) (D : Marks)
     (size : D.card ≤ M+1) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N) :
     ∃ f : D → ℤ, Function.Injective f ∧
       ∀ a : D, k < f a ∧ f a < k+3*N ∧ a.val ∣ f a := by
@@ -75,15 +96,21 @@ theorem matching_of_closes (M : ℕ) (hM : M ≤ 15) (h : Covers M) (k N : ℤ) 
     have card : B.card = U.card := card_image_of_injective _ Subtype.val_injective
     by_contra! w
     rw [←eq,←card] at w
-    obtain ⟨n,L,H,hn,lp,lh,hr,s,x,S,m,r⟩ :=
-      deficit_model M hM ((card_le_card sub).trans size) (fun a ha => bound a (sub ha)) w
-    exact h n L H hn lp lh hr s x S m r
+    obtain ⟨n,L,H,hn,s,E,A,x,r,sz⟩ :=
+      deficit_ranked M hM ((card_le_card sub).trans size) (fun a ha => bound a (sub ha)) w
+    exact h n L H hn s k E A x r sz
   obtain ⟨f,inj,hf⟩ := (all_card_le_biUnion_card_iff_existsInjective' t).mp hall
   refine ⟨f,inj,fun a => ?_⟩
   obtain ⟨v,d⟩ := mem_filter.mp (hf a)
   exact ⟨(mem_Ioo.mp v).1,(mem_Ioo.mp v).2,d⟩
 
-theorem good_of_closes (M : ℕ) (hM : M ≤ 15) (cover : Covers M) {m : ℕ} (hm : m ≤ M+1) :
+theorem matching_of_closes (M : ℕ) (hM : M ≤ 15) (h : Covers M) (k N : ℤ) (D : Marks)
+    (size : D.card ≤ M+1) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N) :
+    ∃ f : D → ℤ, Function.Injective f ∧
+      ∀ a : D, k < f a ∧ f a < k+3*N ∧ a.val ∣ f a :=
+  matching_of_ranked_closes M hM h.ranked k N D size bound
+
+theorem good_of_ranked_closes (M : ℕ) (hM : M ≤ 15) (cover : RankedCovers M) {m : ℕ} (hm : m ≤ M+1) :
     Good m m := by
   classical
   intro N A hA size x hx
@@ -101,7 +128,7 @@ theorem good_of_closes (M : ℕ) (hM : M ≤ 15) (cover : Covers M) {m : ℕ} (h
   have lo : (k : ℝ) ≤ x := Int.floor_le x
   have hi : x < (k : ℝ) + 1 := Int.lt_floor_add_one x
   have kp : 1 ≤ k := Int.le_floor.mpr (by simpa using hx)
-  obtain ⟨f,inj,hf⟩ := matching_of_closes M hM cover k N D (by omega) bd
+  obtain ⟨f,inj,hf⟩ := matching_of_ranked_closes M hM cover k N D (by omega) bd
   let e : Fin m ≃ D := (Fintype.equivFinOfCardEq (show Fintype.card D = m by rw [Fintype.card_coe,ds])).symm
   have pos (i : Fin m) := (bd _ (e i).property).1
   have fp (i : Fin m) : 0 < f (e i) := by have := (hf (e i)).1; omega
@@ -142,11 +169,28 @@ theorem good_of_closes (M : ℕ) (hM : M ≤ 15) (cover : Covers M) {m : ℕ} (h
       exact (hf (e i)).2.2
     exact_mod_cast dvd
 
-theorem exact_of_closes (M : ℕ) (hM : M ≤ 15) (cover : Covers M) {m : ℕ} (hm : m ≤ M+1) :
+theorem good_of_closes (M : ℕ) (hM : M ≤ 15) (cover : Covers M) {m : ℕ}
+    (hm : m ≤ M+1) : Good m m :=
+  good_of_ranked_closes M hM cover.ranked hm
+
+theorem exact_of_ranked_closes (M : ℕ) (hM : M ≤ 15) (cover : RankedCovers M) {m : ℕ} (hm : m ≤ M+1) :
     f3 m = m := by
   refine le_antisymm (SixteenApex.f3_le m) ?_
   exact le_csSup (show BddAbove {r : ℕ | Good m r} from
-    ⟨m,fun _ hr => SixteenApex.good_le hr⟩) (good_of_closes M hM cover hm)
+    ⟨m,fun _ hr => SixteenApex.good_le hr⟩) (good_of_ranked_closes M hM cover hm)
+
+theorem exact_of_closes (M : ℕ) (hM : M ≤ 15) (cover : Covers M) {m : ℕ}
+    (hm : m ≤ M+1) : f3 m = m :=
+  exact_of_ranked_closes M hM cover.ranked hm
+
+/-- Full ranked-window coverage at 15 marks would identify the first failure. -/
+theorem first_failure_of_ranked_closes (cover : RankedCovers 15) :
+    IsLeast {m : ℕ | f3 m < m} 17 := by
+  refine ⟨f3_seventeen_lt,?_⟩
+  intro m h
+  change f3 m < m at h
+  by_contra! low
+  exact h.ne (exact_of_ranked_closes 15 le_rfl cover (by omega))
 
 /-- With coverage at 15 marks, the first failure is at 17. -/
 theorem first_failure_of_closes (cover : Covers 15) : IsLeast {m : ℕ | f3 m < m} 17 := by
@@ -160,3 +204,7 @@ end KernelBridge
 #print axioms KernelBridge.deficit_model
 #print axioms KernelBridge.exact_of_closes
 #print axioms KernelBridge.first_failure_of_closes
+
+
+#print axioms KernelBridge.deficit_ranked
+#print axioms KernelBridge.first_failure_of_ranked_closes
