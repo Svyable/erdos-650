@@ -2,7 +2,7 @@ name: Verify Hall graph domination
 on:
   pull_request:
     paths:
-      - 'research/f3-domination/GraphDomination.lean'
+      - 'research/f3-domination/*.lean'
       - '.github/workflows/f3-domination.yml'
   workflow_dispatch:
 permissions:
@@ -25,7 +25,7 @@ jobs:
           ref: 0df444a360eaa60ab8c11dca51a86af692955474
           path: mathlib-pinned
           persist-credentials: false
-      - name: Replay and audit both named declarations
+      - name: Replay and audit domination and Hall dual declarations
         shell: bash
         run: |
           set -euo pipefail
@@ -36,14 +36,15 @@ jobs:
           cd mathlib-pinned
           lake exe cache get Mathlib.Data.Finset.Card
           lake env lean -DwarningAsError=true "$GITHUB_WORKSPACE/research/f3-domination/GraphDomination.lean" | tee "$RUNNER_TEMP/domination-audit.log"
+          lake env lean -DwarningAsError=true "$GITHUB_WORKSPACE/research/f3-domination/HallDual.lean" | tee -a "$RUNNER_TEMP/domination-audit.log"
           python3 - "$RUNNER_TEMP/domination-audit.log" <<'PY'
           import pathlib, re, sys
           log = pathlib.Path(sys.argv[1]).read_text()
           allowed = {"propext", "Classical.choice", "Quot.sound"}
-          for decl in ["shrink_sound", "bound_of_shrink"]:
-              pat = rf"'KernelTree\.Domination\.{decl}' depends on axioms: \[([^\]]*)\]"
+          for ns, decl in [("Domination", "shrink_sound"), ("Domination", "bound_of_shrink"), ("HallDual", "strict_expansion_of_complement"), ("HallDual", "complement_violation"), ("HallDual", "no_crossing")]:
+              pat = rf"'KernelTree\.{ns}\.{decl}' depends on axioms: \[([^\]]*)\]"
               matches = re.findall(pat, log)
-              if len(matches) != 1 or not {x.strip() for x in matches[0].split(",")} <= allowed:
+              if len(matches) != 1 or not {x.strip() for x in matches[0].split(",") if x.strip()} <= allowed:
                   raise SystemExit(f"Missing or nonstandard axiom audit: {decl}")
-          print("AXIOM_AUDIT_PASS: shrink_sound and bound_of_shrink")
+          print("AXIOM_AUDIT_PASS: all five declarations")
           PY
