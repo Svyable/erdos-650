@@ -31,7 +31,7 @@ F3_COVERAGE=1 F3_MIRROR=1 F3_CLOSE=1 F3_NMAX=13 F3_RANKED=14 F3_JOBS=2 CH=500 G=
 
 `F3_RANKED=N` builds `PacketMirror`, `StrictReflect`, `RungApex`,
 `RankedRung`, runs `ranked-coverage.py N` on the given trees and compiles
-`RankedRank<N>`. `closure.py` with `F3_RANKED=NMAX+1` composes
+`RankedRank<N>`, then checks that the same file with one donor import removed fails to compile (negative control). `closure.py` with `F3_RANKED=NMAX+1` composes
 `Covers NMAX` with `RankedClosesRank (NMAX+1)` via `ranked_covers_succ`
 and `exact_of_ranked_closes`. The audit requires every profile's `closed`,
 `KernelCoverage.kernel_coverage`, `KernelRankedRank14.closes_rank`,

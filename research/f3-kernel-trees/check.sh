@@ -176,6 +176,16 @@ if [ -n "${F3_RANKED:-}" ]; then
   for m in PacketMirror StrictReflect RungApex RankedRung; do compile "$m"; done
   python3 -I "$here/ranked-coverage.py" "$F3_RANKED" "$w" $profiles
   compile "RankedRank$F3_RANKED"
+  # Negative control: dropping one donor import must make the dispatcher fail.
+  drop=$(grep -m1 -E '^import P[0-9_]+\.All$' "RankedRank$F3_RANKED.lean" || true)
+  if [ -n "$drop" ]; then
+    grep -vxF "$drop" "RankedRank$F3_RANKED.lean" > "NegRankedRank$F3_RANKED.lean"
+    if $LEAN -DwarningAsError=true "NegRankedRank$F3_RANKED.lean" > "NegRankedRank$F3_RANKED.log" 2>&1; then
+      echo "negative control compiled without '$drop'" >&2; exit 1
+    fi
+    echo "negative control: RankedRank$F3_RANKED fails without '$drop'"
+    rm -f "NegRankedRank$F3_RANKED.lean"
+  fi
   coverage_audits="$coverage_audits KernelRankedRank$F3_RANKED.closes_rank"
 fi
 closed=
