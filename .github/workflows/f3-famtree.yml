@@ -1,0 +1,35 @@
+name: Family-tree checker bridge
+on:
+  push:
+    branches: [claude/f3-tight-hall-bench]
+    paths:
+      - 'research/f3-famtree/**'
+      - '.github/workflows/f3-famtree.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+      - name: Build with warnings fatal
+        run: |
+          set -euo pipefail
+          w="$RUNNER_TEMP/ft"; mkdir -p "$w"
+          cp research/f3-kernel-trees/TreeDefs.lean research/f3-famtree/FamTree.lean "$w/"
+          cd "$w"; export LEAN_PATH="$w"
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' FamTree.lean; then exit 1; fi
+          L="elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true"
+          $L -o TreeDefs.olean TreeDefs.lean
+          $L -o FamTree.olean FamTree.lean | tee out.txt
+          grep -q "depends on axioms: \[propext" out.txt || grep -q "does not depend on any axioms" out.txt
