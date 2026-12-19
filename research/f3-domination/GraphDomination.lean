@@ -114,4 +114,17 @@ example : shrink pathCompat ({0, 1, 2} : Finset Nat) [(1, 0), (2, 1)] = none := 
 #print axioms shrink_sound
 #print axioms bound_of_shrink
 
+/-- A checked domination chain followed by a small residual pool
+excludes every compatible selection above the residual cardinality. -/
+theorem bound_of_residual_card (C : α → α → Bool)
+    (hsym : ∀ a b, C a b = C b a)
+    (hints : List (α × α)) {R R' S : Finset α}
+    (hr : shrink C R hints = some R') (hS : Fits C R S) :
+    S.card ≤ R'.card := by
+  apply bound_of_shrink C hsym hints hr hS
+  intro T hT
+  exact Finset.card_le_card hT.1
+
+#print axioms bound_of_residual_card
+
 end KernelTree.Domination
