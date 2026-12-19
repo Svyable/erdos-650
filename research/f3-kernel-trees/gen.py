@@ -392,6 +392,53 @@ def key_cover_colour(C, KL, KR, need):
         raise ArithmeticError("key cover missed a live candidate")
     return groups
 
+def repair_colour(groups, adj):
+    """Try removing one small class by zero- or one-displacement moves."""
+    masks = [sum(1 << v for v in g) for g in groups]
+    for drop in sorted(range(len(groups)), key=lambda i: (len(groups[i]), i))[:2]:
+        if len(groups[drop]) > 4:
+            break
+        bins = masks.copy()
+        bins[drop] = 0
+        for v in groups[drop]:
+            ev = adj[v]
+            gaps = [(i, ev & m) for i, m in enumerate(bins) if i != drop]
+            for i, hit in gaps:
+                if not hit:
+                    bins[i] |= 1 << v
+                    break
+            else:
+                for i, hit in gaps:
+                    if hit & (hit - 1):
+                        continue
+                    w = hit.bit_length() - 1
+                    for j, m in enumerate(bins):
+                        if j != i and j != drop and not (adj[w] & m):
+                            bins[j] |= hit
+                            bins[i] = (bins[i] ^ hit) | (1 << v)
+                            break
+                    else:
+                        continue
+                    break
+                else:
+                    break
+        else:
+            out = []
+            for i, m in enumerate(bins):
+                if i == drop:
+                    continue
+                g = []
+                while m:
+                    bit = m & -m
+                    m ^= bit
+                    g.append(bit.bit_length() - 1)
+                out.append(g)
+            return out
+    return None
+
+
+REPAIR_COLOUR = os.environ.get("F3_REPAIR_COLOUR") == "1"
+
 def colour(C):
     """Greedy colouring of the live candidates in degree order: independent classes."""
     nb=[]; mem=[]
@@ -484,6 +531,12 @@ def visit(P,C,fresh,frozen=None,previous=None):
     cls=colour(C) if cls is None else cls
     if len(P)+len(cls)<T:
         toks.extend([7,len(cls)]+[z for cl in cls for z in [len(cl)]+cl]); st['colour']+=1; return
+    if REPAIR_COLOUR and len(P) + len(cls) == T:
+        fixed = repair_colour(cls, sadj)
+        if fixed is not None:
+            toks.extend([7,len(fixed)]+[z for cl in fixed for z in [len(cl)]+cl])
+            st['colour_repair'] += 1
+            return
     if len(P)==T:
         print("SURVIVOR",[B[c] for c in P],flush=True); st['surv']+=1; toks.append(99); return
     # branch on the last vertex of the last colour class: with it, then without it
