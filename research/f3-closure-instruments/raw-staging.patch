@@ -1,0 +1,29 @@
+--- a/.github/workflows/f3-close-sixteen.yml
++++ b/.github/workflows/f3-close-sixteen.yml
+@@ -154,10 +154,10 @@
+       - if: matrix.src == 'retry'
+         uses: actions/checkout@v4
+         with: {ref: '${{ env.RETRY_ARCHIVE_SHA }}', path: archive, sparse-checkout: research/f3-kernel-trees/samples/n15-retry, persist-credentials: false}
+-      - if: matrix.src == 'receipt'
++      - if: matrix.src == 'receipt' || matrix.src == 'raw'
+         uses: actions/download-artifact@v4
+         with:
+-          name: exact-receipt-${{ matrix.donor }}
++          name: ${{ matrix.src == 'raw' && format('raw-unverified-{0}', matrix.donor) || format('exact-receipt-{0}', matrix.donor) }}
+           run-id: ${{ matrix.run }}
+           github-token: ${{ github.token }}
+           path: ${{ runner.temp }}/receipt
+@@ -176,8 +176,12 @@
+               gzip -dc "archive/research/f3-kernel-trees/samples/n15-retry/$raw.gz" > "$RUNNER_TEMP/original.json"
+               printf '%s  %s\n' "$EXPECTED_SHA" "$RUNNER_TEMP/original.json" | sha256sum --strict -c -
+               (cd tools/research/f3-kernel-trees && python3 -B upgrade-model-apex.py "$RUNNER_TEMP/original.json" "$dst") ;;
+-            receipt)
++            receipt|raw)
+               cd "$RUNNER_TEMP/receipt"
++              if [[ "$SRC" == raw ]]; then
++                grep -Fxq "profile=$DONOR" provenance.txt
++                grep -Fxq "tools=$TOOLS_SHA" provenance.txt
++              fi
+               if [[ -s "$raw.gz" && ! -e "$raw" ]]; then gzip -dk "$raw.gz"; fi
+               test "$(wc -l < SHA256SUMS)" -eq 1
+               read -r digest listed < SHA256SUMS
