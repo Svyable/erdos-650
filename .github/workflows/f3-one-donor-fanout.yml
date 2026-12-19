@@ -1,0 +1,152 @@
+name: Replay the 16-label long donor across 12 runners
+# Opt in by explicitly labeling the draft; do not consume runners on push.
+on:
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: f3-fanout-P15_4_11_0
+  cancel-in-progress: false
+env:
+  TOOLS_SHA: 38aeaf9355d4470dd1636985a615dfddc5d1318a
+  MATHLIB_SHA: 0df444a360eaa60ab8c11dca51a86af692955474
+  DONOR: P15_4_11_0
+  RAW_SHA: 053e0f8842b84494a344f50ae46ee485cc523c46a248ea81b3ccc3763a831154
+  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+jobs:
+  prepare:
+    if: github.event.label.name == 'f3-fanout-approved' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.HEAD_SHA }}', persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.TOOLS_SHA }}', path: tools, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: leanprover-community/mathlib4, ref: '${{ env.MATHLIB_SHA }}', path: mathlib-pinned, persist-credentials: false}
+      - name: Install Lean and pinned imports
+        run: bash research/f3-kernel-trees/ci-lean.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: base-workspace
+          run-id: '50473852490'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/base
+      - uses: actions/download-artifact@v4
+        with:
+          name: raw-unverified-P15_4_11_0
+          run-id: '50451677446'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/input
+      - name: Compile common prerequisites and freeze the plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/input"
+          f=p_15_4_11_0.json
+          if [[ ! -f "$f" ]]; then gzip -dk "$f.gz"; fi
+          printf '%s  %s\n' "$RAW_SHA" "$f" | sha256sum --strict -c -
+          cd "$GITHUB_WORKSPACE"
+          F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/donor-fanout.sh prepare \
+            tools "$RUNNER_TEMP/base" "$RUNNER_TEMP/work" "$RUNNER_TEMP/input/$f"
+          tar -C "$RUNNER_TEMP" -I 'zstd -T0 -3' -cf "$RUNNER_TEMP/shared.tar.zst" work base "input/$f"
+          (cd "$RUNNER_TEMP" && sha256sum shared.tar.zst > shared.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shared
+          path: |
+            ${{ runner.temp }}/shared.tar.zst
+            ${{ runner.temp }}/shared.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: base-workspace
+          path: ${{ runner.temp }}/base
+          if-no-files-found: error
+          retention-days: 7
+
+  pieces:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        id: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.HEAD_SHA }}', persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.TOOLS_SHA }}', path: tools, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: leanprover-community/mathlib4, ref: '${{ env.MATHLIB_SHA }}', path: mathlib-pinned, persist-credentials: false}
+      - name: Install Lean and pinned imports
+        run: bash research/f3-kernel-trees/ci-lean.sh
+      - uses: actions/download-artifact@v4
+        with: {name: shared, path: '${{ runner.temp }}'}
+      - name: Check the prep handoff and restore it
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          sha256sum --strict -c shared.sha256
+          tar -I zstd -xf shared.tar.zst
+      - name: Compile only the assigned Q leaves
+        env:
+          BATCH: ${{ matrix.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/donor-fanout.sh piece \
+            tools "$RUNNER_TEMP/base" "$RUNNER_TEMP/work" "$RUNNER_TEMP/input/p_15_4_11_0.json" \
+            "$RUNNER_TEMP/out" "$BATCH"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: q-batch-${{ matrix.id }}
+          path: ${{ runner.temp }}/out
+          if-no-files-found: error
+          retention-days: 7
+
+  final:
+    needs: [prepare, pieces]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.HEAD_SHA }}', persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.TOOLS_SHA }}', path: tools, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: leanprover-community/mathlib4, ref: '${{ env.MATHLIB_SHA }}', path: mathlib-pinned, persist-credentials: false}
+      - name: Install Lean and pinned imports
+        run: bash research/f3-kernel-trees/ci-lean.sh
+      - uses: actions/download-artifact@v4
+        with: {name: shared, path: '${{ runner.temp }}'}
+      - name: Check the prep handoff and restore it
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          sha256sum --strict -c shared.sha256
+          tar -I zstd -xf shared.tar.zst
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'q-batch-*', path: '${{ runner.temp }}/batches'}
+      - name: Join every Q batch, compile Root and All, and audit the original theorem
+        shell: bash
+        run: |
+          set -euo pipefail
+          F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/donor-fanout.sh final \
+            tools "$RUNNER_TEMP/base" "$RUNNER_TEMP/work" "$RUNNER_TEMP/input/p_15_4_11_0.json" \
+            "$RUNNER_TEMP/batches"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: donor-P15_4_11_0
+          path: ${{ runner.temp }}/batches/P15_4_11_0.tar.zst
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
