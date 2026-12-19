@@ -45,11 +45,16 @@ forbid() {
 split_tree 350 4
 forbid "$name" TreeDefsFast.lean
 : > setup.txt
-while read -r m; do
-  case "$m" in */Subs|*/Q[0-9]*|*/Root|*/All) continue;; esac
-  compile_one "$m" >> setup.txt
-done < "$name/modules.txt"
-echo "setup modules (table + Base):"; awk '{s+=$2; if ($3>r) r=$3} END {printf "  %d files, %.1f s, peak %d MB\n", NR, s, r/1024}' setup.txt
+grep -E '/TableData$' "$name/modules.txt" | while read -r m; do compile_one "$m" >> setup.txt; done
+mapfile -t rows < <(grep -E '/TableRows[0-9]+$' "$name/modules.txt")
+for j in 2 4; do
+  t0=$(date +%s%N)
+  printf '%s\n' "${rows[@]}" | xargs -P "$j" -I{} bash -c 'compile_one "$@"' _ {} > "rows_$j.txt"
+  wall=$(( ($(date +%s%N)-t0)/1000000 ))
+  awk -v j="$j" -v w="$wall" '{s+=$2; if ($3>r) r=$3} END {printf "table rows jobs=%d files=%d wall=%.1fs cpu_sum=%.1fs peak=%d MB\n", j, NR, w/1000, s, r/1024}' "rows_$j.txt" | tee -a setup_summary.txt
+done
+compile_one "$name/Base" >> setup.txt
+awk '{printf "  %s %.1f s %d MB\n", $1, $2, $3/1024}' setup.txt | tee -a setup_summary.txt
 
 # Startup cost: an empty module that imports Subs.
 run_q() {  # label jobs files...
@@ -65,27 +70,24 @@ config() {  # label CH G jobs
   rm -f "$name"/Q*.lean "$name"/Q*.olean
   split_tree "$ch" "$g" > /dev/null
   forbid "$name"
-  if ! cmp -s "$name/Subs.lean" "subs_$ch.lean"; then
-    compile_one "$name/Subs" > /dev/null; cp "$name/Subs.lean" "subs_$ch.lean"
+  if ! cmp -s "$name/Subs.lean" subs_compiled.lean; then
+    compile_one "$name/Subs" > /dev/null; cp "$name/Subs.lean" subs_compiled.lean
   fi
   mapfile -t qs < <(grep -E '/Q[0-9]+$' "$name/modules.txt")
   run_q "$label" "$jobs" "${qs[@]}"
 }
 
 : > results.txt
-compile_one "$name/Subs" > /dev/null; cp "$name/Subs.lean" subs_350.lean
+compile_one "$name/Subs" > /dev/null; cp "$name/Subs.lean" subs_compiled.lean
 printf 'import %s.Subs\n' "$name" > Empty.lean
 compile_one Empty | awk '{printf "startup (import Subs): %.2f s, %d MB\n", $2, $3/1024}' | tee -a results.txt
 
+# Run 50426215723 measured CH/G (no effect, 579-606 s wall) and jobs=4 (583 -> 400 s).
 config prod_CH350_G4 350 4 2
-config CH350_G4_jobs4 350 4 4
 config CH350_G1 350 1 2
-config CH350_G16 350 16 2
-config CH1000_G1 1000 1 2
-config CH100_G16 100 16 2
 
 # Timing-only checker variant on the production pieces.
-config prod_rerun_CH350_G4 350 4 2   # noise check; also restores the CH=350 Q files
+config prod_rerun_CH350_G4 350 4 2   # noise check; restores the CH=350 G=4 Q files
 python3 -I - "$w" "$name" <<'PY'
 import os, re, sys
 w, name = sys.argv[1], sys.argv[2]
@@ -112,7 +114,8 @@ forbid "$name"
 compile_one "$name/FastFams" | awk '{printf "fast family table: %.1f s, %d MB\n", $2, $3/1024}' | tee -a results.txt
 mapfile -t fq < <(ls "$name"/FQ*.lean | sed 's/\.lean$//' | sort -V)
 run_q fast_CH350_G4 2 "${fq[@]}"
+run_q fast_CH350_G4_jobs4 4 "${fq[@]}"
 
 # Per-piece costs from the G=1 run, against what each piece holds.
 CH=350 python3 -I "$here/piece_costs.py" "$w/$TREE.json" "$w/q_CH350_G1.txt" | tee -a results.txt
-echo; echo "== results =="; cat results.txt
+echo; echo "== results =="; cat setup_summary.txt results.txt
