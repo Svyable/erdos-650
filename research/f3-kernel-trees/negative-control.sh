@@ -13,15 +13,22 @@ src, log, expected = sys.argv[1:]
 data = Path(log).read_text(errors="replace")
 if re.search(r"heartbeat|maximum recursion depth|out of memory|stack overflow|segmentation fault", data, re.I):
     sys.exit(1)
+header = re.compile(r"(?:(?:[^\s:]+/)?"+re.escape(src)
+                    +r"):\d+:\d+: error(?:\([A-Za-z0-9_.]+\))?:\s+")
+unknown = re.compile(r"unknown (?:identifier|constant)\s+([`'])([^\s`']+)\1(?:[\s.]|$)", re.I)
 for line in data.splitlines():
-    if not re.match(r"(?:[^\s:]+/)?"+re.escape(src)+r":\d+:\d+: error:", line):
+    found = header.match(line)
+    if not found:
         continue
+    message = line[found.end():]
     if expected == "@missing-rank15":
-        if "RankedRank15.olean" in line and ("does not exist" in line or "not found" in line):
+        if re.search(r"(?<![\w.])RankedRank15\.olean(?![\w.])", message) and (
+            "does not exist" in message or "not found" in message
+        ):
             sys.exit(0)
-    elif re.search(r"unknown (?:identifier|constant)\b", line, re.I):
-        if any(re.search(r"(?<![A-Za-z0-9_.'’])"+re.escape(x)+r"(?![A-Za-z0-9_.'’])", line)
-               for x in expected.split("|")):
+    else:
+        name = unknown.match(message)
+        if name and name[2] in expected.split("|"):
             sys.exit(0)
 sys.exit(1)
 PY

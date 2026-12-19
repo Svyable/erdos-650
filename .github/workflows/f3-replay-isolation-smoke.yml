@@ -65,6 +65,10 @@ jobs:
           cd "$RUNNER_TEMP"
           printf 'theorem test : True := Missing.donor\n' > NegSmoke.lean
           expect_lean_rejection NegSmoke.lean real.txt Missing.donor elan run leanprover/lean4:v4.33.1 lean
+          expect_lean_rejection NegSmoke.lean plain.txt Missing.donor bash -c 'printf "%s\n" "NegSmoke.lean:1:1: error: Unknown identifier \`Missing.donor\`"; exit 1' _
+          expect_lean_rejection NegSmoke.lean missing-rank.txt @missing-rank15 bash -c 'printf "%s\n" "NegSmoke.lean:1:0: error: object file /work/RankedRank15.olean of module RankedRank15 does not exist"; exit 1' _
+          if expect_lean_rejection NegSmoke.lean misleading.txt Missing.donor bash -c 'printf "%s\n" "NegSmoke.lean:1:1: error(lean.unknownIdentifier): Unknown identifier \`Other.donor\` (expected Missing.donor)"; exit 1' _; then exit 1; fi
+          if expect_lean_rejection NegSmoke.lean resource.txt Missing.donor bash -c 'printf "%s\n" "NegSmoke.lean:1:1: error(lean.unknownIdentifier): Unknown identifier \`Missing.donor\`" "maximum recursion depth"; exit 1' _; then exit 1; fi
           if expect_lean_rejection NegSmoke.lean wrong-symbol.txt Other.donor elan run leanprover/lean4:v4.33.1 lean; then exit 1; fi
           if F3_NEG_TIMEOUT=0.1 expect_lean_rejection NegSmoke.lean timeout.txt Missing.donor bash -c 'sleep 2' _; then exit 1; fi
           if expect_lean_rejection NegSmoke.lean killed.txt Missing.donor bash -c 'kill -KILL $$' _; then exit 1; fi
