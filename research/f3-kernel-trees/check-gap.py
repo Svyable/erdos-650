@@ -5,11 +5,12 @@ import random
 from pathlib import Path
 
 gen = Path(__file__).with_name("gen.py")
-span = next(n for n in ast.parse(gen.read_text()).body
-            if isinstance(n, ast.FunctionDef) and n.name == "exact_span")
+span = [n for n in ast.parse(gen.read_text()).body
+        if isinstance(n, ast.FunctionDef) and n.name in ("exact_eliminator", "exact_span")]
 scope = {"Fraction": Fraction}
-exec(compile(ast.Module(body=[span], type_ignores=[]), str(gen), "exec"), scope)
+exec(compile(ast.Module(body=span, type_ignores=[]), str(gen), "exec"), scope)
 exact_span = scope["exact_span"]
+exact_eliminator = scope["exact_eliminator"]
 
 def check(rows, target, expected=True):
     coeff = exact_span(rows, target)
@@ -69,4 +70,12 @@ for i in range(1024):
     v = {k:sum(row[k]*c for row,c in zip(rows,coeff)) for k in range(7)}
     check(rows, v)
     check(rows, dict(v)|{7:1}, False)
-print("2052 exact-span controls passed")
+    # Equal quotient shadows must agree, even when their row history is omitted.
+    shift = {k: rng.randrange(-8, 9) for k in range(8)}
+    moved = {k: shift[k] + v.get(k, 0) for k in shift}
+    shadow = exact_eliminator(rows, history=False)
+    if shadow(shift)[0] != shadow(moved)[0]:
+        raise ValueError("row-span translate changed its shadow")
+    if shadow(shift)[0] == shadow(moved | {7: moved[7]+1})[0]:
+        raise ValueError("independent coordinate did not change its shadow")
+print("2052 exact-span and 2048 quotient-shadow controls passed")
