@@ -27,7 +27,57 @@ controls including independent-coordinate mutations. An equality witness is
 still reconstructed from the packet rows; numerical feasibility never
 discharges a leaf.
 
-`replay/pending/p_15_2_11_0.json.gz` holds the 2,101-node output (raw SHA-256
+`replay/p_15_2_11_0.json.gz` holds the 2,101-node output (raw SHA-256
 `6e3c94076ac3a46a82364e37ab8ad61b7c91934445013b6e5956a804b9cd5573`).
-It is not a checked profile until its `.closed` theorem and axiom audit pass.
+The priority replay workflow checks the archived `P15_6_11_1` input on the
+exact PR head. It is a one-profile check, not the manual full-rank fan-out.
 
+## Opposite shadows, a second short circuit
+
+`F3_PROJECT_SIGNS=1` also looks for two inequality rows whose shadows
+cancel with nonnegative weights and a positive right-hand side (or one such
+row whose shadow is zero). Recover the equality-row combination, clear
+denominators, and verify the resulting Farkas vector using the existing
+integer checker. This shortcut can fire before either LP. Transport of an
+unverified numerical result is not involved.
+
+| Profile | Colour first only | With opposite shadows | Tree nodes (both) |
+| --- | ---: | ---: | ---: |
+| P15_2_11_0 | 302 LP calls | 128 | 2,101 |
+| P15_2_12_0 | 110 LP calls | 53 | 1,501 |
+| P15_4_8_0 | 260 LP calls | 188 | 703 |
+| P15_3_13_1 | 3,880 LP calls | 1,474 | 29,117 |
+
+`python3 -I -O check-sign-shadow.py` passed nine exact controls:
+including one-coordinate perturbation, zero right-hand side, proportional
+same-sign shadows, and a nonhomogeneous equality. This is an opt-in
+generator heuristic, not a new trusted Lean rule. On the small control
+P15_2_11_0, colour-first nearly doubled the raw token size; a smaller LP-call
+count is not evidence that kernel replay got faster. The optional
+`F3_COLOUR_FIRST_MAX_VERTICES` caps the size of an early colour leaf without
+removing the normal late colour check; 128 shipped about 364 KiB there
+instead of 388 KiB and used 350 instead of 302 LP calls in the separate cap
+probe. No cap is presumed universally best.
+
+### Archived exact inputs
+
+| Input | Nodes | SHA-256 (uncompressed JSON) | Status |
+| --- | ---: | --- | --- |
+| `p_15_2_11_0.json.gz` | 2,101 | `6e3c94076ac3a46a82364e37ab8ad61b7c91934445013b6e5956a804b9cd5573` | Lean All and axiom audit passed |
+| `pending/p_15_2_12_0.json.gz` | 1,501 | `7944f68cd6b14ba265d914dda8aea4761e5338508542cc5834726021fe1de879` | generated only |
+| `p_15_2_13_0.json.gz` | 119 | `ca200dbb014dc2f43276fece5868e8d1c1573c91da8bf5941dd1dcee87d0f1fc` | Lean All and axiom audit passed |
+| `pending/p_15_3_13_1.json.gz` | 29,117 | `b1b44cc811590f3c01d1aa667ca97d802bc7e55bc5c3f658da537adac4c54602` | generated only |
+
+The P15_2_11_0 input is the colour-first + quotient-step variant, not the
+opposite-sign variant. Warning-fatal replay through `All` returned
+`AXIOM_AUDIT_PASS 8 required, 32 audited, standard axioms only` with
+`TABLE_ROWS=24 F3_FAMILY_ROWS=128 CH=350 G=4 F3_JOBS=2`. P15_2_13_0
+uses only colour and count leaves. All these claims stop at specific
+profiles; full rank-15 coverage and the 3N threshold theorem remain open.
+
+The two named direct certificates, `P15_2_11_0.closed` and
+`P15_2_13_0.closed`, each use only `propext`, `Classical.choice`,
+and `Quot.sound`. The separate `replay/P15_4_13_0.lean` mirror theorem
+compiled against the first on the same toolchain with those same axioms.
+An opposite-shadow-generated replay of the already checked P15_4_8_0 also
+passed All and the 8-required/32-audited check. No whole-rank claim.

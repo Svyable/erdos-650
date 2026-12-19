@@ -262,6 +262,50 @@ def gapcert(R,P):
             for (idx,d),l in zip(E,mi): full[idx]=l
             return (p,q,den,full)
     return None
+PROJECT_SIGNS = os.getenv('F3_PROJECT_SIGNS') == '1'
+def signcert_project(R):
+    """Drop a branch when nonnegative constraint shadows cancel with positive RHS."""
+    E = [(i, d) for i, (_, d, c, eq) in enumerate(R) if eq and c == 0]
+    rows = [d for _, d in E]
+    reduce = exact_eliminator(rows, history=False)
+    seen = {}
+    for i, (_, row, c, eq) in enumerate(R):
+        if eq:
+            continue
+        v, _ = reduce(row)
+        if not v:
+            if c <= 0:
+                continue
+            weights = {i: Fraction(1)}
+        else:
+            scale = abs(v[min(v)])
+            sig = tuple(sorted((k, x/scale) for k,x in v.items()))
+            opposed = tuple((k,-x) for k,x in sig)
+            prior = seen.get(opposed)
+            if prior is None or c/scale + prior[2] <= 0:
+                old = seen.get(sig)
+                if old is None or c/scale > old[2]:
+                    seen[sig] = (i, scale, c/scale)
+                continue
+            j, other, _ = prior
+            weights = {i: 1/scale, j: 1/other}
+        target = {}
+        for j,w in weights.items():
+            for k,x in R[j][1].items():
+                add(target,k,w*x)
+        rest, eqweights = exact_eliminator(rows)(target, trace=True)
+        if rest:
+            raise ArithmeticError("opposite shadows disagree on replay")
+        for j,w in eqweights.items():
+            weights[E[j][0]] = -w
+        den = lcm(*(w.denominator for w in weights.values()))
+        full = [int(den*weights.get(j, 0)) for j in range(len(R))]
+        if not check_farkas(R,full):
+            raise ArithmeticError("opposite shadow certificate failed reconstruction")
+        return full
+    return None
+
+
 FK={'F0':0,'F3':1,'FL1':2,'FL2':3,'FH1':4,'FH2':5,'FA1':6,'FA2':7}
 BK={'B0':0,'B1':1,'E1':2,'E2':3,'E3':4,'X1':5,'X2':6,'X3':7,'X4':8}
 def rid_of(kind,lp):
@@ -367,6 +411,9 @@ def colour(C):
         else: nb.append(sadj[v]); mem.append([v])
     return mem
 COLOUR_FIRST = os.getenv("F3_COLOUR_FIRST") == "1"
+COLOUR_FIRST_MAX_VERTICES = int(os.getenv("F3_COLOUR_FIRST_MAX_VERTICES", "0"))
+if COLOUR_FIRST_MAX_VERTICES < 0:
+    raise ValueError("F3_COLOUR_FIRST_MAX_VERTICES must be nonnegative")
 CACHE_CORE = os.getenv('F3_CACHE_CORE') == '1'
 cores = {}
 def global_kind(kind,P):
@@ -407,7 +454,8 @@ def visit(P,C,fresh,frozen=None,previous=None):
     cls = frozen
     if COLOUR_FIRST and C:
         cls = colour(C) if cls is None else cls
-        if len(P)+len(cls)<T:
+        compact = not COLOUR_FIRST_MAX_VERTICES or C.bit_count() <= COLOUR_FIRST_MAX_VERTICES
+        if compact and len(P)+len(cls)<T:
             toks.extend([7,len(cls)]+[z for cl in cls for z in [len(cl)]+cl]); st['colour']+=1; return
     if fresh and len(P)>=2:
         R=rows_of(P)
@@ -415,7 +463,11 @@ def visit(P,C,fresh,frozen=None,previous=None):
         if f is not None:
             st['core_reuse'] += 1
         else:
-            f,previous=farkas(R,previous)
+            f=signcert_project(R) if PROJECT_SIGNS else None
+            if f is not None:
+                st['sign_short_circuit'] += 1
+            else:
+                f,previous=farkas(R,previous)
             if CACHE_CORE and f is not None:
                 core_store(R,P,f)
         if f is not None:
