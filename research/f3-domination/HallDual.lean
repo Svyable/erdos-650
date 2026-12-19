@@ -1,5 +1,5 @@
 import Mathlib.Data.Finset.Card
-import Mathlib.Tactic.Omega
+import Lean.Elab.Tactic.Omega
 
 namespace KernelTree.HallDual
 
