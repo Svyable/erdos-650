@@ -60,7 +60,7 @@ proof.extend(["theorem fok : famsOK A W F nf fams = true := by",
               f"  refine famsOK_of_slices A W F nf fams ?_ famTailOK0"])
 if n == 0:
     # No append or addition occurs in the empty-family length goal.
-    proof.append("  exact rfl")
+    proof.append("  exact Nat.le_refl 0")
 else:
     proof.extend([f"  simp only [{simplifiers}]", "  decide"])
 edited=[]
