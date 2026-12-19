@@ -1,0 +1,186 @@
+name: Remaining 16-label donors on shared checker oleans
+# Orbits the one-workspace build (f3-close-sixteen.yml) still lacks, replayed
+# from raw trees already generated and saved by earlier runs. These donors
+# have thousands of proof files (P15_4_11_0: 5128), more than one 6-hour job
+# compiles, so each replay is split across runners (shard-donor.sh):
+#  - shard: prepares the donor exactly as replay-donor.sh does (split-limits.py
+#    writes subs and pieces in chunks) and compiles the Q/Root modules with
+#    index k mod n; Lean elaborates and kernel-checks each one.
+#  - gather: prepares the donor again, checks every regenerated .lean file and
+#    every shard olean by SHA-256, requires the shards to cover each Q/Root
+#    module exactly once, compiles All, audits <donor>.closed (standard axioms
+#    only), checks each shard's imported modules hash the same as its own,
+#    and packs donor-<P> like replay-donor.sh.
+# Every donor compiles against this run's base oleans and is packed as
+# donor-<P>, the same artifact the one-workspace build consumes by run id.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f3-sixteen-donor-queue.yml'
+      - 'research/f3-kernel-trees/replay-donor.sh'
+      - 'research/f3-kernel-trees/split-limits.py'
+      - 'research/f3-kernel-trees/shard-donor.sh'
+      - 'research/f3-kernel-trees/sharded-check.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  TOOLS_SHA: 38aeaf9355d4470dd1636985a615dfddc5d1318a
+  MATHLIB_SHA: 0df444a360eaa60ab8c11dca51a86af692955474
+jobs:
+  base:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.HEAD_SHA }}', persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.TOOLS_SHA }}', path: tools, persist-credentials: false}
+      - name: Checker sources are identical in both trees
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in research/f3-kernel-trees/{TreeDefs,TreeSound,FamilyShards,KernelBridge,RungApex,RankedRung}.lean \
+                   research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure,PacketWindow,SixteenApex,PacketMirror,StrictReflect}.lean \
+                   research/f3-crt-counterexample/{PinnedDefinitions,ThreePools,ApexAdapter,GadgetCRT,FinalGadgets}.lean; do
+            cmp "$f" "tools/$f"
+          done
+      - uses: actions/checkout@v4
+        with: {repository: leanprover-community/mathlib4, ref: '${{ env.MATHLIB_SHA }}', path: mathlib-pinned, persist-credentials: false}
+      - name: Install Lean and pinned imports
+        run: bash research/f3-kernel-trees/ci-lean.sh
+      - name: Build the checker modules once
+        shell: bash
+        run: |
+          set -euo pipefail
+          F3_MATHLIB="$PWD/mathlib-pinned" F3_WORK="$RUNNER_TEMP/base" F3_FAMILY_SHADOW=1 \
+            bash tools/research/f3-kernel-trees/check.sh --base
+          (cd "$RUNNER_TEMP/base" && sha256sum *.olean | tee SHA256SUMS-olean.txt)
+      - uses: actions/upload-artifact@v4
+        with: {name: base-workspace, path: '${{ runner.temp }}/base/', retention-days: 14}
+
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.p.outputs.shards }}
+      donors: ${{ steps.p.outputs.donors }}
+    steps:
+      - id: p
+        shell: python3 {0}
+        run: |
+          import json, os
+          # donor, run id, artifact, raw-tree SHA-256, shard count
+          D = [
+            ('P15_4_11_0', '50451677446', 'raw-unverified-P15_4_11_0', '053e0f8842b84494a344f50ae46ee485cc523c46a248ea81b3ccc3763a831154', 14),
+            ('P15_4_11_1', '50459201927', 'raw-unverified-P15_4_11_1', '87ccdad24bd88da551e9410c8ab075ab7fb1d08834e06d26d88fc4399582ff04', 10),
+            ('P15_4_12_1', '50451677446', 'raw-unverified-P15_4_12_1', '15a7740972886aa6825419e5512a070e399429daf7a639046ac0280b538feb10', 6),
+          ]
+          donors = [dict(donor=d, run=r, artifact=a, sha=h, n=n) for d, r, a, h, n in D]
+          shards = [dict(x, k=k) for x in donors for k in range(x['n'])]
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+            f.write('shards=' + json.dumps({'include': shards}) + '\n')
+            f.write('donors=' + json.dumps({'include': donors}) + '\n')
+
+  shard:
+    needs: [base, plan]
+    name: Shard ${{ matrix.donor }} ${{ matrix.k }}/${{ matrix.n }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      max-parallel: 15
+      matrix: ${{ fromJSON(needs.plan.outputs.shards) }}
+    env: &donor_env
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      DONOR: ${{ matrix.donor }}
+      EXPECTED_SHA: ${{ matrix.sha }}
+    steps:
+      - &co_head
+        uses: actions/checkout@v4
+        with: {ref: '${{ env.HEAD_SHA }}', persist-credentials: false}
+      - &co_tools
+        uses: actions/checkout@v4
+        with: {ref: '${{ env.TOOLS_SHA }}', path: tools, persist-credentials: false}
+      - &dl_raw
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/raw
+      - &stage
+        name: Stage the saved tree and check its hash
+        shell: bash
+        run: |
+          set -euo pipefail
+          raw="p_${DONOR#P}.json"
+          cd "$RUNNER_TEMP/raw"
+          if [[ ! -e "$raw" ]]; then gzip -dk "$raw.gz"; fi
+          read -r digest listed < SHA256SUMS
+          [[ "$digest" =~ ^[0-9a-f]{64}$ && "$listed" == "$raw" ]]
+          sha256sum --strict -c SHA256SUMS
+          [[ "$digest" == "$EXPECTED_SHA" ]]
+          printf 'saved tree %s  %s (run %s)\n' "$digest" "$raw" "${{ matrix.run }}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - &co_math
+        uses: actions/checkout@v4
+        with: {repository: leanprover-community/mathlib4, ref: '${{ env.MATHLIB_SHA }}', path: mathlib-pinned, persist-credentials: false}
+      - &lean
+        name: Install Lean and pinned imports
+        run: bash research/f3-kernel-trees/ci-lean.sh
+      - &dl_base
+        uses: actions/download-artifact@v4
+        with: {name: base-workspace, path: '${{ runner.temp }}/base'}
+      - name: Compile this shard's Q/Root modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          F3_JOBS=4 F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/shard-donor.sh \
+            "$PWD/tools" "$RUNNER_TEMP/base" "$RUNNER_TEMP/w" "$RUNNER_TEMP/raw/p_${DONOR#P}.json" \
+            shard "${{ matrix.k }}" "${{ matrix.n }}" "$RUNNER_TEMP/shard-${{ matrix.k }}.tar" 2>&1 | tee "$RUNNER_TEMP/shard.log"
+          tail -1 "$RUNNER_TEMP/w/shard-info.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: {name: 'shard-${{ matrix.donor }}-${{ matrix.k }}', path: '${{ runner.temp }}/shard-${{ matrix.k }}.tar', retention-days: 7, compression-level: 0}
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: {name: 'shard-log-${{ matrix.donor }}-${{ matrix.k }}', path: '${{ runner.temp }}/shard.log', if-no-files-found: ignore}
+
+  gather:
+    needs: [base, plan, shard]
+    if: ${{ always() && needs.base.result == 'success' && needs.plan.result == 'success' }}
+    name: Gather ${{ matrix.donor }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.donors) }}
+    env: *donor_env
+    steps:
+      - *co_head
+      - *co_tools
+      - *dl_raw
+      - *stage
+      - *co_math
+      - *lean
+      - *dl_base
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shard-${{ matrix.donor }}-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/shards
+      - name: Restore the shards, compile All, audit, pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(ls "$RUNNER_TEMP"/shards/shard-*.tar | wc -l)" -eq "${{ matrix.n }}"
+          F3_JOBS=4 F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/shard-donor.sh \
+            "$PWD/tools" "$RUNNER_TEMP/base" "$RUNNER_TEMP/w" "$RUNNER_TEMP/raw/p_${DONOR#P}.json" \
+            gather "$RUNNER_TEMP/shards" "$RUNNER_TEMP/$DONOR.tar.zst" 2>&1 | tee "$RUNNER_TEMP/gather.log"
+          grep -E 'restored|AXIOM_AUDIT_PASS' "$RUNNER_TEMP/gather.log" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: {name: 'donor-${{ matrix.donor }}', path: '${{ runner.temp }}/${{ matrix.donor }}.tar.zst', retention-days: 14, compression-level: 0}
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: {name: 'gather-log-${{ matrix.donor }}', path: '${{ runner.temp }}/gather.log', if-no-files-found: ignore}
