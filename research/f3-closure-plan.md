@@ -21,6 +21,13 @@ not a claim about the original 2N problem.
 - A reported fixed-slice family/vertex table cost of 136 s survived both
   Hall changes. The lookup-tree benchmark is pending; no speedup assumed.
 
+## Exact-head reconciliation (Dec 18, 19:57 Chicago)
+
+- **15: locally proved, exact-head CI not yet replayed.** The pinned [e3f241b report](https://github.com/Svyable/erdos-650/commit/e3f241b11a8184fc789b0e8b8497acdfc54b3b2c) names `KernelClosure.f3_exact : m ≤ 15 → f3 m = m`, 156/156 rank-14 instances, a missing-import negative control, and 78 required / 141 audited declarations with standard axioms. This is a local receipt for the exact theorem, not a green exact-head `close-fifteen` job. That job was intentionally [skipped on the PR event](https://github.com/Svyable/erdos-650/actions/runs/50427237350/job/155591712640); it runs only on manual dispatch. Do not regenerate rank-14 donor trees to treat the skip as a proof failure.
+- **16: import checked donors instead of assigning them again.** Exact-head [#121 replay](https://github.com/Svyable/erdos-650/actions/runs/50420114860) certified `P15_6_11_1`, `P15_3_13_1`, and `P15_4_9_0` with its `P15_6_11_0` mirror. Import/replay on the integration head still matters. These are named obligations, not a count to add to another branch's total.
+- **Pair domino: keep opt-in.** The [dedicated replay step](https://github.com/Svyable/erdos-650/actions/runs/50428241867/job/155595019789) passed at `42ba7cb`, including bad-certificate controls. The full workflow was still running. Neither quick control saved nodes, so do not turn it on across all profiles.
+- **Next benchmark:** if `P15_3_11_0` is still missing in the live manifest, use it with prospective loose mirror `P15_4_12_0`. Compare baseline and pair-domino generation under the same resource cap; reuse identical certified table inputs for replay, if compatible. Separately compare the lookup checker on identical certificates. Record whether either option closes the donor or lowers full replay wall time. Timeout or unchanged wall time is a stop signal, not a reason to widen the search.
+
 ## Critical path
 
 1. **Make the final assembly fail closed.** On the pinned integration head,
