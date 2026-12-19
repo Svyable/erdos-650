@@ -42,4 +42,40 @@ theorem no_crossing {L M : Type} [DecidableEq L] [DecidableEq M]
 #print axioms complement_violation
 #print axioms no_crossing
 
+/-- Full finite-incidence bridge. The Hall premise is required only for
+proper label subsets; nonempty incidence makes the complement proper. -/
+theorem strict_expansion {L M : Type} [DecidableEq L] [DecidableEq M]
+    (A : Finset L) (B T : Finset M) (E : L → M → Prop)
+    [DecidableRel E]
+    (hT : T ⊆ B)
+    (hdef : A.card = B.card + 1)
+    (hincident : (A.filter (fun l => ∃ m ∈ T, E l m)).Nonempty)
+    (hhall : ∀ S : Finset L, S ⊆ A → S ≠ A →
+      S.card ≤ (B.filter (fun m => ∃ l ∈ S, E l m)).card) :
+    T.card + 1 ≤ (A.filter (fun l => ∃ m ∈ T, E l m)).card := by
+  let I := A.filter (fun l => ∃ m ∈ T, E l m)
+  let S := A \ I
+  have hI : I ⊆ A := Finset.filter_subset _ _
+  have hS : S ⊆ A := Finset.sdiff_subset
+  have hproper : S ≠ A := by
+    obtain ⟨a, ha⟩ := hincident
+    intro heq
+    have hs : a ∈ S := heq.symm ▸ hI ha
+    exact (Finset.mem_sdiff.mp hs).2 ha
+  have hcross : B.filter (fun m => ∃ l ∈ S, E l m) ⊆ B \ T := by
+    intro m hm
+    obtain ⟨hmB, l, hl, he⟩ := Finset.mem_filter.mp hm
+    refine Finset.mem_sdiff.mpr ⟨hmB, ?_⟩
+    intro hmT
+    exact (Finset.mem_sdiff.mp hl).2
+      (Finset.mem_filter.mpr ⟨hS hl, m, hmT, he⟩)
+  have hc := (hhall S hS hproper).trans (Finset.card_le_card hcross)
+  have hsCard : S.card = A.card - I.card := Finset.card_sdiff_of_subset hI
+  have htCard : (B \ T).card = B.card - T.card := Finset.card_sdiff_of_subset hT
+  rw [hsCard, htCard] at hc
+  exact strict_expansion_of_complement A.card B.card I.card T.card
+    hdef (Finset.card_le_card hI) (Finset.card_le_card hT) hc
+
+#print axioms strict_expansion
+
 end KernelTree.HallDual
