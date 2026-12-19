@@ -57,9 +57,12 @@ for i,st,_ in reversed(slices):
 simplifiers=", ".join(["fams","nf","List.length_append","List.length_nil","Nat.reduceAdd"]
                       +[f"famTail{i}" for i in range(n+1)]+[f"famLen{i}" for i in range(n)])
 proof.extend(["theorem fok : famsOK A W F nf fams = true := by",
-              f"  refine famsOK_of_slices A W F nf fams ?_ famTailOK0",
-              f"  simp only [{simplifiers}]",
-              "  decide"])
+              f"  refine famsOK_of_slices A W F nf fams ?_ famTailOK0"])
+if n == 0:
+    # No append or addition occurs in the empty-family length goal.
+    proof.append("  exact rfl")
+else:
+    proof.extend([f"  simp only [{simplifiers}]", "  decide"])
 edited=[]
 for line in lines:
     if line in defs.values():
