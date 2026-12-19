@@ -91,6 +91,36 @@ theorem missing_seam :
       (fun t => !(decide (t = p 4 11 false))))) = [p 4 11 false] := by decide
 theorem planned_complete : remaining (matrix ++ remainingRepresentatives) = [] := by decide
 
+
+/-- Keep a donor only if removing all occurrences exposes a real profile gap. -/
+def dropDonor (ds : List Profile) (t : Profile) : List Profile :=
+  ds.filter fun u => !(decide (u = t))
+
+def irredundant (ds : List Profile) : Bool :=
+  ds.all fun t => !(remaining (dropDonor ds t)).isEmpty
+
+def completeManifest : List Profile := matrix ++ remainingRepresentatives
+
+/-- All 26 representative donors are load-bearing for this plan. This is
+    arithmetic on profile registries, not replay or semantic closure. -/
+theorem completeManifest_irredundant : irredundant completeManifest = true := by decide
+
+/-- Successful donor jobs from #135 run 50473852490 at head 87245268976c,
+    sampled at 12:22 UTC on 2026-12-19. Not a live status assertion. -/
+def replayedAtSnapshot : List Profile :=
+  matrix ++ [p 3 10 false, p 3 11 false, p 5 11 true]
+
+theorem replayedAtSnapshot_gap :
+    remaining replayedAtSnapshot =
+      [p 4 10 false, p 4 11 false, p 4 11 true,
+       p 5 11 false, p 4 12 true, p 5 12 true] := by decide
+
+theorem omitted_strict_fixed_point :
+    remaining (dropDonor completeManifest (p 4 12 true)) = [p 4 12 true] := by decide
+
+#print axioms completeManifest_irredundant
+#print axioms replayedAtSnapshot_gap
+#print axioms omitted_strict_fixed_point
 #print axioms covered_sound
 #print axioms all_profiles_sound
 #print axioms matrix_size
