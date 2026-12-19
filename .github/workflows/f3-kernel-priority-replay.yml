@@ -92,8 +92,8 @@ jobs:
               for lib in "$F3_MATHLIB"/.lake/packages/*/.lake/build/lib/lean; do
                 if [ -d "$lib" ]; then export LEAN_PATH="$LEAN_PATH:$lib"; fi
               done
-              lean -DwarningAsError=true -o PacketMirror.olean PacketMirror.lean > PacketMirror.log
-              lean -DwarningAsError=true -o "$MIRROR.olean" "$MIRROR.lean" > "$MIRROR.log"
+              elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true -o PacketMirror.olean PacketMirror.lean > PacketMirror.log
+              elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true -o "$MIRROR.olean" "$MIRROR.lean" > "$MIRROR.log"
               python3 -I audit.py . "$PROFILE.closed" "$MIRROR.closed"
             )
           fi
