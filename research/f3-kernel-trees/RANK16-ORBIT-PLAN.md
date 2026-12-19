@@ -53,3 +53,22 @@ on both orientations of each of these four orbits. A separate
 The second pair is the best next *experiment*, not a proven replay
 speedup. The prefix is biased by branch order; keep the optimization
 off by default until a full exact replay wins.
+
+### Center-out control
+
+For the selected pair, keep frozen colouring and colour-before-LP.
+Change only the pivot *within the last colour class*: prefer the
+smallest distance `abs(u + v - (L + H - 1))` for center-first,
+or the largest for outside-first. Delete that exact vertex from the
+cached class on the exclusion branch. An 8192-node capped prefix gave
+the following LP calls (one observation per combination):
+
+| Orientation | Existing end | Center-first | Outside-first |
+| --- | ---: | ---: | ---: |
+| `P15_3_11_0` | 1467 | 1897 | 1445 |
+| `P15_4_12_0` | 2151 | 2453 | 2144 |
+
+Center-first ran slower in both directions on this matched prefix.
+Outside-first was approximately flat, and neither variant changed
+production defaults. Prefix counts are triage evidence only. They do
+not establish full-search speed or any profile closure.
