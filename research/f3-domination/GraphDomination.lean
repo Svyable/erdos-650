@@ -66,7 +66,8 @@ theorem stepOK_sound (C : α → α → Bool) (hsym : ∀ a b, C a b = C b a)
   cases he : C v w with
   | false =>
     exfalso
-    have hin := Finset.mem_filter.mpr ⟨hm, hwu, hcw, he⟩
+    have hin : w ∈ R.filter (fun x => x ≠ u ∧ C u x = true ∧ C v x = false) :=
+      Finset.mem_filter.mpr ⟨hm, hwu, hcw, he⟩
     rw [hw] at hin
     exact Finset.notMem_empty w hin
   | true => rfl
