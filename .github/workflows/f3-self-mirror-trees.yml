@@ -4,9 +4,9 @@ name: Uncapped self-mirror donors for 16 labels
 # replay, then replays it in Lean with whatever time is left. The
 # one-workspace build (f3-close-sixteen.yml) takes the raw tree from that
 # artifact by run id; it never regenerates it.
+# Generation finished in run 50451677446 (PR #135 head 8a8c0b9); manual only now,
+# so later pushes to this PR do not regenerate the trees.
 on:
-  pull_request:
-    paths: ['.github/workflows/f3-self-mirror-trees.yml']
   workflow_dispatch:
 permissions:
   contents: read
