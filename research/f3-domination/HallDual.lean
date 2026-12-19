@@ -78,4 +78,24 @@ theorem strict_expansion {L M : Type} [DecidableEq L] [DecidableEq M]
 
 #print axioms strict_expansion
 
+/-- A mark subset with too few possible incident labels excludes every
+completion contained in the available pool. This is an incidence bound,
+not a claim that the available labels are simultaneously realizable. -/
+theorem pool_cut {L M : Type} [DecidableEq L] [DecidableEq M]
+    (A R : Finset L) (T : Finset M) (E : L → M → Prop)
+    [DecidableRel E]
+    (hAR : A ⊆ R)
+    (hcap : (R.filter (fun l => ∃ m ∈ T, E l m)).card ≤ T.card)
+    (hexpand : T.card + 1 ≤
+      (A.filter (fun l => ∃ m ∈ T, E l m)).card) : False := by
+  have hsub : A.filter (fun l => ∃ m ∈ T, E l m) ⊆
+      R.filter (fun l => ∃ m ∈ T, E l m) := by
+    intro l hl
+    obtain ⟨ha, he⟩ := Finset.mem_filter.mp hl
+    exact Finset.mem_filter.mpr ⟨hAR ha, he⟩
+  have hc := Finset.card_le_card hsub
+  omega
+
+#print axioms pool_cut
+
 end KernelTree.HallDual
