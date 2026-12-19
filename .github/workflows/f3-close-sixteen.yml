@@ -315,20 +315,87 @@ jobs:
           (cd "$w" && sha256sum --strict -c --ignore-missing "$RUNNER_TEMP/base/SHA256SUMS-olean.txt")
           # restore mtimes so nothing looks stale; no module is recompiled here
           find "$w" -name '*.olean*' -exec touch {} +
-      - name: RankedRank15, every donor import required, first failure at 17
+      - name: Build and audit first failure at 17
         shell: bash
         run: |
           set -euo pipefail
-          F3_MATHLIB="$PWD/mathlib-pinned" research/f3-kernel-trees/compose-sixteen.sh "$RUNNER_TEMP/work" \
+          w="$RUNNER_TEMP/work"
+          F3_MATHLIB="$PWD/mathlib-pinned" research/f3-kernel-trees/compose-sixteen.sh "$w" prove \
+            2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          (cd "$w" && sha256sum RankedRank15.lean RankedRank15.olean* FirstFailure*.lean FirstFailure*.olean* > FINAL-SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: close-sixteen-sources
+          path: |
+            ${{ runner.temp }}/work/FINAL-SHA256SUMS
+            ${{ runner.temp }}/work/RankedRank15.lean
+            ${{ runner.temp }}/work/RankedRank15.olean*
+            ${{ runner.temp }}/work/RankedRank15.log
+            ${{ runner.temp }}/work/FirstFailure*.lean
+            ${{ runner.temp }}/work/FirstFailure*.olean*
+            ${{ runner.temp }}/work/FirstFailure*.log
+          if-no-files-found: error
+
+  negative-controls:
+    needs: [base, lower, donor, final]
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [0, 1]
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.HEAD_SHA }}', persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: leanprover-community/mathlib4, ref: '${{ env.MATHLIB_SHA }}', path: mathlib-pinned, persist-credentials: false}
+      - name: Install Lean and pinned imports
+        run: bash research/f3-kernel-trees/ci-lean.sh
+      - uses: actions/download-artifact@v4
+        with: {name: base-workspace, path: '${{ runner.temp }}/base'}
+      - uses: actions/download-artifact@v4
+        with: {name: lower-workspace, path: '${{ runner.temp }}/lower'}
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'donor-*', path: '${{ runner.temp }}/donors', merge-multiple: true}
+      - name: One workspace from the shared checker oleans
+        shell: bash
+        run: |
+          set -euo pipefail
+          w="$RUNNER_TEMP/work"; mkdir -p "$w"
+          tar -C "$w" -I zstd -xf "$RUNNER_TEMP/lower/lower.tar.zst"
+          shopt -s nullglob
+          for t in "$RUNNER_TEMP"/donors/*.tar.zst; do tar -C "$w" -I zstd -xf "$t"; done
+          (cd "$w" && sha256sum --strict -c --ignore-missing "$RUNNER_TEMP/base/SHA256SUMS-olean.txt")
+          # restore mtimes so nothing looks stale; no module is recompiled here
+          find "$w" -name '*.olean*' -exec touch {} +
+      - uses: actions/download-artifact@v4
+        with: {name: close-sixteen-sources, path: '${{ runner.temp }}/work'}
+      - name: Check the positive artifacts then reject every omitted import
+        shell: bash
+        run: |
+          set -euo pipefail
+          w="$RUNNER_TEMP/work"
+          (cd "$w" && sha256sum --strict -c FINAL-SHA256SUMS)
+          F3_NEG_LANE=${{ matrix.lane }} F3_MATHLIB="$PWD/mathlib-pinned" research/f3-kernel-trees/compose-sixteen.sh "$w" neg \
             2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: close-sixteen-sources
-          path: |
-            ${{ runner.temp }}/work/RankedRank15.lean
-            ${{ runner.temp }}/work/RankedRank15.log
-            ${{ runner.temp }}/work/FirstFailure*.lean
-            ${{ runner.temp }}/work/FirstFailure*.log
-            ${{ runner.temp }}/work/*.expected-failure.txt
+          name: close-sixteen-negative-controls-${{ matrix.lane }}
+          path: ${{ runner.temp }}/work/*.expected-failure.txt
           if-no-files-found: warn
+
+  gate:
+    needs: [final, negative-controls]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require proof and negative controls
+        env:
+          POSITIVE: ${{ needs.final.result }}
+          NEGATIVE: ${{ needs.negative-controls.result }}
+        run: |
+          echo "proof=$POSITIVE controls=$NEGATIVE"
+          [[ "$POSITIVE" == success && "$NEGATIVE" == success ]]

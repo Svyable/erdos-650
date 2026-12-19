@@ -143,10 +143,17 @@ def main(path, outroot):
     fam_defs = [
         f'def F : Nat := {family_literal(F)}', f'def nf : Nat := {len(fam)}',
         'def fams : List (List Nat) := [' + ','.join('[' + ','.join(map(str,c)) + ']' for c in fam) + ']']
-    table_files = []
-    if rows_per_file > 0 and len(V) > rows_per_file:
+    data_only = os.environ.get('F3_DATA_ONLY', '0') == '1'
+    if data_only:
         open(f'{outroot}/{name}/TableData.lean','w').write(
             '\n'.join([f'import TreeDefs\n{header}'] + table_defs + [f'end {name}\n']))
+        open(f'{outroot}/{name}/FamilyData.lean','w').write(
+            '\n'.join([f'import {name}.TableData\n{header}'] + fam_defs[:2] + [f'end {name}\n']))
+    table_files = []
+    if rows_per_file > 0 and len(V) > rows_per_file:
+        if not data_only:
+            open(f'{outroot}/{name}/TableData.lean','w').write(
+                '\n'.join([f'import TreeDefs\n{header}'] + table_defs + [f'end {name}\n']))
         table_files.append('TableData')
         starts = list(range(0, len(V), rows_per_file))
         base = [f'import {name}.TableData']
@@ -160,7 +167,10 @@ def main(path, outroot):
                 f'theorem tableRows{r} : tablePrefixOK {st} {ln} (vs.drop {st}) = true := by decide +kernel\n'
                 f'theorem adjsRows{r} : adjsPrefixOK A W {st} {ln} (vs.drop {st}) = true := by decide +kernel\n'
                 f'end {name}\n')
-        base += [header] + fam_defs
+        if data_only:
+            table_files.append('FamilyData')
+            base.append(f'import {name}.FamilyData')
+        base += [header] + (fam_defs[2:] if data_only else fam_defs)
         base += [
             'theorem aok : adjsOK A W 0 vs = true := by',
             f'  have suffix{len(starts)} : adjsOK A W {len(V)} (vs.drop {len(V)}) = true := by decide +kernel']
@@ -186,33 +196,45 @@ def main(path, outroot):
                 f'    exact suffix{r+1}']
         base += ['  exact suffix0', f'end {name}\n']
     else:
-        base = [f'import TreeDefs\n{header}'] + table_defs + fam_defs + [
+        if data_only:
+            table_files.extend(['TableData', 'FamilyData'])
+        inputs = ([f'import {name}.FamilyData\n{header}'] + fam_defs[2:] if data_only
+                  else [f'import TreeDefs\n{header}'] + table_defs + fam_defs)
+        base = inputs + [
             'theorem aok : adjsOK A W 0 vs = true := by decide +kernel',
             'theorem fok : famsOK A W F nf fams = true := by decide +kernel',
             'theorem vok : vtxsOK p keys vs vt = true := by decide +kernel',
             f'end {name}\n']
     open(f'{outroot}/{name}/Base.lean','w').write('\n'.join(base))
-    open(f'{outroot}/{name}/Subs.lean','w').write(
-        f'import {name}.Base\nset_option maxRecDepth 100000\nnamespace {name}\nopen KernelTree\n'
+    subfile = 'SubsData' if data_only else 'Subs'
+    subdep = 'FamilyData' if data_only else 'Base'
+    subproof = f'theorem subs_len : subs.length = {len(subs)} := by decide +kernel\n'
+    open(f'{outroot}/{name}/{subfile}.lean','w').write(
+        f'import {name}.{subdep}\nset_option maxRecDepth 100000\nnamespace {name}\nopen KernelTree\n'
         'def subs : List St := [' + ',\n  '.join(f'⟨[{",".join(blk(b) for b in P)}],{C}⟩' for P,C in subs) + ']\n'
-        f'theorem subs_len : subs.length = {len(subs)} := by decide +kernel\nend {name}\n')
+        f'{"" if data_only else subproof}end {name}\n')
+    if data_only:
+        open(f'{outroot}/{name}/Subs.lean','w').write(
+            f'import {name}.SubsData\nset_option maxRecDepth 100000\nnamespace {name}\nopen KernelTree\n'
+            + subproof + f'end {name}\n')
     files = []
     for g0 in range(0, len(pieces), G):
         fn = f'Q{g0//G}'; files.append(fn)
-        body = [f'import {name}.Subs\nset_option maxRecDepth 100000\nnamespace {name}\nopen KernelTree\n']
+        body = [f'import {name}.{subfile}\nset_option maxRecDepth 100000\nnamespace {name}\nopen KernelTree\n']
         for j in range(g0, min(g0+G, len(pieces))):
             body.append(f'def d{j} : {chunks(pieces[j])}\n'
                 f'theorem ok{j} : pieceOK p vs vt A W F nf subs {j} d{j} = true := by decide +kernel\n')
         body.append(f'end {name}\n')
         open(f'{outroot}/{name}/{fn}.lean','w').write('\n'.join(body))
     open(f'{outroot}/{name}/Root.lean','w').write(
-        f'import {name}.Subs\nset_option maxRecDepth 100000\nnamespace {name}\nopen KernelTree\n'
+        f'import {name}.{subfile}\nset_option maxRecDepth 100000\nnamespace {name}\nopen KernelTree\n'
         f'def dr : {chunks(root)}\n'
         f'theorem okr : rootOK p vs vt A W F nf subs dr = true := by decide +kernel\nend {name}\n')
     imps = ''.join(f'import {name}.{fn}\n' for fn in files)
+    proof_imports = f'import {name}.Base\nimport {name}.Subs\n' if data_only else ''
     cases = ''.join(f'    | {j}, _ => ⟨d{j}, ok{j}⟩\n' for j in range(len(pieces)))
     open(f'{outroot}/{name}/All.lean','w').write(
-        f'import TreeSound\nimport {name}.Root\n{imps}set_option maxRecDepth 100000\nnamespace {name}\nopen KernelTree\n'
+        f'import TreeSound\n{proof_imports}import {name}.Root\n{imps}set_option maxRecDepth 100000\nnamespace {name}\nopen KernelTree\n'
         f'theorem pieces : ∀ j < subs.length, ∃ d, pieceOK p vs vt A W F nf subs j d = true := by\n'
         f'  rw [subs_len]\n  exact fun j hj => match j, hj with\n{cases}'
         f'    | _ + {len(pieces)}, h => absurd h (by omega)\n'
@@ -223,7 +245,7 @@ def main(path, outroot):
         f'#print axioms {name}.closed\n')
     # modules in dependency order; Q files and Root are independent of each other
     with open(f'{outroot}/{name}/modules.txt','w') as mf:
-        mf.write('\n'.join([f'{name}/{fn}' for fn in table_files] + [f'{name}/Base', f'{name}/Subs'] + [f'{name}/{fn}' for fn in files] + [f'{name}/Root', f'{name}/All']) + '\n')
+        mf.write('\n'.join([f'{name}/{fn}' for fn in table_files] + [f'{name}/Base'] + ([f'{name}/SubsData'] if data_only else []) + [f'{name}/Subs'] + [f'{name}/{fn}' for fn in files] + [f'{name}/Root', f'{name}/All']) + '\n')
     print(name, len(V), len(pieces), len(files), len(root))
 
 if __name__ == '__main__':

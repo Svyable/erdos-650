@@ -4,11 +4,14 @@
 # module ends in `theorem closed`, and the axiom audit requires each one.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
+source "$here/negative-control.sh"
 root=$(git -C "$here" rev-parse --show-toplevel)
 math=$(cd "${F3_MATHLIB:?set F3_MATHLIB to the pinned Mathlib checkout with cache}" && pwd)
 test "$(git -C "$math" rev-parse HEAD)" = 0df444a360eaa60ab8c11dca51a86af692955474
 pin=leanprover/lean4:v4.33.1
 LEAN=${F3_LEAN:-"elan run $pin lean"}
+read -r -a lean_flags <<< "${F3_LEAN_FLAGS:-}"
+[[ "${F3_DATA_ONLY:-0}" =~ ^[01]$ ]] || { echo "F3_DATA_ONLY must be 0 or 1" >&2; exit 2; }
 w=${F3_WORK:-$(mktemp -d)}
 mkdir -p "$w"
 w=$(cd "$w" && pwd)
@@ -28,9 +31,9 @@ if [ "$resume" = 1 ]; then
     exit 2
   fi
   fingerprint=$({
-    printf '%s\n' "$math" "$(git -C "$math" rev-parse HEAD)" "$LEAN" "$($LEAN --version)" \
+    printf '%s\n' "$math" "$(git -C "$math" rev-parse HEAD)" "$LEAN" "${F3_LEAN_FLAGS:-}" "${F3_DATA_ONLY:-0}" "$($LEAN --version)" \
       "${CH:-1000}" "${G:-8}" "${TABLE_ROWS:-24}" "${F3_FAMILY_ROWS:-128}"
-    sha256sum -- "$1" "$here"/{check.sh,split.py,family-split.py,audit.py,FamilyShards.lean} \
+    sha256sum -- "$1" "$here"/{check.sh,split.py,family-split.py,audit.py,FamilyShards.lean,negative-control.sh} \
       "$F3_BASE"/*.lean "$F3_BASE"/*.olean
   } | sha256sum | cut -d' ' -f1)
   if [ -f "$w/.resume-key" ]; then
@@ -109,26 +112,23 @@ if grep -rEn '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|consta
 fi
 compile() {
   local m=$1
-  [ -f "$m.olean" ] && [ "$m.olean" -nt "$m.lean" ] && return 0
+  [ -s "$m.olean" ] && [ "$m.olean" -nt "$m.lean" ] && return 0
   local t0=$(date +%s)
-  local output="$m.olean" side
-  if [ "$F3_RESUME_MODE" = 1 ]; then
-    output="$m.partial.olean"
-    rm -f -- "$output" "$output.private" "$output.server"
-  fi
-  $LEAN -DwarningAsError=true -o "$output" "$m.lean" > "$m.log" 2>&1 \
+  local output="$m.partial.olean" side
+  local -a flags
+  read -r -a flags <<< "${F3_LEAN_FLAGS:-}"
+  rm -f -- "$output" "$output.private" "$output.server"
+  $LEAN "${flags[@]}" -DwarningAsError=true -o "$output" "$m.lean" > "$m.log" 2>&1 \
     || { rm -f -- "$output" "$output.private" "$output.server"; cat "$m.log" >&2; echo "FAILED $m" >&2; return 1; }
-  if [ "$F3_RESUME_MODE" = 1 ]; then
-    for side in private server; do
-      if [ -f "$output.$side" ]; then mv -f -- "$output.$side" "$m.olean.$side"
-      else rm -f -- "$m.olean.$side"; fi
-    done
-    mv -f -- "$output" "$m.olean"
-  fi
+  test -s "$output" || { echo "Lean wrote no olean for $m" >&2; return 1; }
+  for side in private server; do
+    if [ -f "$output.$side" ]; then mv -f -- "$output.$side" "$m.olean.$side"
+    else rm -f -- "$m.olean.$side"; fi
+  done
+  mv -f -- "$output" "$m.olean"
   echo "ok $m $(( $(date +%s) - t0 ))s"
 }
-F3_RESUME_MODE=$resume
-export -f compile; export LEAN F3_RESUME_MODE
+export -f compile; export LEAN F3_LEAN_FLAGS
 for m in WindowBudget PacketRanks PacketRules PacketClosure TreeDefs TreeSound; do compile "$m"; done
 if [ "$family_rows" != 0 ]; then compile FamilyShards; fi
 jobs=${F3_JOBS:-2}
@@ -143,8 +143,9 @@ if [ -n "$profiles" ]; then
     for p in $profiles; do grep -E "$pattern" "$p/modules.txt" || true; done | \
       xargs -r -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
   done
-  for stage in Base Subs; do
-    printf '%s\n' $profiles | sed "s|\$|/$stage|" | xargs -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
+  for stage in Base SubsData Subs; do
+    for p in $profiles; do grep -E "/$stage\$" "$p/modules.txt" || true; done | \
+      xargs -r -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
   done
   for p in $profiles; do grep -E '/(Q[0-9]+|Root)$' "$p/modules.txt"; done | \
     xargs -r -P "$jobs" -I{} bash -c 'compile "$@"' _ {}
@@ -180,7 +181,7 @@ if [ -n "${F3_RANKED:-}" ]; then
   drop=$(grep -m1 -E '^import P[0-9_]+\.All$' "RankedRank$F3_RANKED.lean" || true)
   if [ -n "$drop" ]; then
     grep -vxF "$drop" "RankedRank$F3_RANKED.lean" > "NegRankedRank$F3_RANKED.lean"
-    if $LEAN -DwarningAsError=true "NegRankedRank$F3_RANKED.lean" > "NegRankedRank$F3_RANKED.log" 2>&1; then
+    if $LEAN "${lean_flags[@]}" -DwarningAsError=true "NegRankedRank$F3_RANKED.lean" > "NegRankedRank$F3_RANKED.log" 2>&1; then
       echo "negative control compiled without '$drop'" >&2; exit 1
     fi
     echo "negative control: RankedRank$F3_RANKED fails without '$drop'"

@@ -1,0 +1,70 @@
+name: Kernel replay import isolation smoke
+on:
+  push:
+    branches: [research/f3-proof-free-replay-draft]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    timeout-minutes: 25
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {layout: legacy, data_only: '0', table_rows: '4', family_rows: '2'}
+          - {layout: data-only-sharded, data_only: '1', table_rows: '4', family_rows: '2'}
+          - {layout: data-only-unsharded, data_only: '1', table_rows: '0', family_rows: '0'}
+    name: Replay ${{ matrix.layout }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: leanprover-community/mathlib4, ref: 0df444a360eaa60ab8c11dca51a86af692955474, path: mathlib-pinned, persist-credentials: false}
+      - name: Static and split-limits compatibility
+        run: |
+          set -euo pipefail
+          cd research/f3-kernel-trees
+          for f in check.sh check-final.sh compose-sixteen.sh negative-control.sh; do bash -n "$f"; done
+          cp split.py "$RUNNER_TEMP/chunked.py"
+          python3 -I split-limits.py "$RUNNER_TEMP/chunked.py"
+          python3 -m py_compile "$RUNNER_TEMP/chunked.py" split.py family-split.py
+      - run: bash research/f3-kernel-trees/ci-lean.sh
+      - name: Replay small real profiles
+        env:
+          F3_DATA_ONLY: ${{ matrix.data_only }}
+          TABLE_ROWS: ${{ matrix.table_rows }}
+          F3_FAMILY_ROWS: ${{ matrix.family_rows }}
+          F3_LEAN_FLAGS: -j1
+          F3_JOBS: '2'
+          CH: '8'
+        run: |
+          set -euo pipefail
+          d=research/f3-kernel-trees
+          samples=("$d"/samples/*.json "$d"/samples/n10/*.json)
+          inputs=()
+          for f in "${samples[@]}"; do [[ -f "$f" ]] && inputs+=("$f"); done
+          [[ ${#inputs[@]} -gt 0 ]]
+          export F3_WORK="$RUNNER_TEMP/lean-work" F3_MATHLIB="$PWD/mathlib-pinned"
+          bash "$d/check.sh" "${inputs[0]}" 2>&1 | tee "$RUNNER_TEMP/replay.log"
+          grep AXIOM_AUDIT_PASS "$RUNNER_TEMP/replay.log"
+          if [[ "$F3_DATA_ONLY" == 1 ]]; then
+            p=$(basename "${inputs[0]}" .json); p="P${p#p_}"
+            for f in "$F3_WORK/$p"/Q*.lean "$F3_WORK/$p"/Root.lean; do
+              [[ -f "$f" ]] || continue
+              [[ $(grep '^import ' "$f") == "import $p.SubsData" ]]
+            done
+            [[ $(grep '^import ' "$F3_WORK/$p/SubsData.lean") == "import $p.FamilyData" ]]
+            [[ $(grep '^import ' "$F3_WORK/$p/FamilyData.lean") == "import $p.TableData" ]]
+            grep -qxF "import $p.Base" "$F3_WORK/$p/All.lean"
+          fi
+      - name: Accept only the actual missing-symbol rejection
+        run: |
+          set -euo pipefail
+          source research/f3-kernel-trees/negative-control.sh
+          cd "$RUNNER_TEMP"
+          printf 'theorem test : True := Missing.donor\n' > NegSmoke.lean
+          expect_lean_rejection NegSmoke.lean real.txt Missing.donor elan run leanprover/lean4:v4.33.1 lean
+          if expect_lean_rejection NegSmoke.lean wrong-symbol.txt Other.donor elan run leanprover/lean4:v4.33.1 lean; then exit 1; fi
+          if F3_NEG_TIMEOUT=0.1 expect_lean_rejection NegSmoke.lean timeout.txt Missing.donor bash -c 'sleep 2' _; then exit 1; fi
+          if expect_lean_rejection NegSmoke.lean killed.txt Missing.donor bash -c 'kill -KILL $$' _; then exit 1; fi
