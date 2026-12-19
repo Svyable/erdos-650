@@ -417,6 +417,7 @@ if COLOUR_FIRST_MAX_VERTICES < 0:
 CACHE_CORE = os.getenv('F3_CACHE_CORE') == '1'
 cores = {}
 # A checked infeasible core with one absent vertex makes that vertex impossible.
+PAIR_DOMINO = os.getenv("F3_PAIR_DOMINO", "0") == "1"
 UNIT_CORE = int(os.getenv("F3_UNIT_CORE", "0"))
 if UNIT_CORE < 0:
     raise ValueError("F3_UNIT_CORE must be nonnegative")
@@ -472,6 +473,29 @@ def core_store(R,P,f):
                 bucket.pop(0)
             bucket.append((support,witness))
 
+def pair_domino_probe(R,P):
+    # Only pairs touching the newly selected block can be new at this node.
+    # Recover E3_A-E1_A = x[j]-2*x[t]+x[u_A] and
+    # E2_B+E3_B-E1_B = x[j]-2*x[t]+x[i_B].
+    last = len(P) - 1
+    for q in range(last):
+        for a,b in ((q,last),(last,q)):
+            A, D = B[P[a]], B[P[b]]
+            if not (A[4] == A[2] == D[2] == D[3] and A[5] == D[5]):
+                continue
+            left, right = D[0], A[1]
+            if left == right:
+                continue
+            d = 1 if left < right else -1
+            weights = {("E1",a): d, ("E3",a): -d, ("E1",b): -d,
+                       ("E2",b): d, ("E3",b): d}
+            weights.update({("Finc",k): 1 for k in range(min(left,right),max(left,right))})
+            witness = [weights.get(row[0], 0) for row in R]
+            if not check_farkas(R,witness):
+                raise ArithmeticError("pair-domino witness did not replay")
+            return witness
+    return None
+
 def visit(P,C,fresh,frozen=None,previous=None):
     st['nodes']+=1
     KL=[b for b in range(len(keys)) if C&LKM[b]]; KR=[b for b in range(len(rkeys)) if C&RKM[b]]
@@ -494,6 +518,10 @@ def visit(P,C,fresh,frozen=None,previous=None):
         f=core_probe(R,P) if CACHE_CORE else None
         if f is not None:
             st['core_reuse'] += 1
+        elif PAIR_DOMINO and (f := pair_domino_probe(R,P)) is not None:
+            st['pair_domino'] += 1
+            if CACHE_CORE:
+                core_store(R,P,f)
         else:
             f=signcert_project(R) if PROJECT_SIGNS else None
             if f is not None:
