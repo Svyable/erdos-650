@@ -25,7 +25,7 @@ and not the first failure at 17; that remains on #121.
 ## Build
 
 ```sh
-F3_COVERAGE=1 F3_MIRROR=1 F3_CLOSE=1 F3_NMAX=13 F3_RANKED=14 F3_JOBS=2 \
+F3_COVERAGE=1 F3_MIRROR=1 F3_CLOSE=1 F3_NMAX=13 F3_RANKED=14 F3_JOBS=2 CH=500 G=4 \
   bash check.sh trees/p_*.json      # 47 + 20 trees
 ```
 
@@ -42,3 +42,7 @@ CI: job `close-fifteen` in `f3-kernel-trees.yml`, manual dispatch only.
 Pipeline control (pinned Lean 4.33.1, Mathlib 0df444a, warnings fatal):
 `F3_NMAX=9 F3_RANKED=10` built 4 trees, Coverage, RankedRank10 and
 Closure (`f3 m = m` for `m ≤ 11`); `AXIOM_AUDIT_PASS 15 required, 78 audited`.
+
+Memory: with the driver defaults (CH=1000, G=8) single tree-piece modules of
+`P14_4_10_0` reach about 7 GB, so two parallel jobs do not fit a 16 GB
+runner. CH=500 G=4 (the #122 batch settings) keeps pieces smaller.

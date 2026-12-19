@@ -159,7 +159,7 @@ jobs:
         run: |
           set -euo pipefail
           F3_MATHLIB="$PWD/mathlib-pinned" F3_WORK="$RUNNER_TEMP/work" F3_COVERAGE=1 F3_MIRROR=1 \
-            F3_CLOSE=1 F3_NMAX=13 F3_RANKED=14 F3_JOBS=2 \
+            F3_CLOSE=1 F3_NMAX=13 F3_RANKED=14 F3_JOBS=2 CH=500 G=4 TABLE_ROWS=24 \
             research/f3-kernel-trees/check.sh "$RUNNER_TEMP"/trees/*.json
       - if: always()
         uses: actions/upload-artifact@v4
