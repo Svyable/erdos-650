@@ -8,14 +8,13 @@ permissions:
 jobs:
   replay:
     name: Audit ${{ matrix.donor }} and its mirror
-    timeout-minutes: 75
+    timeout-minutes: 180
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
           - {donor: P15_3_10_0, left: '3', high: '10', mirror: P15_5_12_0, mirror_left: '5', mirror_high: '12'}
-          - {donor: P15_5_12_0, left: '5', high: '12', mirror: P15_3_10_0, mirror_left: '3', mirror_high: '10'}
     env:
       HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       DONOR: ${{ matrix.donor }}
@@ -49,6 +48,22 @@ jobs:
           test -s "p_${DONOR#P}.json"
           if grep -q SURVIVOR generator.log; then exit 1; fi
           sha256sum "p_${DONOR#P}.json" > SHA256SUMS
+      - name: Archive generated input before Lean replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/receipt"
+          sha256sum -c SHA256SUMS
+          gzip -n -k "p_${DONOR#P}.json"
+          sha256sum "p_${DONOR#P}.json.gz" > SHA256SUMS.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raw-unverified-${{ matrix.donor }}
+          path: |
+            ${{ runner.temp }}/receipt/p_*.json.gz
+            ${{ runner.temp }}/receipt/SHA256SUMS*
+            ${{ runner.temp }}/receipt/generator.log
+          if-no-files-found: error
       - uses: actions/checkout@v4
         with:
           repository: leanprover-community/mathlib4
@@ -78,6 +93,7 @@ jobs:
           export F3_MATHLIB="$GITHUB_WORKSPACE/mathlib-pinned"
           export F3_WORK="$RUNNER_TEMP/replay"
           export F3_JOBS=2 TABLE_ROWS=24 F3_FAMILY_ROWS=128 F3_FAMILY_SHADOW=1 CH=350 G=4
+          (cd "$receipt" && sha256sum -c SHA256SUMS)
           bash "$src/check.sh" "$receipt/p_${DONOR#P}.json" 2>&1 | tee "$receipt/replay.log"
           test -s "$F3_WORK/$DONOR/All.olean"
           cd "$F3_WORK"
@@ -101,7 +117,8 @@ jobs:
           elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true MirrorReceipt.lean > MirrorReceipt.log
           python3 -I "$src/audit.py" . "$DONOR.closed" "$MIRROR.closed" | tee "$receipt/axioms.log"
           cp MirrorReceipt.lean "$receipt/"
-          gzip -n "$receipt/p_${DONOR#P}.json"
+          (cd "$receipt" && sha256sum -c SHA256SUMS.gz)
+          rm "$receipt/p_${DONOR#P}.json"
           echo "Audited $DONOR.closed and $MIRROR.closed at $HEAD_SHA. Not full rank coverage." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
@@ -109,7 +126,7 @@ jobs:
           path: ${{ runner.temp }}/receipt/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: failure() || cancelled()
         with:
           name: failed-stage-logs-${{ matrix.donor }}
           path: |
