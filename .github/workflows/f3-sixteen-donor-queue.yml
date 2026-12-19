@@ -1,11 +1,10 @@
 name: Remaining 16-label donors on shared checker oleans
-# The orbits the one-workspace build (f3-close-sixteen.yml) still lacks.
-#  - replay: raw trees already generated and saved by earlier runs, replayed
-#    with the pieces and subs elaboration budgets raised (replay-donor.sh).
-#    #128 and #129 stopped at `pieces`, P15_4_12_1 at `subs`, each at the
-#    default 200000 heartbeats.
-#  - generate: the two #132 retry donors that hit the 65-minute generator
-#    cap, regenerated without that cap; the raw tree is saved before replay.
+# Orbits the one-workspace build (f3-close-sixteen.yml) still lacks, replayed
+# from raw trees already generated and saved by earlier runs. replay-donor.sh
+# runs split-limits.py first, so subs and pieces are written in chunks
+# (resource limits only; the kernel checks every piece and audit.py still
+# requires standard axioms). P15_4_12_1's old-script replay here lost its
+# runner; P15_4_11_1 was generated in run 50459201927.
 # Every donor compiles against this run's base oleans and is packed as
 # donor-<P>, the same artifact the one-workspace build consumes by run id.
 on:
@@ -13,6 +12,7 @@ on:
     paths:
       - '.github/workflows/f3-sixteen-donor-queue.yml'
       - 'research/f3-kernel-trees/replay-donor.sh'
+      - 'research/f3-kernel-trees/split-limits.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -63,12 +63,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # #128 head d3e6672, run 50439554112: tree saved, replay stopped at `pieces`
-          - {donor: P15_3_11_0, run: '50439554112', artifact: generated-input-P15_3_11_0}
-          # #129 head 2fd3ea9, run 50443764251: tree saved, replay stopped at `pieces`
-          - {donor: P15_3_10_0, run: '50443764251', artifact: raw-unverified-P15_3_10_0}
-          # #135 head 8a8c0b9, run 50451677446: tree saved, replay stopped at `subs`
+          # #135 head 8a8c0b9, run 50451677446: tree saved; the old-script replay here lost its runner
           - {donor: P15_4_12_1, run: '50451677446', artifact: raw-unverified-P15_4_12_1, sha: 15a7740972886aa6825419e5512a070e399429daf7a639046ac0280b538feb10}
+          # generated in this PR's run 50459201927
+          - {donor: P15_4_11_1, run: '50459201927', artifact: raw-unverified-P15_4_11_1, sha: 87ccdad24bd88da551e9410c8ab075ab7fb1d08834e06d26d88fc4399582ff04}
     env:
       HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       DONOR: ${{ matrix.donor }}
@@ -107,7 +105,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/replay-donor.sh \
+          F3_JOBS=4 F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/replay-donor.sh \
             "$PWD/tools" "$RUNNER_TEMP/base" "$RUNNER_TEMP/w" "$RUNNER_TEMP/raw/p_${DONOR#P}.json" "$RUNNER_TEMP/$DONOR.tar.zst" \
             2>&1 | tee "$RUNNER_TEMP/replay.log"
           grep AXIOM_AUDIT_PASS "$RUNNER_TEMP/replay.log" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -117,97 +115,3 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: 'replay-log-${{ matrix.donor }}', path: '${{ runner.temp }}/replay.log', if-no-files-found: ignore}
 
-  generate:
-    name: Generate ${{ matrix.donor }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 355
-    strategy:
-      fail-fast: false
-      matrix:
-        donor: [P15_4_10_0, P15_4_11_1]
-    env:
-      DONOR: ${{ matrix.donor }}
-    steps:
-      - uses: actions/checkout@v4
-        with: {ref: '${{ env.TOOLS_SHA }}', path: tools, persist-credentials: false}
-      - name: Generate the full donor tree (job limit only)
-        shell: bash
-        env:
-          OPENBLAS_NUM_THREADS: '1'
-          OMP_NUM_THREADS: '1'
-          F3_FREEZE_COLOUR: '1'
-          F3_COLOUR_FIRST: '1'
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/raw"
-          python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --quiet numpy scipy
-          cd "$RUNNER_TEMP/raw"
-          IFS=_ read -r rank left high strict <<< "${DONOR#P}"
-          test "$rank" = 15
-          /usr/bin/time -v timeout 340m "$RUNNER_TEMP/venv/bin/python" -I -u \
-            "$GITHUB_WORKSPACE/tools/research/f3-kernel-trees/gen.py" "$rank" "$left" "$high" "$strict" "p_${DONOR#P}.json" \
-            2>&1 | tee generator.log
-          test -s "p_${DONOR#P}.json"
-          if grep -q SURVIVOR generator.log; then exit 1; fi
-          sha256sum "p_${DONOR#P}.json" > SHA256SUMS
-          gzip -nk "p_${DONOR#P}.json"
-          sha256sum "p_${DONOR#P}.json.gz" > SHA256SUMS.gz
-          printf 'tools=%s\nprofile=%s\n' "$TOOLS_SHA" "$DONOR" > provenance.txt
-          cat SHA256SUMS SHA256SUMS.gz | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: raw-unverified-${{ matrix.donor }}
-          path: |
-            ${{ runner.temp }}/raw/p_*.json.gz
-            ${{ runner.temp }}/raw/SHA256SUMS*
-            ${{ runner.temp }}/raw/provenance.txt
-            ${{ runner.temp }}/raw/generator.log
-          retention-days: 30
-
-  replay-generated:
-    needs: [base, generate]
-    if: ${{ always() && needs.base.result == 'success' }}
-    name: Replay ${{ matrix.donor }} (generated here)
-    runs-on: ubuntu-latest
-    timeout-minutes: 350
-    strategy:
-      fail-fast: false
-      matrix:
-        donor: [P15_4_10_0, P15_4_11_1]
-    env:
-      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      DONOR: ${{ matrix.donor }}
-    steps:
-      - uses: actions/checkout@v4
-        with: {ref: '${{ env.HEAD_SHA }}', persist-credentials: false}
-      - uses: actions/checkout@v4
-        with: {ref: '${{ env.TOOLS_SHA }}', path: tools, persist-credentials: false}
-      - uses: actions/download-artifact@v4
-        with: {name: 'raw-unverified-${{ matrix.donor }}', path: '${{ runner.temp }}/raw'}
-      - name: Stage the saved tree and check its hash
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/raw"
-          gzip -dk "p_${DONOR#P}.json.gz"
-          sha256sum --strict -c SHA256SUMS
-      - uses: actions/checkout@v4
-        with: {repository: leanprover-community/mathlib4, ref: '${{ env.MATHLIB_SHA }}', path: mathlib-pinned, persist-credentials: false}
-      - name: Install Lean and pinned imports
-        run: bash research/f3-kernel-trees/ci-lean.sh
-      - uses: actions/download-artifact@v4
-        with: {name: base-workspace, path: '${{ runner.temp }}/base'}
-      - name: Kernel replay on the shared checker oleans
-        shell: bash
-        run: |
-          set -euo pipefail
-          F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/replay-donor.sh \
-            "$PWD/tools" "$RUNNER_TEMP/base" "$RUNNER_TEMP/w" "$RUNNER_TEMP/raw/p_${DONOR#P}.json" "$RUNNER_TEMP/$DONOR.tar.zst" \
-            2>&1 | tee "$RUNNER_TEMP/replay.log"
-          grep AXIOM_AUDIT_PASS "$RUNNER_TEMP/replay.log" | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        with: {name: 'donor-${{ matrix.donor }}', path: '${{ runner.temp }}/${{ matrix.donor }}.tar.zst', retention-days: 14, compression-level: 0}
-      - if: failure()
-        uses: actions/upload-artifact@v4
-        with: {name: 'replay-log-${{ matrix.donor }}', path: '${{ runner.temp }}/replay.log', if-no-files-found: ignore}

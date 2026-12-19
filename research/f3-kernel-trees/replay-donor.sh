@@ -6,30 +6,16 @@
 # BASE the shared checker workspace from `check.sh --base` with its
 # SHA256SUMS-olean.txt, RAWJSON the raw tree p_15_L_H_s.json.
 #
-# Two elaboration budgets are raised before splitting: the dispatcher
-# theorem `pieces` and the definition `subs` (a list literal with one entry
-# per subtree; 2206 entries for P15_4_12_1 ran out of the default 200000
-# heartbeats). maxHeartbeats is a resource limit only; the kernel still
-# checks every declaration, and audit.py still requires standard axioms.
+# split-limits.py first rewrites how split.py writes `subs` and `pieces`
+# (in chunks), so donors with thousands of subtrees elaborate. Resource
+# limits only: the kernel checks every declaration, and audit.py still
+# requires standard axioms.
 set -euo pipefail
 tools=$1 base=$2 work=$3 raw=$4 out=$5
 : "${F3_MATHLIB:?F3_MATHLIB must point at the pinned Mathlib checkout}"
 name=$(basename "$raw" .json); donor="P${name#p_}"
 
-python3 -I - "$tools/research/f3-kernel-trees/split.py" <<'PY'
-import sys
-from pathlib import Path
-p = Path(sys.argv[1]); s = p.read_text()
-for old, new in [
-    ("f'theorem pieces :", r"f'set_option maxHeartbeats 8000000 in\ntheorem pieces :"),
-    ("'def subs : List St := ['", r"'set_option maxHeartbeats 8000000 in\ndef subs : List St := ['"),
-]:
-    if new in s:
-        continue
-    assert s.count(old) == 1, old
-    s = s.replace(old, new)
-p.write_text(s)
-PY
+python3 -I "$(dirname "$0")/split-limits.py" "$tools/research/f3-kernel-trees/split.py"
 git -C "$tools" diff --stat
 
 F3_WORK="$work" F3_BASE="$base" \
