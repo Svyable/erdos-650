@@ -46,3 +46,18 @@ claiming 29 proofs have replayed on one head.
    orbit must leave both cases uncovered if neither orientation remains.
 
 No closure claim is made by this inventory.
+
+
+## Verified receipts not yet integrated into the common build
+
+| Named closure | Exact-head run | Artifact |
+| --- | --- | --- |
+| `P15_3_12_1.ranked_closed` from `P15_4_13_1.closed` | [50443307974](https://github.com/Svyable/erdos-650/actions/runs/50443307974) | 17291622968 |
+| `P15_3_11_1.ranked_closed` from `P15_5_13_1.closed` | same (head `38aeaf9`, wrong-endpoint mutations rejected) | 17292261995 |
+| `P15_3_12_0.closed` | [50433211003](https://github.com/Svyable/erdos-650/actions/runs/50433211003) (head `89173e8`) | 17289269973 |
+| `P15_6_12_1.closed` | same (strict mirror `P15_4_10_1` still needs its concrete instance) | 17288474455 |
+| `P15_5_10_0.closed` | [50440386884](https://github.com/Svyable/erdos-650/actions/runs/50440386884) (head `24de99e`) | 17291506214 |
+
+The receipts establish the listed declarations; the common replay still has
+to compile their imports under the same checker and cover every remaining
+profile. Do not substitute the existence of a receipt for a Lean import.
