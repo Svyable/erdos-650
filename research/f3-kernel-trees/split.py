@@ -34,8 +34,27 @@ def vertices(d):
         V.append((b,adj))
     return V
 
-def famify(toks):
-    out=[]; fam=[]; idx={}; i=0
+def maximal_families(families):
+    """Reuse an existing superset; never invent a new family."""
+    kept, by_vertex = [], {}
+    redirect = [None] * len(families)
+    for i in sorted(range(len(families)), key=lambda i: (-len(families[i]), i)):
+        f = families[i]
+        mask = sum(1 << v for v in f)
+        start = min(f, key=lambda v: len(by_vertex.get(v, ())), default=None)
+        choices = by_vertex.get(start, ()) if start is not None else range(len(kept))
+        witness = next((j for j in choices if mask & kept[j][1] == mask), None)
+        if witness is None:
+            witness = len(kept)
+            kept.append((f, mask))
+            for v in f:
+                by_vertex.setdefault(v, []).append(witness)
+        redirect[i] = witness
+    return [f for f, _ in kept], redirect
+
+
+def famify(toks, compress=False):
+    out=[]; fam=[]; idx={}; refs=[]; i=0
     while i<len(toks):
         x=toks[i]; i+=1; out.append(x)
         if x==0: out.append(toks[i]); i+=1
@@ -45,10 +64,24 @@ def famify(toks):
         elif x==7:
             q=toks[i]; i+=1; js=[]
             for _ in range(q):
-                m=toks[i]; c=tuple(sorted(toks[i+1:i+1+m])); i+=1+m
+                m=toks[i]; c=tuple(sorted(set(toks[i+1:i+1+m]))); i+=1+m
                 if c not in idx: idx[c]=len(fam); fam.append(c)
                 js.append(idx[c])
+            refs.append((len(out), q))
             out+=[q]+js
+    if compress:
+        fam, redirect = maximal_families(fam)
+        # The compressed table is only a proposal. Lean checks all remaining
+        # independent families and all live candidate covers from scratch.
+        compact, pos = [], 0
+        for j, q in refs:
+            compact.extend(out[pos:j])
+            image = list(dict.fromkeys(redirect[k] for k in out[j+1:j+1+q]))
+            compact.append(len(image))
+            compact.extend(image)
+            pos = j+1+q
+        compact.extend(out[pos:])
+        out = compact
     return out, fam
 
 def split(d, V):
@@ -121,7 +154,7 @@ def family_literal(value):
 def main(path, outroot):
     d = json.load(open(path))
     V = vertices(d)
-    d['toks'], fam = famify(d['toks'])
+    d['toks'], fam = famify(d['toks'], os.getenv('F3_FAMILY_SHADOW') == '1')
     subs, pieces, root = split(d, V)
     W = len(V); A = sum(a << (i*W) for i,(b,a) in enumerate(V)); F = sum(sum(1<<i for i in c) << (j*W) for j,c in enumerate(fam))
     name = 'P' + os.path.basename(path)[2:-5]

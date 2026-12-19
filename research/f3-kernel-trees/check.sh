@@ -19,6 +19,8 @@ elif [ $# -eq 0 ]; then set -- "$here"/samples/*.json "$here"/samples/n10/*.json
 # The proof, input, build parameters, and staged source files are checked
 # before skipping any preparation. This is not a cross-runner artifact cache.
 resume=${F3_RESUME:-0}
+family_shadow=${F3_FAMILY_SHADOW:-0}
+[[ "$family_shadow" =~ ^[01]$ ]] || { echo "invalid F3_FAMILY_SHADOW" >&2; exit 2; }
 cached=0
 if [ "$resume" = 1 ]; then
   if [ -z "${F3_WORK:-}" ] || [ -z "${F3_BASE:-}" ] || [ "$#" != 1 ] ||
@@ -29,8 +31,8 @@ if [ "$resume" = 1 ]; then
   fi
   fingerprint=$({
     printf '%s\n' "$math" "$(git -C "$math" rev-parse HEAD)" "$LEAN" "$($LEAN --version)" \
-      "${CH:-1000}" "${G:-8}" "${TABLE_ROWS:-24}" "${F3_FAMILY_ROWS:-128}"
-    sha256sum -- "$1" "$here"/{check.sh,split.py,family-split.py,audit.py,FamilyShards.lean} \
+      "${CH:-1000}" "${G:-8}" "${TABLE_ROWS:-24}" "${F3_FAMILY_ROWS:-128}" "$family_shadow"
+    sha256sum -- "$1" "$here"/{check.sh,split.py,family-split.py,audit.py,FamilyShards.lean,FamilyShadowControl.lean} \
       "$F3_BASE"/*.lean "$F3_BASE"/*.olean
   } | sha256sum | cut -d' ' -f1)
   if [ -f "$w/.resume-key" ]; then
@@ -68,6 +70,7 @@ if [ "$cached" = 0 ]; then
   if [ "$family_rows" != 0 ]; then
     cp "$here/FamilyShards.lean" "$w/"
   fi
+  if [ "$family_shadow" = 1 ]; then cp "$here/FamilyShadowControl.lean" "$w/"; fi
   if [ -n "${F3_CLOSE:-}" ] || [ "$rank_only" = 1 ]; then
     # the bridge from profile coverage to f3 and its pinned dependencies
     cp "$root"/research/f3-sixteen-coverage/{PacketWindow,SixteenApex}.lean \
@@ -126,6 +129,7 @@ F3_RESUME_MODE=$resume
 export -f compile; export LEAN F3_RESUME_MODE
 for m in WindowBudget PacketRanks PacketRules PacketClosure TreeDefs TreeSound; do compile "$m"; done
 if [ "$family_rows" != 0 ]; then compile FamilyShards; fi
+if [ "$family_shadow" = 1 ]; then compile FamilyShadowControl; fi
 jobs=${F3_JOBS:-2}
 profiles=$(for f in "$@"; do b=$(basename "$f" .json); echo "P${b#p_}"; done)
 if [ -n "$profiles" ]; then
@@ -174,6 +178,9 @@ fi
 want="KernelTree.dfs_sound KernelTree.profile_sound KernelTree.search_le_left KernelTree.search_le_right"
 if [ "$family_rows" != 0 ]; then
   want="$want KernelTree.famOK_of_append KernelTree.famsOK_of_slices KernelTree.familyShard_offset_control"
+fi
+if [ "$family_shadow" = 1 ]; then
+  want="$want KernelTree.liveCover_of_supermask KernelTree.familyShadow_superset_control KernelTree.familyShadow_missing_vertex_control KernelTree.familyShadow_same_size_control"
 fi
 for p in $profiles; do want="$want $p.closed"; done
 want="$want $coverage_audits $closed"

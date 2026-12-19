@@ -39,6 +39,8 @@ jobs:
         run: |
           mapfile -t deps < <(awk '/^(public )?import Mathlib\./ {print $NF}' ../research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure,PacketWindow,SixteenApex}.lean ../research/f3-crt-counterexample/{PinnedDefinitions,ThreePools,ApexAdapter,GadgetCRT,FinalGadgets}.lean ../research/f3-kernel-trees/*.lean | sort -u)
           lake exe cache get "${deps[@]}"
+      - name: Verify family shadow replacements
+        run: python3 -B -I -O research/f3-kernel-trees/check-family-shadow.py
       - name: Check the archived strict donor at the exact PR head
         shell: bash
         run: |
@@ -48,7 +50,7 @@ jobs:
           gzip -dc replay/pending/p_15_6_11_1.json.gz > "$path"
           printf '%s  %s\n' acb72042acfd7a08a37fd8317a372d0551246a4d01c2cfa8eb68b6ff592bfb2e "$path" | sha256sum -c -
           export F3_MATHLIB="$GITHUB_WORKSPACE/mathlib-pinned"
-          export TABLE_ROWS=24 F3_FAMILY_ROWS=128 CH=350 G=4 F3_JOBS=2
+          export TABLE_ROWS=24 F3_FAMILY_ROWS=128 CH=350 G=4 F3_JOBS=2 F3_FAMILY_SHADOW=1
           F3_WORK="$RUNNER_TEMP/f3-base" bash check.sh --base
           F3_WORK="$RUNNER_TEMP/f3-donor" F3_BASE="$RUNNER_TEMP/f3-base" F3_RESUME=1 bash check.sh "$path"
           test -s "$RUNNER_TEMP/f3-donor/P15_6_11_1/All.olean"
