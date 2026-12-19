@@ -72,15 +72,17 @@ jobs:
         shell: python3 {0}
         run: |
           import json, os
-          # donor, run id, artifact, raw-tree SHA-256, shard count
+          # donor, run id, artifact, raw-tree SHA-256, shard count,
+          # shard indices to compile here, run whose other shards are reused
           D = [
-            ('P15_4_11_0', '50451677446', 'raw-unverified-P15_4_11_0', '053e0f8842b84494a344f50ae46ee485cc523c46a248ea81b3ccc3763a831154', 28),
-            # P15_4_11_1 and P15_4_12_1 are finishing in run 50491921441 (head 1164dd3).
-            # ('P15_4_11_1', '50459201927', 'raw-unverified-P15_4_11_1', '87ccdad24bd88da551e9410c8ab075ab7fb1d08834e06d26d88fc4399582ff04', 10),
-            # ('P15_4_12_1', '50451677446', 'raw-unverified-P15_4_12_1', '15a7740972886aa6825419e5512a070e399429daf7a639046ac0280b538feb10', 6),
+            # P15_4_11_0 (28 shards) is running in run 50519601149 (head cfc5d5c).
+            # Shards 4, 7, 8 of P15_4_11_1 lost their runners in run 50491921441, and shard 6
+            # was still running there after 3 hours, so it runs here too;
+            # the other six passed there and are reused after their hashes are checked.
+            ('P15_4_11_1', '50459201927', 'raw-unverified-P15_4_11_1', '87ccdad24bd88da551e9410c8ab075ab7fb1d08834e06d26d88fc4399582ff04', 10, [4, 6, 7, 8], '50491921441'),
           ]
-          donors = [dict(donor=d, run=r, artifact=a, sha=h, n=n) for d, r, a, h, n in D]
-          shards = [dict(x, k=k) for x in donors for k in range(x['n'])]
+          donors = [dict(donor=d, run=r, artifact=a, sha=h, n=n, reuse=u) for d, r, a, h, n, ks, u in D]
+          shards = [dict(x, k=k) for x, (*_, ks, u) in zip(donors, D) for k in ks]
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
             f.write('shards=' + json.dumps({'include': shards}) + '\n')
             f.write('donors=' + json.dumps({'include': donors}) + '\n')
@@ -176,6 +178,14 @@ jobs:
       - *co_math
       - *lean
       - *dl_base
+      - if: ${{ matrix.reuse != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          pattern: shard-${{ matrix.donor }}-*
+          run-id: ${{ matrix.reuse }}
+          github-token: ${{ github.token }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/shards
       - uses: actions/download-artifact@v4
         with:
           pattern: shard-${{ matrix.donor }}-*
