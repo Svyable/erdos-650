@@ -14,12 +14,14 @@ subprocess.run(["bash", "-n", str(here / "donor-fanout.sh")], check=True)
 
 ns={"__name__":"exercise"}; exec(src,ns)
 d="P15_4_11_0"
-qs = [f"Q{i}" for i in range(895)]
+qs = [f"Q{i}" for i in range(5120)]
 groups = ns["groups"](qs)
-check(len(groups) == 36)
+check(len(groups) == 72)
+check(sum(map(len, groups)) == 5120)
+check(all(len(g) in (71, 72) for g in groups))
 check(sorted(sum(groups, [])) == sorted(qs))
-for runner in range(12):
-    check(sorted(sum(groups[runner::12], [])) == sorted(qs[runner::12]))
+for batch in range(72):
+    check(groups[batch] == qs[batch::72])
 mods=[f"{d}/{x}" for x in ("TableData","TableRows0","Base","Subs","Root","All")] + [f"{d}/Q{i}" for i in range(25)]
 def fail(fn):
     try: fn()
