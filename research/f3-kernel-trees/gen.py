@@ -84,14 +84,34 @@ def check_farkas(R,mult):
         for k,v in d.items(): tot[k]+=l*v
         c+=l*cc; m+=abs(l)
     return all(z==0 for z in tot) and c>0
-def farkas(R):
+CACHE_PRIMAL = os.getenv('F3_CACHE_PRIMAL') == '1'
+def fits_primal(rows, witness):
+    ys, den = witness
+    for _, row, c, eq in rows:
+        slack = sum(ys[k]*v for k,v in row.items()) - den*c
+        if (slack != 0 if eq else slack < 0):
+            return False
+    return True
+
+def farkas(R, previous):
+    if CACHE_PRIMAL and previous is not None and fits_primal(R, previous):
+        st['primal_reuse'] += 1
+        return None, previous
+    st['primal_lp'] += 1
     # primal feasibility first
     Aub=[];bub=[];Aeq=[];beq=[]
     for kind,d,c,eq in R:
         if eq: Aeq.append(vec(d)); beq.append(c)
         else: Aub.append(-vec(d)); bub.append(-c)
     res=linprog(np.zeros(NV),A_ub=np.array(Aub),b_ub=np.array(bub),A_eq=np.array(Aeq) if Aeq else None,b_eq=np.array(beq) if beq else None,bounds=[(None,None)]*NV,method='highs')
-    if res.status!=2: return None
+    if res.status!=2:
+        if CACHE_PRIMAL and res.status==0:
+            f=[Fraction(float(x)).limit_denominator(4096) for x in res.x]
+            den=lcm(*(x.denominator for x in f))
+            witness=([int(x*den) for x in f],den)
+            if fits_primal(R,witness):
+                return None,witness
+        return None, None
     # dual: vars lam (ineq >=0), mu (eq free): sum l*form = 0, sum l*c = 1, minimize sum |l|
     m=len(R); 
     # split mu = mp - mn
@@ -117,7 +137,7 @@ def farkas(R):
     mi=[z//g for z in mi]
     if not check_farkas(R,mi):
         raise Exception("rationalize failed")
-    return mi
+    return mi,None
 def exact_span(rows, target):
     """Return rational row coefficients, or None; only used after numeric failure."""
     def accumulate(d, k, delta):
@@ -285,7 +305,33 @@ def colour(C):
             if not nb[i]>>v&1: nb[i]|=sadj[v]; mem[i].append(v); break
         else: nb.append(sadj[v]); mem.append([v])
     return mem
-def visit(P,C,fresh,frozen=None):
+CACHE_CORE = os.getenv('F3_CACHE_CORE') == '1'
+cores = {}
+def global_kind(kind,P):
+    if isinstance(kind,tuple) and kind[0] != 'Finc':
+        return (kind[0], P[kind[1]])
+    return kind
+
+def core_probe(R,P):
+    for support, witness in cores.get(P[-1], ()):
+        if support <= set(P):
+            weights=dict(witness)
+            full=[weights.get(global_kind(r[0],P),0) for r in R]
+            if check_farkas(R,full):
+                return full
+    return None
+
+def core_store(R,P,f):
+    witness=[(global_kind(r[0],P), l) for r,l in zip(R,f) if l]
+    support={k[1] for k,l in witness if isinstance(k,tuple) and k[0]!='Finc'}
+    if support:
+        for v in support:
+            bucket=cores.setdefault(v,[])
+            if len(bucket)==24:
+                bucket.pop(0)
+            bucket.append((support,witness))
+
+def visit(P,C,fresh,frozen=None,previous=None):
     st['nodes']+=1
     KL=[b for b in range(len(keys)) if C&LKM[b]]; KR=[b for b in range(len(rkeys)) if C&RKM[b]]
     if len(P)+len(KL)<T: toks.extend([1,len(KL)]+[keys[b][0]*64+keys[b][1] for b in KL]); st['count']+=1; return
@@ -298,7 +344,13 @@ def visit(P,C,fresh,frozen=None):
             return
     if fresh and len(P)>=2:
         R=rows_of(P)
-        f=farkas(R)
+        f=core_probe(R,P) if CACHE_CORE else None
+        if f is not None:
+            st['core_reuse'] += 1
+        else:
+            f,previous=farkas(R,previous)
+            if CACHE_CORE and f is not None:
+                core_store(R,P,f)
         if f is not None:
             tl=[(rid_of(R[k][0],len(P)),f[k]) for k in range(len(R)) if f[k]]; toks.extend([3,len(tl)]+[z for r,l in tl for z in (r,zig(l))])
             maxmult[0]=max(maxmult[0],max(abs(z) for z in f)); st['farkas']+=1; return
@@ -318,14 +370,14 @@ def visit(P,C,fresh,frozen=None):
     # branch on the last vertex of the last colour class: with it, then without it
     v=cls[-1][-1]
     toks.extend([0,v]); st['branch']+=1
-    visit(P+[v], C&sadj[v], True)
+    visit(P+[v], C&sadj[v], True, previous=previous)
     if FREEZE:
         # Excluding one vertex preserves validity of this colouring.
         tail = cls[-1][:-1]
         rest = cls[:-1] + ([tail] if tail else [])
-        visit(P, C&~(1<<v), False, rest)
+        visit(P, C&~(1<<v), False, rest, previous)
     else:
-        visit(P, C&~(1<<v), False)
+        visit(P, C&~(1<<v), False, previous=previous)
 visit([], (1<<V)-1, False)
 print(n,L,H,al,"V",V,dict(st),"maxmult",maxmult[0],flush=True)
 if OUT:
