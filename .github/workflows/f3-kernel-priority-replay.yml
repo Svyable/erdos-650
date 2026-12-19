@@ -1,0 +1,100 @@
+name: Kernel replay of priority 16-label certificates
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f3-kernel-priority-replay.yml'
+      - 'research/f3-kernel-trees/replay/pending/p_15_6_11_1.json.gz'
+      - 'research/f3-kernel-trees/replay/pending/p_15_4_9_0.json.gz'
+      - 'research/f3-kernel-trees/replay/p_15_3_13_1.json.gz'
+      - 'research/f3-kernel-trees/replay/P15_6_11_0.lean'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: f3-priority-replay-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  donor:
+    name: Kernel replay ${{ matrix.profile }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: P15_6_11_1
+            archive: pending/p_15_6_11_1.json.gz
+            digest: acb72042acfd7a08a37fd8317a372d0551246a4d01c2cfa8eb68b6ff592bfb2e
+            chunk: '350'
+            mirror: ''
+          - profile: P15_3_13_1
+            archive: p_15_3_13_1.json.gz
+            digest: b1b44cc811590f3c01d1aa667ca97d802bc7e55bc5c3f658da537adac4c54602
+            chunk: '350'
+            mirror: ''
+          - profile: P15_4_9_0
+            archive: pending/p_15_4_9_0.json.gz
+            digest: 5c7d4da0a98e733e02b2c4da958ee1ce354b279e65997767f1e490c240f51621
+            chunk: '500'
+            mirror: P15_6_11_0
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+      - name: Fetch pinned imports
+        working-directory: mathlib-pinned
+        run: |
+          mapfile -t deps < <(awk '/^(public )?import Mathlib\./ {print $NF}' ../research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure,PacketWindow,SixteenApex}.lean ../research/f3-crt-counterexample/{PinnedDefinitions,ThreePools,ApexAdapter,GadgetCRT,FinalGadgets}.lean ../research/f3-kernel-trees/*.lean | sort -u)
+          lake exe cache get "${deps[@]}"
+      - name: Verify family shadow replacements
+        run: python3 -B -I -O research/f3-kernel-trees/check-family-shadow.py
+      - name: Check the archived donor at the exact PR head
+        env:
+          PROFILE: ${{ matrix.profile }}
+          ARCHIVE: ${{ matrix.archive }}
+          DIGEST: ${{ matrix.digest }}
+          CH: ${{ matrix.chunk }}
+          MIRROR: ${{ matrix.mirror }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd research/f3-kernel-trees
+          path="$RUNNER_TEMP/p_${PROFILE#P}.json"
+          gzip -dc "replay/$ARCHIVE" > "$path"
+          printf '%s  %s\n' "$DIGEST" "$path" | sha256sum -c -
+          export F3_MATHLIB="$GITHUB_WORKSPACE/mathlib-pinned"
+          export TABLE_ROWS=24 F3_FAMILY_ROWS=128 G=4 F3_JOBS=2 F3_FAMILY_SHADOW=1
+          F3_WORK="$RUNNER_TEMP/f3-base" bash check.sh --base
+          F3_WORK="$RUNNER_TEMP/f3-donor" F3_BASE="$RUNNER_TEMP/f3-base" F3_RESUME=1 bash check.sh "$path"
+          test -s "$RUNNER_TEMP/f3-donor/$PROFILE/All.olean"
+          if [ -n "$MIRROR" ]; then
+            cp "../f3-sixteen-coverage/PacketMirror.lean" "replay/$MIRROR.lean" "$RUNNER_TEMP/f3-donor/"
+            cp audit.py "$RUNNER_TEMP/f3-donor/"
+            (
+              cd "$RUNNER_TEMP/f3-donor"
+              export LEAN_PATH="$PWD:$F3_MATHLIB/.lake/build/lib/lean"
+              for lib in "$F3_MATHLIB"/.lake/packages/*/.lake/build/lib/lean; do
+                if [ -d "$lib" ]; then export LEAN_PATH="$LEAN_PATH:$lib"; fi
+              done
+              elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true -o PacketMirror.olean PacketMirror.lean > PacketMirror.log
+              elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true -o "$MIRROR.olean" "$MIRROR.lean" > "$MIRROR.log"
+              python3 -I audit.py . "$PROFILE.closed" "$MIRROR.closed"
+            )
+          fi
+          printf 'Checked %s%s; not whole-rank coverage.\n' "$PROFILE" "${MIRROR:+ and $MIRROR}" >> "$GITHUB_STEP_SUMMARY"
