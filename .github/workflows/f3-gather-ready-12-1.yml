@@ -1,0 +1,82 @@
+name: Gather the six saved P15_4_12_1 shards
+on:
+  push:
+    branches: [research/f3-gather-ready-12-1]
+    paths: [.github/workflows/f3-gather-ready-12-1.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  gather:
+    name: Gather P15_4_12_1
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1164dd39f7a313989f8178c877e8c8fb723aff2c
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 38aeaf9355d4470dd1636985a615dfddc5d1318a
+          path: tools
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: raw-unverified-P15_4_12_1
+          run-id: 50451677446
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/raw
+      - uses: actions/download-artifact@v4
+        with:
+          name: base-workspace
+          run-id: 50491921441
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/base
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shard-P15_4_12_1-*
+          run-id: 50491921441
+          github-token: ${{ github.token }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/shards
+      - name: Check input provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 1164dd39f7a313989f8178c877e8c8fb723aff2c
+          test "$(git -C tools rev-parse HEAD)" = 38aeaf9355d4470dd1636985a615dfddc5d1318a
+          for k in {0..5}; do test -s "$RUNNER_TEMP/shards/shard-$k.tar"; done
+          test "$(find "$RUNNER_TEMP/shards" -maxdepth 1 -name '*.tar' | wc -l)" -eq 6
+          cd "$RUNNER_TEMP/raw"
+          if [[ ! -e p_15_4_12_1.json ]]; then gzip -dk p_15_4_12_1.json.gz; fi
+          printf '%s  %s\n' 15a7740972886aa6825419e5512a070e399429daf7a639046ac0280b538feb10 p_15_4_12_1.json | sha256sum --strict -c -
+          (cd "$RUNNER_TEMP/base" && sha256sum --strict -c SHA256SUMS-olean.txt)
+      - name: Install Lean and pinned imports
+        run: bash research/f3-kernel-trees/ci-lean.sh
+      - name: Gather, build All, and audit donor.closed
+        shell: bash
+        run: |
+          set -euo pipefail
+          F3_JOBS=4 F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/shard-donor.sh \
+            "$PWD/tools" "$RUNNER_TEMP/base" "$RUNNER_TEMP/w" \
+            "$RUNNER_TEMP/raw/p_15_4_12_1.json" gather "$RUNNER_TEMP/shards" "$RUNNER_TEMP/P15_4_12_1.tar.zst" 2>&1 | tee "$RUNNER_TEMP/gather.log"
+          grep -E 'restored|AXIOM_AUDIT_PASS' "$RUNNER_TEMP/gather.log" | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -F AXIOM_AUDIT_PASS "$RUNNER_TEMP/gather.log"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: base-workspace
+          path: ${{ runner.temp }}/base/
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: donor-P15_4_12_1
+          path: ${{ runner.temp }}/P15_4_12_1.tar.zst
+          retention-days: 14
