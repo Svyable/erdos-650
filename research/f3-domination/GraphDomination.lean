@@ -15,7 +15,7 @@ variable [DecidableEq α]
 compatible with `u` are compatible with `v`. -/
 def stepOK (C : α → α → Bool) (R : Finset α) (u v : α) : Bool :=
   ((((decide (u ∈ R) && decide (v ∈ R)) && decide (u ≠ v)) && !C u v) &&
-    R.toList.all (fun w => !decide (w ≠ u) || !C u w || C v w))
+    decide (R.filter (fun w => w ≠ u ∧ C u w = true ∧ C v w = false) = ∅))
 
 theorem replace (C : α → α → Bool) (hsym : ∀ a b, C a b = C b a)
     {R S : Finset α} {u v : α} (hS : Fits C R S)
@@ -46,12 +46,13 @@ theorem replace (C : α → α → Bool) (hsym : ∀ a b, C a b = C b a)
           exact hdom b (hsub hbS) hbu (hpair u hu b hbS (Ne.symm hbu))
       · obtain ⟨hau, haS⟩ := Finset.mem_erase.mp ha
         rcases hb with rfl | hb
-        · rw [hsym a v]
+        · rw [hsym]
           exact hdom a (hsub haS) hau (hpair u hu a haS (Ne.symm hau))
         · exact hpair a haS b (Finset.mem_of_mem_erase hb) hab
     · rw [Finset.card_insert_of_notMem hve, Finset.card_erase_add_one hu]
-  · exact ⟨S, ⟨fun ha => Finset.mem_erase.mpr
-      ⟨fun e => hu (e ▸ ha), hsub ha⟩, hpair⟩, rfl⟩
+  · refine ⟨S, ⟨?_, hpair⟩, rfl⟩
+    intro a ha
+    exact Finset.mem_erase.mpr ⟨fun e => hu (by simpa only [e] using ha), hsub ha⟩
 
 theorem stepOK_sound (C : α → α → Bool) (hsym : ∀ a b, C a b = C b a)
     {R S : Finset α} {u v : α} (h : stepOK C R u v = true) (hS : Fits C R S) :
@@ -62,8 +63,13 @@ theorem stepOK_sound (C : α → α → Bool) (hsym : ∀ a b, C a b = C b a)
     cases hval : C u v <;> simp_all
   apply replace C hsym hS hv (Ne.symm huv) hbad
   intro w hm hwu hcw
-  have ha := List.all_eq_true.mp hw w (by simpa using hm)
-  simpa [hwu, hcw] using ha
+  cases he : C v w with
+  | false =>
+    exfalso
+    have hin := Finset.mem_filter.mpr ⟨hm, hwu, hcw, he⟩
+    rw [hw] at hin
+    exact Finset.notMem_empty w hin
+  | true => rfl
 
 /-- The script supplies hints only. A failed hint rejects the whole certificate. -/
 def shrink (C : α → α → Bool) (R : Finset α) : List (α × α) → Option (Finset α)
