@@ -1,21 +1,20 @@
-name: Recover the saved 16-label donor in Lean
+name: Recover two timed-out 16-label donors
 on:
   pull_request:
     paths: ['.github/workflows/f3-rank16-remaining.yml']
   workflow_dispatch:
 permissions:
   contents: read
-  actions: read
 jobs:
   replay:
     name: Audit ${{ matrix.donor }}
-    timeout-minutes: 180
+    timeout-minutes: 185
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       max-parallel: 2
       matrix:
-        donor: [P15_5_10_0, P15_3_12_0]
+        donor: [P15_4_10_0, P15_5_11_1]
     env:
       HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       DONOR: ${{ matrix.donor }}
@@ -25,38 +24,43 @@ jobs:
           ref: ${{ env.HEAD_SHA }}
           persist-credentials: false
       - run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
-      - name: Download saved exact-head input
-        uses: actions/download-artifact@v4
-        with:
-          name: exact-receipt-${{ matrix.donor }}
-          path: ${{ runner.temp }}/receipt
-          run-id: '50433211003'
-          github-token: ${{ github.token }}
-      - name: Verify the input and scope the Lean elaboration budget
+      - name: Generate full donor tree
+        shell: bash
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+          F3_FREEZE_COLOUR: '1'
+          F3_COLOUR_FIRST: '1'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/receipt"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet numpy scipy
+          cd "$RUNNER_TEMP/receipt"
+          IFS=_ read -r rank left high strict <<< "${DONOR#P}"
+          test "$rank" = 15
+          /usr/bin/time timeout 65m "$RUNNER_TEMP/venv/bin/python" -I -u \
+            "$GITHUB_WORKSPACE/research/f3-kernel-trees/gen.py" "$rank" "$left" "$high" "$strict" "p_${DONOR#P}.json" \
+            2>&1 | tee generator.log
+          test -s "p_${DONOR#P}.json"
+          if grep -q SURVIVOR generator.log; then exit 1; fi
+          sha256sum "p_${DONOR#P}.json" > SHA256SUMS
+      - name: Save raw generated tree before checking
         shell: bash
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/receipt"
-          raw="p_${DONOR#P}.json"
-          if [[ -s "$raw.gz" && ! -e "$raw" ]]; then gzip -dk "$raw.gz"; fi
-          test -s "$raw"
-          test "$(wc -l < SHA256SUMS)" -eq 1
-          read -r digest listed < SHA256SUMS
-          [[ "$digest" =~ ^[0-9a-f]{64}$ && "$listed" == "$raw" ]]
-          sha256sum --strict -c SHA256SUMS
-          mv replay.log previous-replay.log
-          rm -f axioms.log "$raw.gz"
-          cd "$GITHUB_WORKSPACE"
-          python3 -I - <<'PY'
-          from pathlib import Path
-          p = Path("research/f3-kernel-trees/split.py")
-          s = p.read_text()
-          old = "f'theorem pieces :"
-          assert s.count(old) == 1
-          p.write_text(s.replace(old, r"f'set_option maxHeartbeats 8000000 in\ntheorem pieces :"))
-          PY
-          git diff -- research/f3-kernel-trees/split.py | tee "$RUNNER_TEMP/receipt/pieces-budget.patch"
-          test -s "$RUNNER_TEMP/receipt/pieces-budget.patch"
+          sha256sum -c SHA256SUMS
+          gzip -nk "p_${DONOR#P}.json"
+          sha256sum "p_${DONOR#P}.json.gz" > SHA256SUMS.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raw-unverified-${{ matrix.donor }}
+          path: |
+            ${{ runner.temp }}/receipt/p_*.json.gz
+            ${{ runner.temp }}/receipt/SHA256SUMS*
+            ${{ runner.temp }}/receipt/generator.log
+          if-no-files-found: error
       - uses: actions/checkout@v4
         with:
           repository: leanprover-community/mathlib4
@@ -86,14 +90,22 @@ jobs:
           export F3_MATHLIB="$GITHUB_WORKSPACE/mathlib-pinned"
           export F3_WORK="$RUNNER_TEMP/replay"
           export F3_JOBS=2 TABLE_ROWS=24 F3_FAMILY_ROWS=128 F3_FAMILY_SHADOW=1 CH=350 G=4
+          (cd "$receipt" && sha256sum -c SHA256SUMS)
           bash "$src/check.sh" "$receipt/p_${DONOR#P}.json" 2>&1 | tee "$receipt/replay.log"
           test -s "$F3_WORK/$DONOR/All.olean"
           python3 -I "$src/audit.py" "$F3_WORK" "$DONOR.closed" | tee "$receipt/axioms.log"
-          gzip -n "$receipt/p_${DONOR#P}.json"
+          (cd "$receipt" && sha256sum -c SHA256SUMS.gz)
+          rm "$receipt/p_${DONOR#P}.json"
           echo "Audited $DONOR.closed at $HEAD_SHA. Not rank coverage." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
-        if: always() && !cancelled()
+        if: success()
         with:
-          name: recovered-receipt-${{ matrix.donor }}
+          name: exact-receipt-${{ matrix.donor }}
           path: ${{ runner.temp }}/receipt/
-          if-no-files-found: warn
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: failure() || cancelled()
+        with:
+          name: failed-stage-logs-${{ matrix.donor }}
+          path: ${{ runner.temp }}/receipt/*.log
+          if-no-files-found: ignore
