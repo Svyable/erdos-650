@@ -77,7 +77,7 @@ theorem square_transfer (h : ∃ K, SquareBound K) :
   have ht : (66/91:ℝ) ∈ Set.Icc (0:ℝ) 1 := by constructor <;> norm_num
   have hl : (1-66/91:ℝ)/(50/91) < 1 := by norm_num
   have hh : ∃ K, EnergyBound (50/91) (66/91) K := (exists_congr square_iff).mp h
-  have hp := (energy_iff hb ht hl).mp hh
+  have hp : PartitionBound (50/91) (66/91) := (energy_iff hb ht hl).mp hh
   refine ⟨(square_iff 1).mpr (sharp hl hp),?_,by norm_num,?_⟩
   · apply (partition_iff_c3b (by norm_num : (0:ℝ) < 91/50)).mp
     rw [show (1:ℝ)/(91/50) = 50/91 by norm_num]
