@@ -56,7 +56,7 @@ jobs:
             lake env lean -DwarningAsError=true GadgetUpward650.lean
             lake env lean -DwarningAsError=true KitGrowth.lean
             for module in ProjectionTransfer Fresh DefectPower Nonattainment StrictMatching \
-                IID Typical TensorProjection Entropy LogBound EntropyCertificate Fifteen Constant3b StrictConstant; do
+                IID Typical TensorProjection Entropy LogBound EntropyCertificate Fifteen Constant3b StrictConstant EntropyGap KakeyaDual WeightWindow StrictWeight; do
               lake env lean -DwarningAsError=true "$module.lean"
             done
             lake env lean -DwarningAsError=true KitDigits.lean
@@ -110,6 +110,9 @@ jobs:
               "Erdos650Three.Cert.value_bounds",
               "Erdos650Three.Cert.ratio",
               "Erdos650Three.Fifteen.fifteen_bound",
+              "Erdos650Three.StrictWeight.escape",
+              "Erdos650Three.StrictWeight.strict",
+              "Erdos650Three.StrictWeight.universal_strict",
               "Constant3b.sharp_exponent",
               "Constant3b.c3b_fifteen",
               "Constant3b.c3b_lower_bound",
