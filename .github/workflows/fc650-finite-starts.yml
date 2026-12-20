@@ -50,6 +50,15 @@ jobs:
           cfg = json.loads(pathlib.Path("comparator.json").read_text())
           if "external_kernels" in cfg or len(set(cfg["theorem_names"])) != 5:
               raise SystemExit("unexpected submission configuration")
+          # Shared definitions are fixed inputs. Lake reserves definition_names
+          # for definitions the solver must fill in.
+          def inputs(module):
+              source = pathlib.Path(module + ".lean").read_text()
+              start = source.index("noncomputable def f ")
+              stop = source.index("theorem windowMatching_real_iff_nat", start)
+              return source[start:stop]
+          if inputs("Challenge") != inputs("Solution"):
+              raise SystemExit("The shared FC definitions differ")
           cfg.pop("enable_nanoda")
           cfg["external_kernels"] = {
               "nanoda": [prefix + "/bin/nanoda_bin"],
