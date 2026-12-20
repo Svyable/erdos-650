@@ -19,6 +19,7 @@ theorem anchor_hit_range (N d on : Nat) (hd : 0 < d)
     (hlow : 3*N ≤ 10*d) (hhigh : 3*d ≤ N)
     (hspan : 3*N ≤ (on+1)*d) (hfit : on*d < 3*N + d) :
     (on = 8 ∧ 3*d = N) ∨ on = 9 ∨ on = 10 := by
+  have _hd0 : 0 < d := hd
   rw [Nat.add_mul, Nat.one_mul] at hspan
   have hge : 8 ≤ on := by
     by_cases h : 8 ≤ on
@@ -41,6 +42,7 @@ theorem anchor_hit_range (N d on : Nat) (hd : 0 < d)
 below 3N/10), so `(c+1)d ≤ 2N`, which leaves at most five. -/
 theorem anchor_slots (N d c : Nat) (hd : 0 < d)
     (hlow : 3*N ≤ 10*d) (hcomm : (c+1)*d ≤ 2*N) : c ≤ 5 := by
+  have _hd0 : 0 < d := hd
   by_cases h : c ≤ 5
   · exact h
   · have hm := Nat.mul_le_mul_right d (show 7 ≤ c+1 by omega)
@@ -50,6 +52,7 @@ theorem anchor_slots (N d c : Nat) (hd : 0 < d)
 odd-indexed hits (both at residue `d/2`) are off-lattice and share a residue. -/
 theorem odd_slot_three_hits (N d f h : Nat) (hd : 0 < d)
     (hhigh : 3*d ≤ N) (hw : 3*N ≤ (h+1)*f) (hslot : 2*f = 3*d) : 5 ≤ h := by
+  have _hd0 : 0 < d := hd
   by_cases hh : 5 ≤ h
   · exact hh
   · have hm := Nat.mul_le_mul_right f (show h+1 ≤ 5 by omega)
