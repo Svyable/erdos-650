@@ -27,7 +27,7 @@ for item in inputs:
                     raise ValueError(name)
     else:
         subprocess.run(['bash','-euo','pipefail','-c',
-                        'unzip -p "$1" "*.tar.zst" | zstd -dc | tar -C "$2" -xf - --wildcards "*.olean*"',
+                        'unzip -p "$1" "*.tar.zst" | zstd -dc | tar -C "$2" -xf - --exclude="*.lean" --exclude="*.log"',
                         '_',str(z),str(work)],check=True)
     z.unlink()
 assert len(list(work.glob('P15_*/All.olean'))) == 26
