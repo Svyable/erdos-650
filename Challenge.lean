@@ -78,4 +78,13 @@ theorem windowMatching_real_iff_reflected_events (A : Finset ℕ) (r w : ℕ)
         WindowMatching A r w (x : ℝ) := by
   sorry
 
+/-- The real-window definition of `f` can be tested on reflected event representatives for each label set. -/
+theorem f_eq_sSup_reflected_events (m : ℕ) :
+    f m = sSup {r : ℕ | ∀ N : ℕ, ∀ A ⊆ Finset.Icc 1 N, A.card = m →
+      ∀ x : ℕ, x ∈ Finset.Icc 1 (A.lcm id) →
+        (x = 1 ∨ ∃ a ∈ A, a ∣ x) →
+        (∀ y : ℕ, 1 ≤ y → y < x → ¬ A.lcm id ∣ x + y + 2 * N) →
+        WindowMatching A r (2 * N) (x : ℝ)} := by
+  sorry
+
 end Erdos650

@@ -21,7 +21,7 @@ jobs:
         run: |
           curl -LsSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - name: Replay and audit the six exact theorem declarations
+      - name: Replay and audit the seven exact theorem declarations
         run: |
           set -euo pipefail
           lake exe cache get
@@ -31,7 +31,7 @@ jobs:
           log = open(sys.argv[1]).read()
           expected = json.load(open('comparator.json'))['theorem_names']
           allowed = {'propext', 'Classical.choice', 'Quot.sound'}
-          assert len(set(expected)) == 6
+          assert len(set(expected)) == 7
           for name in expected:
               m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[([^\]]*)\]", log)
               assert m and set(map(str.strip, m[1].split(','))) <= allowed, (name, log)

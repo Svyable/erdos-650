@@ -207,6 +207,27 @@ theorem windowMatching_real_iff_reflected_events (A : Finset ℕ) (r w : ℕ)
       have h₂ : b i < x + w := by omega
       exact ⟨by exact_mod_cast h₁, by exact_mod_cast h₂⟩
 
+/-- The real-window definition of `f` can be tested on reflected event representatives for each label set. -/
+theorem f_eq_sSup_reflected_events (m : ℕ) :
+    f m = sSup {r : ℕ | ∀ N : ℕ, ∀ A ⊆ Finset.Icc 1 N, A.card = m →
+      ∀ x : ℕ, x ∈ Finset.Icc 1 (A.lcm id) →
+        (x = 1 ∨ ∃ a ∈ A, a ∣ x) →
+        (∀ y : ℕ, 1 ≤ y → y < x → ¬ A.lcm id ∣ x + y + 2 * N) →
+        WindowMatching A r (2 * N) (x : ℝ)} := by
+  unfold f
+  apply congrArg sSup
+  ext r
+  simp only [Set.mem_ofPred_eq]
+  constructor
+  · intro h N A hA hcard
+    apply (windowMatching_real_iff_reflected_events A r (2 * N)
+      (fun a ha => (Finset.mem_Icc.1 (hA ha)).1)).1
+    simpa only [WindowMatching, Nat.cast_mul, Nat.cast_ofNat] using h N A hA hcard
+  · intro h N A hA hcard
+    have hreal := (windowMatching_real_iff_reflected_events A r (2 * N)
+      (fun a ha => (Finset.mem_Icc.1 (hA ha)).1)).2 (h N A hA hcard)
+    simpa only [WindowMatching, Nat.cast_mul, Nat.cast_ofNat] using hreal
+
 end Erdos650
 
 #print axioms Erdos650.windowMatching_real_iff_nat
@@ -215,3 +236,4 @@ end Erdos650
 #print axioms Erdos650.f_eq_sSup_finite_starts
 #print axioms Erdos650.windowMatching_real_iff_event_starts
 #print axioms Erdos650.windowMatching_real_iff_reflected_events
+#print axioms Erdos650.f_eq_sSup_reflected_events

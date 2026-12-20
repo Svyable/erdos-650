@@ -1,0 +1,74 @@
+version: "v0.4"
+project:
+  name: "Reflected event starts for divisibility matchings in open intervals"
+  description: >-
+    Given a finite set A of positive integers and natural numbers r and w,
+    consider matching r distinct labels to distinct multiples strictly between
+    x and x+w for every real x at least 1. With L the lcm of A, it suffices
+    and is necessary to test integers x from 1 to L that are either 1 or a
+    multiple of a label and have no earlier positive integer y with L dividing
+    x+y+w. This gives an equivalent supremum formula for the width 2N
+    function in Erdős problem 650. N remains universally quantified.
+  authors: ["Sven Hardy Benson", "The Formal Conjectures Authors"]
+  responsible_maintainers: ["Sven Hardy Benson"]
+  license: "Apache-2.0"
+classification:
+  arxiv: ["math.CO", "math.NT"]
+  msc2020: ["05C70", "11A05"]
+sources:
+  - title: "Erdős Problem #650"
+    id: "https://www.erdosproblems.com/650"
+    relationship: "background"
+    author_endorsement: "not-contacted"
+    note: "The width 2N question motivates the matching definition. No asymptotic estimate is claimed."
+related_formalizations:
+  - id: "https://github.com/Svyable/formal-conjectures/tree/0031898760e42e37bea001a286094c58fb63c269"
+    relationship: "adapts"
+    note: "FC PR 10636 definitions and first five results via Svyable/erdos-650 PR 142, Apache-2.0. This project adds the reflection argument and its application to f."
+status:
+  scope: "Seven statements in Challenge.lean. The placeholder proofs in that file are exclusively for Comparator. Counts refer to Solution.lean."
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: []
+automation:
+  methods:
+    - method: "agent"
+      models: ["ChatGPT"]
+      framework: "Maintainer-directed Lean development"
+      tool_setup: "Lean 4.37.1, Mathlib, GitHub Actions and Python matching checks"
+      cost:
+        wall_time: "not tracked"
+        spend_usd: "not tracked"
+      prompting_notes: "Prepare a Palomar candidate."
+  notes: "AI contributed the reflection argument, Lean source, tests and exposition. Earlier material is adapted from the linked development. No claim of exclusive model attribution."
+  spend_usd: "not tracked"
+fidelity:
+  divergences: "The finite reduction concerns the starting point for each fixed label set. It neither solves the asymptotic problem nor determines a threshold for width 3N."
+review:
+  status: "self-assessed"
+  reviewers: ["none"]
+  notes: "No independent human review claimed. Verify the pinned commit with Lean and Comparator before relying on this candidate."
+alignment:
+  namespace: "Erdos650"
+  statements:
+    - source: "Integer starts"
+      lean: "Erdos650.windowMatching_real_iff_nat"
+      module: "Challenge"
+    - source: "Common period"
+      lean: "Erdos650.windowMatching_real_iff_finite"
+      module: "Challenge"
+    - source: "Least common multiple"
+      lean: "Erdos650.windowMatching_real_iff_lcm"
+      module: "Challenge"
+    - source: "Finite formula for f"
+      lean: "Erdos650.f_eq_sSup_finite_starts"
+      module: "Challenge"
+    - source: "Event starts"
+      lean: "Erdos650.windowMatching_real_iff_event_starts"
+      module: "Challenge"
+    - source: "Reflected event criterion"
+      lean: "Erdos650.windowMatching_real_iff_reflected_events"
+      module: "Challenge"
+    - source: "Reflected formula for f"
+      lean: "Erdos650.f_eq_sSup_reflected_events"
+      module: "Challenge"
