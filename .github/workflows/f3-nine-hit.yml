@@ -44,7 +44,12 @@ jobs:
           slots=research/f3-book-anchor/NineHitSlots.lean
           if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$slots"; then exit 1; fi
           lean -DwarningAsError=true -o "$LEAN_PATH/NineHitSlots.olean" "$slots" 2>&1 | tee -a "$RUNNER_TEMP/audit.log"
-          leanchecker -v NineHitCharge NineHitWindow NineHitOffWindow NineHitSlots
+          for m in NineHitGraph NineHitIncidence NineHitSelect NineHitRegularGraph; do
+            src="research/f3-book-anchor/$m.lean"
+            if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$src"; then exit 1; fi
+            lean -DwarningAsError=true -o "$LEAN_PATH/$m.olean" "$src" 2>&1 | tee -a "$RUNNER_TEMP/audit.log"
+          done
+          leanchecker -v NineHitCharge NineHitWindow NineHitOffWindow NineHitSlots NineHitGraph NineHitIncidence NineHitSelect NineHitRegularGraph
           python3 - "$RUNNER_TEMP/audit.log" <<'PY'
           import pathlib, re, sys
           expected = {
@@ -57,6 +62,7 @@ jobs:
               'offCharge_long_avoids_half_lattice', 'exists_offCharge',
               'common_gap_at_least_nine', 'common_row_card_at_most_two', 'at_least_nine_hits', 'nine_hit_anchor_le_step', 'mem_windowUnion', 'nine_hit_anchor_le_selected_step', 'odd_slot_off_anchor', 'three_two_slot_off_hits', 'five_two_slot_at_three_two_seam',
               'at_least_n_hits', 'nine_hit_width_bound', 'nine_hit_slot_budget', 'regular_three_fixed_ledger', 'four_fixed_ledger', 'three_consecutive_or_exception', 'noncommensurate_has_three_at_seam',
+              'selected_charge_graph_cap', 'fixed_charge_graph_cap', 'good_bad_partition', 'selected_partition_charge_graph_cap', 'three_fixed_arithmetic', 'two_fixed_arithmetic', 'half_lattice_charge_is_short', 'incident_half_lattice_short', 'regular_triple_forbids_full_incidence', 'incident_is_edge', 'seam_full_neighbors_forbid_incidence', 'select_charge_pairs', 'regular_selected_charge_cap',
           }
           allowed = {'propext', 'Classical.choice', 'Quot.sound'}
           audit = pathlib.Path(sys.argv[1]).read_text()
