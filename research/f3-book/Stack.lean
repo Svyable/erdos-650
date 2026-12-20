@@ -289,6 +289,8 @@ theorem window_no_three {L T N O : Int} (B : Box a b c d f e)
 
 #print axioms window_no_three
 
+set_option maxHeartbeats 4000000
+
 /-! A shape-free repeat bound. We only need the two upper bounds from
 the cells (0,f) and (a,e). No injectivity of differences, number of
 centers, occupancy of the minimum, or collision pattern is required. -/
@@ -358,7 +360,7 @@ theorem span_law {L T N O m : Int} (B : Box a b c d f e)
     obtain ⟨j,jl,ju,dj⟩ := next_multiple (L+N+1) O m hm
     have add (z : Int) (dz : m ∣ z+O) : m ∣ z+m+O := by
       rw [show z+m+O = z+O+m by omega]
-      exact Int.dvd_add dz (dvd_refl m)
+      exact Int.dvd_add dz (Int.dvd_refl m)
     have p := (fit j dj (by omega) (by omega)).2.1 (by omega) (by omega)
     have q := (fit (j+m+m) (add _ (add _ dj)) (by omega) (by omega)).2.1 (by omega) (by omega)
     have j1 := (center_bounds B I p).1
@@ -377,13 +379,13 @@ theorem span_law {L T N O m : Int} (B : Box a b c d f e)
   have xlo (h : u = 0) : 2*m ≤ x := by
     have dp : m ∣ x-m+O := by
       rw [show x-m+O = x+O-m by omega]
-      exact Int.dvd_sub dx (dvd_refl m)
+      exact Int.dvd_sub dx (Int.dvd_refl m)
     have := spacing du dp (by omega)
     omega
   have yhi (h : v = T+e) : y+2*m ≤ T+e := by
     have dq : m ∣ y+m+O := by
       rw [show y+m+O = y+O+m by omega]
-      exact Int.dvd_add dy (dvd_refl m)
+      exact Int.dvd_add dy (Int.dvd_refl m)
     have := spacing dq dv (by omega)
     omega
   refine ⟨by omega,by omega,?_⟩
@@ -458,13 +460,13 @@ theorem four_lengths {L T N O m : Int} (B : Box a b c d f e)
   have extraX (lt : u+m < x) : u+2*m ≤ x := by
     have dp : m ∣ x-m+O := by
       rw [show x-m+O = x+O-m by omega]
-      exact Int.dvd_sub dx (dvd_refl m)
+      exact Int.dvd_sub dx (Int.dvd_refl m)
     have := spacing du dp (by omega)
     omega
   have extraY (lt : y+m < v) : y+2*m ≤ v := by
     have dq : m ∣ y+m+O := by
       rw [show y+m+O = y+O+m by omega]
-      exact Int.dvd_add dy (dvd_refl m)
+      exact Int.dvd_add dy (Int.dvd_refl m)
     have := spacing dq dv (by omega)
     omega
   constructor
@@ -472,7 +474,7 @@ theorem four_lengths {L T N O m : Int} (B : Box a b c d f e)
     rcases right with h|h
     · have dv' : m ∣ v-m+O := by
         rw [show v-m+O = v+O-m by omega]
-        exact Int.dvd_sub dv (dvd_refl m)
+        exact Int.dvd_sub dv (Int.dvd_refl m)
       have pp := fit (v-m) dv' (by omega) (by omega)
       have late : L+2*N < v-m := by
         apply Classical.byContradiction
@@ -488,7 +490,7 @@ theorem four_lengths {L T N O m : Int} (B : Box a b c d f e)
     rcases left with h|h
     · have du' : m ∣ u+m+O := by
         rw [show u+m+O = u+O+m by omega]
-        exact Int.dvd_add du (dvd_refl m)
+        exact Int.dvd_add du (Int.dvd_refl m)
       have pp := fit (u+m) du' (by omega) (by omega)
       have early : u+m ≤ L+N := by
         apply Classical.byContradiction
@@ -510,7 +512,7 @@ private theorem no_fifth {m : Fin 5 → Int} (inj : Function.Injective m)
   have h := counting m [0,1,2,3,4] [r,s,t,u] (by decide)
     (by intro i _; simpa only [List.mem_cons,List.not_mem_nil,or_false] using all i)
     (fun _ _ _ _ h => inj h)
-  exact absurd h (by decide)
+  simp at h
 
 theorem either_neighbor_no_five {L T N O : Int} (B : Box a b c d f e)
     (W : Bands a b c d f e L T N) (I : InPools a b c d f e P)
@@ -659,7 +661,7 @@ private theorem free_lengths {L T N O m U : Int} (B : Box a b c d f e)
     (hm : 0 < m) (fit : Fits P a b c d f e L T N O m) (twice : Twice L N O m) :
     (T+f ≤ 2*N → T ≤ 2*U →
       (m = e ∧ 4*m ≤ T ∧ -L ≤ m) ∨ m = e-d ∨ m = e-f ∨ m = T+e-U ∨
-        (2*m = N ∧ 2*L = -N)) ∧
+        (2*m = N ∧ 2*L = -N ∧ T+f = 2*N)) ∧
     (T+e-a ≤ 2*N → 2*U ≤ T+c+e →
       (m = a ∧ -L ≤ a) ∨ m = b ∨ (m = c ∧ 5*c ≤ 2*N+a) ∨ m = U ∨
         (4*m = L+3*N-a ∧ c = L+N)) := by
@@ -682,10 +684,10 @@ private theorem free_lengths {L T N O m U : Int} (B : Box a b c d f e)
   have ym := spacing dy dv (by omega)
   have dv' : m ∣ v-m+O := by
     rw [show v-m+O = v+O-m by omega]
-    exact Int.dvd_sub dv (dvd_refl m)
+    exact Int.dvd_sub dv (Int.dvd_refl m)
   have du' : m ∣ u+m+O := by
     rw [show u+m+O = u+O+m by omega]
-    exact Int.dvd_add du (dvd_refl m)
+    exact Int.dvd_add du (Int.dvd_refl m)
   constructor
   · intro top high
     have xl : T ≤ 2*x := by
@@ -765,8 +767,6 @@ theorem spare_no_five {L T N O U : Int} (B : Box a b c d f e)
       omega
 
 #print axioms spare_no_five
-
-set_option maxHeartbeats 4000000
 
 /-- Drop the largest gap and its forbidden neighbor. -/
 private def Clip (k : Prop) (a b c d f e : Int) (p : Cell) :=
