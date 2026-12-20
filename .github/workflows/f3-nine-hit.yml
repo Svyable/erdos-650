@@ -3,7 +3,7 @@ on:
   push:
     branches: [research/f3-nine-hit-gap-cut]
     paths:
-      - research/f3-book-anchor/NineHit.lean
+      - research/f3-book-anchor/NineHit*.lean
       - .github/workflows/f3-nine-hit.yml
 permissions:
   contents: read
@@ -23,14 +23,20 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           echo "Source HEAD: $GITHUB_SHA"
           src=research/f3-book-anchor/NineHit.lean
-          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$src"; then exit 1; fi
+          charge=research/f3-book-anchor/NineHitCharge.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$src" "$charge"; then exit 1; fi
           archive="$RUNNER_TEMP/lean.tar.zst"
           curl --fail --silent --show-error --location --retry 3 \
             https://github.com/leanprover/lean4/releases/download/v4.33.1/lean-4.33.1-linux.tar.zst -o "$archive"
           printf '%s  %s\n' '890afd185370f85666025b883914ab4f4b339136f8c96167b69cfb62aecaf235' "$archive" | sha256sum --strict -c -
           mkdir "$RUNNER_TEMP/lean"
           tar --zstd -xf "$archive" -C "$RUNNER_TEMP/lean" --strip-components=1
-          "$RUNNER_TEMP/lean/bin/lean" -DwarningAsError=true "$src" 2>&1 | tee "$RUNNER_TEMP/audit.log"
+          export PATH="$RUNNER_TEMP/lean/bin:$PATH"
+          export LEAN_PATH="$RUNNER_TEMP/proofs"
+          mkdir "$LEAN_PATH"
+          lean -DwarningAsError=true -o "$LEAN_PATH/NineHit.olean" "$src" 2>&1 | tee "$RUNNER_TEMP/audit.log"
+          lean -DwarningAsError=true -o "$LEAN_PATH/NineHitCharge.olean" "$charge" 2>&1 | tee -a "$RUNNER_TEMP/audit.log"
+          leanchecker -v NineHitCharge
           python3 - "$RUNNER_TEMP/audit.log" <<'PY'
           import pathlib, re, sys
           expected = {
@@ -38,7 +44,9 @@ jobs:
               'boundary_no_edge', 'boundary_phase_table', 'nine_hit_ledger',
               'seam_two_fixed_no_edge', 'two_fixed_nine_hit_ledger',
               'smaller_step_ratio', 'wider_window_full_neighbor',
-              'weak_seam_counterexample',
+              'weak_seam_counterexample', 'encodesStep_unique', 'encoded_gap_admissible',
+              'four_hits_off_pair', 'offCharge_unique',
+              'offCharge_long_avoids_half_lattice', 'exists_offCharge',
           }
           allowed = {'propext', 'Classical.choice', 'Quot.sound'}
           audit = pathlib.Path(sys.argv[1]).read_text()
