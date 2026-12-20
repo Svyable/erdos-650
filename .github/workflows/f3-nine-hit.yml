@@ -56,7 +56,7 @@ jobs:
               'four_hits_off_pair', 'offCharge_unique',
               'offCharge_long_avoids_half_lattice', 'exists_offCharge',
               'common_gap_at_least_nine', 'common_row_card_at_most_two', 'at_least_nine_hits', 'nine_hit_anchor_le_step', 'mem_windowUnion', 'nine_hit_anchor_le_selected_step', 'odd_slot_off_anchor', 'three_two_slot_off_hits', 'five_two_slot_at_three_two_seam',
-              'nine_hit_slot_budget', 'regular_three_fixed_ledger', 'four_fixed_ledger',
+              'at_least_n_hits', 'nine_hit_width_bound', 'nine_hit_slot_budget', 'regular_three_fixed_ledger', 'four_fixed_ledger',
           }
           allowed = {'propext', 'Classical.choice', 'Quot.sound'}
           audit = pathlib.Path(sys.argv[1]).read_text()

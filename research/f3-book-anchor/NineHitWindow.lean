@@ -98,30 +98,36 @@ theorem common_row_card_at_most_two {X U d f : Nat} {marks : List Nat}
 
 /-- The first nine multiples following the open lower endpoint are present
 whenever the window has length strictly greater than nine steps. -/
-theorem at_least_nine_hits {X U f : Nat} {marks : List Nat}
-    (hf : 0 < f) (hwidth : X + 9 * f < U)
+theorem at_least_n_hits {X U f n : Nat} {marks : List Nat}
+    (hf : 0 < f) (hwidth : X + n * f < U)
     (hfull : ∀ v : Nat, f ∣ v → X < v → v < U → v ∈ marks) :
-    9 ≤ (hitRow marks f).length := by
+    n ≤ (hitRow marks f).length := by
   let k := X / f
   have hdiv := Nat.div_add_mod X f
   have hmod := Nat.mod_lt X hf
   let v (i : Nat) := f * (k + 1 + i)
-  have hNod : ((List.range 9).map v).Nodup :=
+  have hNod : ((List.range n).map v).Nodup :=
     List.nodup_range.map v (fun i j h hEq =>
       h (Nat.add_left_cancel (Nat.eq_of_mul_eq_mul_left hf hEq)))
-  have hSub : (List.range 9).map v ⊆ hitRow marks f := by
+  have hSub : (List.range n).map v ⊆ hitRow marks f := by
     intro z hz
     obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hz
     have hi' := List.mem_range.mp hi
     have hdvd : f ∣ v i := ⟨k + 1 + i, rfl⟩
     have hv : v i = f*k + f*(1+i) := by simp [v, Nat.mul_add, Nat.add_assoc]
     have hlow := Nat.mul_le_mul_left f (show 1 ≤ 1+i by omega)
-    have hupper := Nat.mul_le_mul_left f (show 1+i ≤ 9 by omega)
+    have hupper := Nat.mul_le_mul_left f (show 1+i ≤ n by omega)
     have hk : f*k + X % f = X := hdiv
-    have h9 : f*9 = 9*f := Nat.mul_comm _ _
+    have hn : f*n = n*f := Nat.mul_comm _ _
     exact List.mem_filter.mpr ⟨hfull _ hdvd (by omega) (by omega),
       divisibleBy_eq_true.mpr hdvd⟩
   simpa using hNod.length_le_of_subset hSub
+
+theorem at_least_nine_hits {X U f : Nat} {marks : List Nat}
+    (hf : 0 < f) (hwidth : X + 9 * f < U)
+    (hfull : ∀ v : Nat, f ∣ v → X < v → v < U → v ∈ marks) :
+    9 ≤ (hitRow marks f).length := by
+  exact at_least_n_hits hf hwidth hfull
 
 /-- The nine-hit anchor is minimal among the selected steps. Both integer
 endpoint phases of a strict real width-3N window are covered: the permitted
@@ -184,5 +190,23 @@ example : (windowUnion 3 21 [2, 3]).filter (fun v => !divisibleBy 2 v) = [9, 15]
 
 #print axioms mem_windowUnion
 #print axioms nine_hit_anchor_le_selected_step
+
+
+/-- A canonical full row of exactly nine hits bounds the real width
+parameter by ten anchor steps, whichever integer endpoint phase occurs. -/
+theorem nine_hit_width_bound (X U N d : Nat) (labels : List Nat)
+    (hd : 0 < d) (hdmem : d ∈ labels) (hu : X+3*N ≤ U)
+    (h9 : (hitRow (windowUnion X U labels) d).length = 9) :
+    3*N ≤ 10*d := by
+  by_cases h : 3*N ≤ 10*d
+  · exact h
+  have h10 : 10 ≤ (hitRow (windowUnion X U labels) d).length := by
+    apply at_least_n_hits hd (show X+10*d < U by omega)
+    intro v dv hv₁ hv₂
+    exact mem_windowUnion.mpr ⟨hv₁, hv₂, d, hdmem, dv⟩
+  omega
+
+#print axioms at_least_n_hits
+#print axioms nine_hit_width_bound
 
 end Erdos650NineHit
