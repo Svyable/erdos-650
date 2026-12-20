@@ -425,4 +425,227 @@ theorem neighbors_no_three {L T N O : Int} (B : Box a b c d f e)
 
 #print axioms span_law
 #print axioms neighbors_no_three
+
+/-- Every repeat has one of four possible lengths if either neighbor of
+the maximum corner is short enough. The fourth length on the left is
+the equality case at the upper seam, where reversing an open band
+without changing its endpoints would lose a case. -/
+theorem four_lengths {L T N O m : Int} (B : Box a b c d f e)
+    (W : Bands a b c d f e L T N) (I : InPools a b c d f e P)
+    (hm : 0 < m) (fit : Fits P a b c d f e L T N O m) (twice : Twice L N O m) :
+    (T+f ≤ 2*N → m = e ∨ m = e-d ∨ m = e-f ∨ 2*m = N) ∧
+    (T+e-a ≤ 2*N → m = a ∨ m = b ∨ m = c ∨ 4*m = L+3*N-a) := by
+  have hl := B.left
+  have hr := B.right
+  obtain ⟨hL,hc,hT,he⟩ := W
+  obtain ⟨x,y,hx,xy,hy,dx,dy⟩ := twice
+  have sep := spacing dx dy xy
+  have xl := (center_bounds B I ((fit x dx (by omega) (by omega)).2.1 hx (by omega))).1
+  have yu := (center_bounds B I ((fit y dy (by omega) (by omega)).2.1 (by omega) hy)).2.1
+  have short : 2*m < T := by omega
+  obtain ⟨u,ul,uu,du⟩ := next_multiple (L+1) O m hm
+  obtain ⟨v,vl,vu,dv⟩ := next_multiple (L+3*N-m) O m hm
+  have left : u = 0 ∨ a ≤ u := by
+    have := (fit u du (by omega) (by omega)).1 (by omega)
+    unfold Row at this
+    omega
+  have right : v = T+e ∨ v ≤ T+f := by
+    have := (fit v dv (by omega) (by omega)).2.2 (by omega)
+    unfold Row at this
+    omega
+  have xm := spacing du dx (by omega)
+  have ym := spacing dy dv (by omega)
+  have extraX (lt : u+m < x) : u+2*m ≤ x := by
+    have dp : m ∣ x-m+O := by
+      rw [show x-m+O = x+O-m by omega]
+      exact Int.dvd_sub dx (dvd_refl m)
+    have := spacing du dp (by omega)
+    omega
+  have extraY (lt : y+m < v) : y+2*m ≤ v := by
+    have dq : m ∣ y+m+O := by
+      rw [show y+m+O = y+O+m by omega]
+      exact Int.dvd_add dy (dvd_refl m)
+    have := spacing dq dv (by omega)
+    omega
+  constructor
+  · intro top
+    rcases right with h|h
+    · have dv' : m ∣ v-m+O := by
+        rw [show v-m+O = v+O-m by omega]
+        exact Int.dvd_sub dv (dvd_refl m)
+      have pp := fit (v-m) dv' (by omega) (by omega)
+      have late : L+2*N < v-m := by
+        apply Classical.byContradiction
+        intro bad
+        have hi := (center_bounds B I (pp.2.1 (by omega) (by omega))).2.1
+        omega
+      have loc := pp.2.2 late
+      unfold Row at loc
+      omega
+    · have xx := extraX (by omega)
+      exact Or.inr (Or.inr (Or.inr (by omega)))
+  · intro side
+    rcases left with h|h
+    · have du' : m ∣ u+m+O := by
+        rw [show u+m+O = u+O+m by omega]
+        exact Int.dvd_add du (dvd_refl m)
+      have pp := fit (u+m) du' (by omega) (by omega)
+      have early : u+m ≤ L+N := by
+        apply Classical.byContradiction
+        intro bad
+        have lo := (center_bounds B I (pp.2.1 (by omega) (by omega))).1
+        omega
+      have loc := pp.1 early
+      unfold Row at loc
+      omega
+    · have tight : v = y+m := by
+        apply Classical.byContradiction
+        intro bad
+        have yy := extraY (by omega)
+        omega
+      exact Or.inr (Or.inr (Or.inr (by omega)))
+
+private theorem no_fifth {m : Fin 5 → Int} (inj : Function.Injective m)
+    (r s t u : Int) (all : ∀ i, m i = r ∨ m i = s ∨ m i = t ∨ m i = u) : False := by
+  have h := counting m [0,1,2,3,4] [r,s,t,u] (by decide)
+    (by intro i _; simpa only [List.mem_cons,List.not_mem_nil,or_false] using all i)
+    (fun _ _ _ _ h => inj h)
+  exact absurd h (by decide)
+
+theorem either_neighbor_no_five {L T N O : Int} (B : Box a b c d f e)
+    (W : Bands a b c d f e L T N) (I : InPools a b c d f e P)
+    (near : T+f ≤ 2*N ∨ T+e-a ≤ 2*N)
+    (m : Fin 5 → Int) (inj : Function.Injective m)
+    (pos : ∀ i, 0 < m i)
+    (fits : ∀ i, Fits P a b c d f e L T N O (m i))
+    (twice : ∀ i, Twice L N O (m i)) : False := by
+  have h := fun i : Fin 5 => four_lengths B W I (pos i) (fits i) (twice i)
+  rcases near with h0|h0
+  · apply no_fifth inj e (e-d) (e-f) (N/2)
+    intro i
+    have := (h i).1 h0
+    omega
+  · apply no_fifth inj a b c ((L+3*N-a)/4)
+    intro i
+    have := (h i).2 h0
+    omega
+
+/-- If neither neighbor meets the step bound, the three cells
+(0,e), (0,f), (a,e) are unavailable even as crossed corners. -/
+private def Allowed (a b c d f e : Int) (p : Cell) :=
+  Row a b c p.1 ∧ Row d f e p.2 ∧
+    (p.1 = 0 → p.2 ≤ d) ∧ (p.1 = a → p.2 ≤ f)
+
+private theorem only_two (B : Box a b c d f e) (xs : List Cell) (nd : xs.Nodup) (nx : xs.length = 11)
+    (all : ∀ x ∈ xs, Allowed a b c d f e x) :
+    ∃ u v : Cell, ∀ x, Allowed a b c d f e x → x ∈ xs ∨ x = u ∨ x = v := by
+  let grid : List Cell := [(0,0),(0,d),(a,0),(a,d),(a,f),
+    (b,0),(b,d),(b,f),(b,e),(c,0),(c,d),(c,f),(c,e)]
+  have sub (x : Cell) (h : Allowed a b c d f e x) : x ∈ grid := by
+    have hr := B.right
+    obtain ⟨i,j⟩ := x
+    simp only [Allowed,Row] at h
+    simp only [grid,List.mem_cons,List.not_mem_nil,Prod.mk.injEq]
+    obtain ⟨hi,hj,h0,ha⟩ := h
+    rcases hi with h|h|h|h <;> rcases hj with k|k|k|k <;> grind
+  by_cases h1 : ∃ u, Allowed a b c d f e u ∧ u ∉ xs
+  · obtain ⟨u,hu,nu⟩ := h1
+    by_cases h2 : ∃ v, Allowed a b c d f e v ∧ v ∉ u::xs
+    · obtain ⟨v,hv,nv⟩ := h2
+      refine ⟨u,v,?_⟩
+      intro x hx
+      by_cases he : x ∈ v::u::xs
+      · simp only [List.mem_cons] at he
+        grind
+      · have n := List.nodup_cons.mpr ⟨he,List.nodup_cons.mpr ⟨nv,List.nodup_cons.mpr ⟨nu,nd⟩⟩⟩
+        have hh := counting id (x::v::u::xs) grid n (by
+          intro p hp
+          apply sub
+          simp only [List.mem_cons] at hp
+          rcases hp with rfl|rfl|rfl|hp <;> first | assumption | exact all _ hp)
+          (fun _ _ _ _ eq => eq)
+        simp [nx,grid] at hh
+    · refine ⟨u,u,?_⟩
+      intro x hx
+      have h : x ∈ u::xs := Classical.byContradiction (fun n => h2 ⟨x,hx,n⟩)
+      simp only [List.mem_cons] at h
+      grind
+  · exact ⟨(0,0),(0,0),fun x hx =>
+      Or.inl (Classical.byContradiction (fun n => h1 ⟨x,hx,n⟩))⟩
+
+private theorem cross_allowed (B : Box a b c d f e) {x y : Cell}
+    (hx : Allowed a b c d f e x) (hy : Allowed a b c d f e y)
+    (eq : total x = total y) : Allowed a b c d f e (mix x y) := by
+  have l := B.left
+  have r := B.right
+  refine ⟨hx.1,hy.2.1,?_,?_⟩
+  · change x.1 = 0 → y.2 ≤ d
+    have := hx.2.2.1
+    have h := hy.1
+    unfold Row at h
+    unfold total at eq
+    omega
+  · change x.1 = a → y.2 ≤ f
+    have h1 := hx.2.2.2
+    have h2 := hy.2.2.1
+    have h := hy.1
+    unfold Row at h
+    unfold total at eq
+    omega
+
+theorem force_neighbor {T N : Int} (B : Box a b c d f e) (xs : List Cell) (ys : List Int)
+    (nd : xs.Nodup) (nx : xs.length = 11) (ny : ys.length ≤ 7)
+    (I : InPools a b c d f e (· ∈ xs)) (U : UniqueGap (· ∈ xs))
+    (cov : ∀ x ∈ xs, total x ∈ ys) (steps : ∀ x ∈ xs, T+gap x ≤ 2*N) :
+    T+f ≤ 2*N ∨ T+e-a ≤ 2*N := by
+  apply Classical.byContradiction
+  intro bad
+  have all (x : Cell) (hx : x ∈ xs) : Allowed a b c d f e x := by
+    have r := B.right
+    obtain ⟨l,h⟩ := I x hx
+    refine ⟨l,h,?_⟩
+    have s := steps x hx
+    unfold gap at s
+    unfold Row at h
+    omega
+  obtain ⟨u,v,rem⟩ := only_two B xs nd nx all
+  obtain ⟨i,hi,_⟩ := mate U u
+  obtain ⟨j,hj,_⟩ := mate U v
+  obtain ⟨x,y,hx,hy,n,eq,x1,x2,x3,y1,y2,y3⟩ :=
+    rich_of_packet xs ys nd nx ny cov (mix u v) (mix u i) (mix v j)
+  have g : gap (mix x y) = gap (mix y x) := by
+    simp only [gap,mix,total] at eq ⊢
+    omega
+  have ne : mix x y ≠ mix y x := by
+    simp only [mix,ne_eq,Prod.ext_iff] at n ⊢
+    grind
+  have ab := rem _ (cross_allowed B (all x hx) (all y hy) eq)
+  have ba := rem _ (cross_allowed B (all y hy) (all x hx) eq.symm)
+  have fwd : mix (mix x y) (mix y x) = x := rfl
+  have rev : mix (mix y x) (mix x y) = y := rfl
+  have un := U (mix x y) (mix y x)
+  have hi1 := hi (mix x y)
+  have hi2 := hi (mix y x)
+  have hj1 := hj (mix x y)
+  have hj2 := hj (mix y x)
+  rcases ab with h|h|h <;> rcases ba with k|k|k <;> grind
+
+/-- Eleven extracted triples on at most seven realized sums, with every
+middle hit covered, cannot coexist with five distinct repeating labels.
+No hypothesis on which corners are occupied is used. -/
+theorem all_corners_no_five {L T N O : Int} (B : Box a b c d f e)
+    (W : Bands a b c d f e L T N) (xs : List Cell) (ys : List Int)
+    (nd : xs.Nodup) (nx : xs.length = 11) (ny : ys.length ≤ 7)
+    (I : InPools a b c d f e (· ∈ xs)) (U : UniqueGap (· ∈ xs))
+    (cov : ∀ x ∈ xs, total x ∈ ys) (steps : ∀ x ∈ xs, T+gap x ≤ 2*N)
+    (m : Fin 5 → Int) (inj : Function.Injective m)
+    (pos : ∀ i, 0 < m i)
+    (fits : ∀ i, Fits (· ∈ xs) a b c d f e L T N O (m i))
+    (twice : ∀ i, Twice L N O (m i)) : False :=
+  either_neighbor_no_five B W I (force_neighbor B xs ys nd nx ny I U cov steps)
+    m inj pos fits twice
+
+#print axioms four_lengths
+#print axioms force_neighbor
+#print axioms all_corners_no_five
 end Erdos650.Book
