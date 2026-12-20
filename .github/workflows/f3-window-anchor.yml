@@ -29,7 +29,7 @@ jobs:
           sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
           export PATH="$HOME/.elan/bin:$PATH"
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          lake exe cache get Mathlib.Data.Real.Basic Mathlib.Data.Finset.Powerset Mathlib.Data.Finset.Max Mathlib.Tactic.Linarith
+          lake exe cache get Mathlib.Algebra.BigOperators.Group.Finset.Sigma Mathlib.Data.Real.Basic Mathlib.Data.Finset.Powerset Mathlib.Data.Finset.Max Mathlib.Tactic.Linarith
       - name: Verify real-window declarations at the pushed SHA
         shell: bash
         run: |
@@ -42,7 +42,7 @@ jobs:
           lake env lean -DwarningAsError=true "$src" | tee audit.log
           python3 - <<'PY'
           import pathlib,re
-          expected = {'F3Book.window_no_ten','F3Book.window_boundary','F3Book.window_fifteen'}
+          expected = {'F3Book.window_no_ten','F3Book.window_boundary','F3Book.window_fifteen','F3Book.window_no_nine'}
           allowed = {'propext','Classical.choice','Quot.sound'}
           rows = re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)", pathlib.Path("audit.log").read_text())
           assert len(rows) == len(expected) and {x for x,_ in rows} == expected, rows

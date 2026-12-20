@@ -73,6 +73,74 @@ Only t = 6 remains, forcing h = 9 and |S| = 16. ∎
 [Lean proof](WindowAnchor.lean) — F3Book.window_no_ten,
 F3Book.window_boundary and F3Book.window_fifteen. The declarations use the
 exact real-window union. No maximal-row hypothesis is needed.
-This leaves the six-outside case at sixteen and families with at most
-eight hits per row for a search-free proof of the threshold. The separate
-[certificate proof](../f3-kernel-trees/FirstFailure.lean) treats the full threshold.
+
+## Six marks cannot pay for twelve rows
+
+**Theorem (F3Book.window_no_nine).** Every selected row has at most eight hits.
+
+Assume nine hits. We now have sixteen steps, six outside marks, and
+8d < 3N ≤ 10d. Set aside at most four steps
+
+    d, 2d, 5d/2, min(3d,N).
+
+For an odd d the Lean set uses integer division, which can only discard
+an extra step. Every remaining step f has an outside pair of one of two kinds.
+
+* Red pairs are consecutive hits a,b with b−a = f and d not dividing f.
+* Blue pairs have b−a = 2f and midpoint on the anchor lattice. Either
+  2f = 3d or 4f ≥ 3N with d not dividing 2f.
+
+This follows from the decoder above, keeping the actual endpoints and
+the midpoint in the alternating case. If d divides 2f, the only possible
+unreserved half-multiple is 3d/2. The aligned N-row is covered as above.
+
+### Why every red gap is at least N/2
+
+At least twelve distinct steps must be represented among fifteen pairs.
+Consequently, for any subset T of the outside marks, at least
+binom(|T|,2) − 3 distinct unreserved steps need pairs inside T.
+
+Suppose 2f < N and d does not divide 2f. Every three consecutive f-hits
+contain at least two outside marks. There are at least six hits. Also
+3N ≤ 10f by the ten-hit exclusion. Five outside f-multiples would require
+seven represented steps g, yet f divides 2g and 2g ≤ 2N, giving at most
+six possibilities.
+
+Take four outside marks from the first six f-hits. If 5f ≤ 2N there are
+at least seven hits. The first and seventh must be on the lattice, since
+the other six already supply four outside marks. The fourth must also be
+on it, since hits 2, 3, 5, 6 are outside. Thus d divides 3f. The bounds
+8d < 3N ≤ 10d and 3N ≤ 10f force 3f = 4d (the alternative f = d is
+excluded), hence 5f = 2N. The four marks then span at most 4f.
+
+In either case 5f ≥ 2N and a representing pair among the four has gap
+kf with k ≤ 4. Only g = f or 2f is possible outside the reserved set.
+Indeed a doubled gap f would require d dividing f. A gap 3f is above N
+and below 3N/2, so it must be a doubled gap divisible by d, necessarily
+4d, representing the reserved step 2d. This leaves two steps for six
+pairs, losing four. Contradiction. Finally d dividing 2f precludes two
+consecutive outside hits by parity. This proves the red gap bound.
+
+### The graph obstruction
+
+Choose one pair per unreserved step. Red edges form a simple triangle-free
+graph. Three points joined pairwise would have successive gaps at least
+N/2 and total gap at most N, repeating the same step N/2.
+
+Blue edges form a matching. At a common endpoint z, divisibility of 2z
+by d is equivalent to divisibility of 2f by d. Thus the special blue step
+3d/2 cannot meet any other blue step. Two ordinary blue edges meeting at
+z must point the same way, since their lengths sum to at least 3N.
+Their midpoints are multiples of d at distance at most N/4 < d, so coincide.
+Red and blue edges are disjoint because an ordinary blue gap exceeds N
+and the special blue gap is divisible by d.
+
+Let D be the maximum red degree. The D neighbors of a maximizing vertex
+are independent, so every red edge touches the other 6−D vertices. There
+are at most D(6−D) ≤ 9 red edges and at most three blue edges. Twelve
+requires equality throughout. Then D = 3 and every vertex has red degree
+three, forcing the complete bipartite graph on two triples. The blue
+matching would have to cover each triple internally. Three is odd. ∎
+
+The argument uses the exact real open window, independently of the
+[certificate proof](../f3-kernel-trees/FirstFailure.lean).
