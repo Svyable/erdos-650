@@ -1,5 +1,0 @@
-# Erdős #650 variant: exact matching rank in strict width-N divisor windows
-
-Proves the exact optimum for every positive natural N, nonnegative real origin x and finite family A of positive divisors of N. The maximum matching has size |A| or |A|-1. Deficiency one occurs exactly at an integral origin, when N belongs to A and its residue mod N is either 0 or a half-scale label also belonging to A. The proof includes necessity, sufficiency and attainment through the real-to-integer interval adapter. This is a complete restricted divisor-label theorem, not the original open-2N problem or the unrestricted open-3N threshold. No novelty/priority claim. Lean 4.33.1 warnings fatal, exit 0, eight standard-only axiom audits, no admissions/native evaluation. Independent finite controls: 1,616,838 divisor subsets/residues through N=90.
-
-AI assisted. Replay with `lake update && lake exe cache get && lake env lean -DwarningAsError=true DivisorWindow.lean`. The named endpoint is `DivisorWindow.exact_matching_rank`; the complete SDR characterization is `DivisorWindow.no_obstruction_iff`.

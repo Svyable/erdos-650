@@ -1,7 +1,0 @@
-.lake/
-*.olean
-*.ilean
-*.ir
-*.log
-__pycache__/
-head-sha.txt
