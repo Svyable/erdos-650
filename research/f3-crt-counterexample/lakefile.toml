@@ -1,6 +1,6 @@
 name = "erdos650CRTCounterexample"
 version = "0.1.0"
-defaultTargets = ["FinalGadgets", "KitComparison", "GadgetUpward650", "KitDigits", "StrictConstant", "EntropyGap", "PathTransfer", "KakeyaDual", "WeightWindow", "ProjectionExponent", "FiniteMatchingExponent"]
+defaultTargets = ["FinalGadgets", "KitComparison", "GadgetUpward650", "KitDigits", "StrictConstant", "EntropyGap", "PathTransfer", "KakeyaDual", "WeightWindow", "Diagonal", "PowerEnergy", "SquareTransfer", "ProjectionExponent", "FiniteMatchingExponent"]
 
 [leanOptions]
 warningAsError = true
@@ -153,3 +153,12 @@ name = "KakeyaDual"
 
 [[lean_lib]]
 name = "WeightWindow"
+
+[[lean_lib]]
+name = "Diagonal"
+
+[[lean_lib]]
+name = "PowerEnergy"
+
+[[lean_lib]]
+name = "SquareTransfer"
