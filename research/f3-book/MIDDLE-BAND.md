@@ -2,7 +2,7 @@
 
 Status: written reduction, not a kernel proof or submission. This narrows the long-label wall in [#144](https://github.com/Svyable/erdos-650/pull/144). It does not change the independently checked threshold in #135.
 
-Fix (N\ge1), a real (x\ge1), distinct labels (1\le d\le N), and their full sets of multiples in ((x,x+3N)). Partition the marks into (L=(x,x+N]), (M=(x+N,x+2N]), and (R=(x+2N,x+3N)). Call a label *center-single* if it has just one hit in (M). Every label hits (M), because (d\le N).
+Fix (N\ge1), a real (x\ge1), distinct labels (1\le d\le N), and their full sets of multiples in (x,x+3N). Partition the marks into (L=(x,x+N]), (M=(x+N,x+2N]), and (R=(x+2N,x+3N). Call a label *center-single* if it has just one hit in (M). Every label hits (M), because (d\le N).
 
 ## Keep the center, not the row length
 
@@ -34,3 +34,9 @@ for q in range(1, 14):
 The center/endpoint extraction was separately checked on 40,248 center-single rows with (1\le N\le45), half-integer endpoints (1\le x\le2N), excluding the exceptional aligned label. This includes 19,706 rows with extra hits and 598 rows in aligned windows. This check is not a substitute for the four inequalities above.
 
 First Lean declarations: center-single triple extraction, the unused aligned seam, then the overlap budget conditional on the abstract separated sum–difference theorem. First mathematical survivor to test: exactly one middle-multiple label, with its whole progression trapped in the extracted mark set. Do not use the 17-label long sweep as evidence for closure over at most 16 labels. No Palomar or FC submission until the proof and exact statement are independently replayed.
+
+## Payoff on the hard (4,7,4) geometry
+
+For extraction into four left and four right marks, use the crossed-corner count from FOUR-CORNER.md. If there were at least 13 extracted triples, keep exactly 13, leaving three holes in the rectangle. The crossed equal-sum pairs number at most `3 + choose(3,2) = 6`, since each must cross to an equal-difference pair containing a hole, and each hole has at most one occupied partner in its difference fiber. With seven possible center marks that allows at most 13 triples (14 would leave two holes, allowing at most three crossed pairs, while needing at least seven). If the aligned label is present, its upper seam is unavailable to the triples, leaving only six centers. Then 13 triples need at least seven equal-sum pairs, exceeding six.
+
+Thus 16 labels on a (4,7,4) mark inventory require **at least three labels with repeated middle hits in either alignment regime**: at most 13 extracted triples without the exception, or at most 12 extracted triples plus the one aligned exception. Outer-band repetitions alone cannot supply these three. This is a written obstruction, not the elimination of the profile.
