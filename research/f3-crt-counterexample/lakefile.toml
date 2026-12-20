@@ -107,6 +107,9 @@ name = "ApexUpward650"
 name = "GadgetUpward650"
 
 [[lean_lib]]
+name = "WidthBands"
+
+[[lean_lib]]
 name = "WidthThree"
 
 [[lean_lib]]
