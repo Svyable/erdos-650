@@ -1,0 +1,94 @@
+name: Compare open 3N against pinned definitions
+on:
+  push:
+    branches: [audit/650-comparator-source]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  RUN: '50632912430'
+  EXPECTED: '52916c49aced5e054a7b0dfcf3e3c025cf3b1e6e'
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Inspect all jobs and pin source replay
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/actions/runs/$RUN"
+          for i in $(seq 1 121); do
+            gh api "$api" > run.json
+            jq -e --arg head "$EXPECTED" '.head_sha==$head and .path==".github/workflows/book-rebuild.yml"' run.json
+            gh api --paginate "$api/jobs?per_page=100" --jq '.jobs[] | [.name,.status,.conclusion,.id] | @tsv' > jobs.tsv
+            cut -f2,3 jobs.tsv | sort | uniq -c
+            awk -F '\t' '$3=="failure" || $3=="cancelled" {print}' jobs.tsv
+            if jq -e '.status=="completed"' run.json; then break; fi
+            sleep 60
+          done
+          jq -e '.conclusion=="success"' run.json
+          awk -F '\t' '$1=="final" && $3=="success"{ok=1} END{exit !ok}' jobs.tsv
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover/comparator
+          ref: 3927ad383f208ae977c340a91c48ac9b497d2097
+          path: judge
+          persist-credentials: false
+      - run: bash research/f3-kernel-trees/ci-lean.sh
+      - name: Build standalone Comparator and its pinned exporter
+        run: |
+          export ELAN_TOOLCHAIN=leanprover/lean4:v4.33.1
+          (cd judge && lake build comparator lean4export:exe)
+          go install github.com/zouuup/landrun/cmd/landrun@573aa723afb16bb1da2dbe24fc00df46cd0ad13b
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.RUN }}
+          pattern: built-*
+          path: incoming
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.RUN }}
+          name: book-final
+          path: incoming
+      - name: Compare the full proof with the frozen spec
+        run: |
+          set -euo pipefail
+          export ELAN_TOOLCHAIN=leanprover/lean4:v4.33.1
+          export PATH="$(lean --print-prefix)/bin:$HOME/go/bin:$PATH"
+          export COMPARATOR_LEAN4EXPORT="$PWD/judge/.lake/packages/lean4export/.lake/build/bin/lean4export"
+          export COMPARATOR_LANDRUN="$HOME/go/bin/landrun"
+          test -x "$COMPARATOR_LEAN4EXPORT"
+          cd mathlib-pinned
+          export LEAN_PATH="$(lake env printenv LEAN_PATH)"
+          lib="$PWD/.lake/build/lib/lean"
+          for f in ../incoming/*.tzst; do tar --zstd -xf "$f" -C "$lib"; rm "$f"; done
+          (cd "$lib" && python3 "$GITHUB_WORKSPACE/book/replay.py" join)
+          cp ../book/Challenge.lean .
+          echo 'import FirstFailure' > Solution.lean
+          printf '\nlean_lib Challenge\nlean_lib Solution\n' >> lakefile.lean
+          lake build Challenge Solution
+          ../judge/.lake/build/bin/comparator ../book/comparator.json | tee ../comparison.log
+          grep -Fx 'Your solution is okay!' ../comparison.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: comparison-audit
+          path: |
+            jobs.tsv
+            run.json
+            comparison.log
