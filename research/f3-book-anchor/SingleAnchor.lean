@@ -108,4 +108,48 @@ theorem single_anchor_residual
 #print axioms five_consecutive_two_odd
 #print axioms single_anchor_residual
 
+/-! ## Third row against a 13-mark pair -/
+
+/-- A light row (step at least 3N/8, so at most seven hits) without the
+half-step slot has at most four commensurate slots `k = 2f/a ∈ {2,…,5}`. -/
+theorem light_slots (N a c : Nat) (ha : 0 < a)
+    (hlight : 3*N ≤ 8*a) (hcomm : (c+1)*a ≤ 2*N) : c ≤ 4 := by
+  have _ha0 : 0 < a := ha
+  by_cases h : c ≤ 4
+  · exact h
+  · have hm := Nat.mul_le_mul_right a (show 6 ≤ c+1 by omega)
+    omega
+
+/-- With the half-step slot present (`a/2 ≥ 3N/10`, so `a ≥ 3N/5`) the slots are
+`k ∈ {1,2,3}`. -/
+theorem wide_slots (N a c : Nat) (ha : 0 < a)
+    (hwide : 3*N ≤ 5*a) (hcomm : c*a ≤ 2*N) : c ≤ 3 := by
+  have _ha0 : 0 < a := ha
+  by_cases h : c ≤ 3
+  · exact h
+  · have hm := Nat.mul_le_mul_right a (show 4 ≤ c by omega)
+    omega
+
+/-- A 13-mark pair leaves room only for a full family: 15 marks, 16 labels.
+`c ≤ 9` counts labels commensurate with either row (five for the one row
+allowed eight or more hits, four for the other). `b` counts the remaining
+rows with three or more hits: none without an exterior mark, at most four
+(two residue slots per row) with exactly one. `e` is the two-hit row `f = N`. -/
+theorem thirteen_pair_full (m q c b e : Nat)
+    (hm : 13 ≤ m) (hdef : m < q) (hq : q ≤ 16)
+    (hc : c ≤ 9) (he : e ≤ 1) (hcount : q ≤ c + b + e)
+    (hzero : m = 13 → b = 0) (hone : m = 14 → b ≤ 4) :
+    m = 15 ∧ q = 16 := by
+  by_cases h13 : m = 13
+  · have := hzero h13
+    omega
+  · by_cases h14 : m = 14
+    · have := hone h14
+      omega
+    · omega
+
+#print axioms light_slots
+#print axioms wide_slots
+#print axioms thirteen_pair_full
+
 end Erdos650SingleAnchor

@@ -31,7 +31,7 @@ jobs:
           "$HOME/.elan/bin/elan" run leanprover/lean4:v4.33.1 lean -DwarningAsError=true "$src" | tee audit.log
           python3 - <<'PY'
           import pathlib,re
-          expected = {'anchor_hit_range', 'anchor_slots', 'odd_slot_three_hits', 'five_consecutive_two_odd', 'single_anchor_residual'}
+          expected = {'anchor_hit_range', 'anchor_slots', 'odd_slot_three_hits', 'five_consecutive_two_odd', 'single_anchor_residual', 'light_slots', 'wide_slots', 'thirteen_pair_full'}
           allowed = {'propext','Classical.choice','Quot.sound'}
           rows = re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)", pathlib.Path("audit.log").read_text())
           assert len(rows) == len(expected) and {x.rsplit('.',1)[-1] for x,_ in rows} == expected, rows
