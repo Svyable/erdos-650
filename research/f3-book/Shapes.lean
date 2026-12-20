@@ -132,16 +132,52 @@ variable {t z : Cell}
 theorem edge_forced (h : Four P u v t w z) :
     P (mix w z) ∧ P (mix z w) ∧
     Apart P w z u v ∧ Apart P w z u t ∧ Apart P w z v t := by
-  have a := h (mix u v) (mix u t) (mix v t)
-  have b := h (mix w z) (mix u t) (mix v t)
-  have c := h (mix z w) (mix u t) (mix v t)
-  have d := h (mix u v) (mix w z) (mix v t)
-  have e := h (mix u v) (mix z w) (mix v t)
-  have f := h (mix u v) (mix u t) (mix w z)
-  have g := h (mix u v) (mix u t) (mix z w)
-  unfold Edge at a b c d e f g
-  unfold Apart
-  grind
+  have a : Edge P (mix u v) (mix u t) (mix v t) w z := by
+    rcases h (mix u v) (mix u t) (mix v t) with h'|h'|h'|h'
+    · exact False.elim (h'.2.2.1 rfl)
+    · exact False.elim (h'.2.2.2.1 rfl)
+    · exact False.elim (h'.2.2.2.2.1 rfl)
+    · exact h'
+  have b : Edge P (mix w z) (mix u t) (mix v t) u v := by
+    rcases h (mix w z) (mix u t) (mix v t) with h'|h'|h'|h'
+    · exact h'
+    · exact False.elim (h'.2.2.2.1 rfl)
+    · exact False.elim (h'.2.2.2.2.1 rfl)
+    · exact False.elim (h'.2.2.1 rfl)
+  have c : Edge P (mix z w) (mix u t) (mix v t) u v := by
+    rcases h (mix z w) (mix u t) (mix v t) with h'|h'|h'|h'
+    · exact h'
+    · exact False.elim (h'.2.2.2.1 rfl)
+    · exact False.elim (h'.2.2.2.2.1 rfl)
+    · exact False.elim (h'.2.2.2.2.2.1 rfl)
+  have d : Edge P (mix u v) (mix w z) (mix v t) u t := by
+    rcases h (mix u v) (mix w z) (mix v t) with h'|h'|h'|h'
+    · exact False.elim (h'.2.2.1 rfl)
+    · exact h'
+    · exact False.elim (h'.2.2.2.2.1 rfl)
+    · exact False.elim (h'.2.2.2.1 rfl)
+  have e : Edge P (mix u v) (mix z w) (mix v t) u t := by
+    rcases h (mix u v) (mix z w) (mix v t) with h'|h'|h'|h'
+    · exact False.elim (h'.2.2.1 rfl)
+    · exact h'
+    · exact False.elim (h'.2.2.2.2.1 rfl)
+    · exact False.elim (h'.2.2.2.2.2.2.1 rfl)
+  have f : Edge P (mix u v) (mix u t) (mix w z) v t := by
+    rcases h (mix u v) (mix u t) (mix w z) with h'|h'|h'|h'
+    · exact False.elim (h'.2.2.1 rfl)
+    · exact False.elim (h'.2.2.2.1 rfl)
+    · exact h'
+    · exact False.elim (h'.2.2.2.2.1 rfl)
+  have g : Edge P (mix u v) (mix u t) (mix z w) v t := by
+    rcases h (mix u v) (mix u t) (mix z w) with h'|h'|h'|h'
+    · exact False.elim (h'.2.2.1 rfl)
+    · exact False.elim (h'.2.2.2.1 rfl)
+    · exact h'
+    · exact False.elim (h'.2.2.2.2.2.2.2 rfl)
+  exact ⟨a.1,a.2.1,
+    ⟨b.1,b.2.1,b.2.2.1,c.2.2.1,b.2.2.2.2.2.1,c.2.2.2.2.2.1⟩,
+    ⟨d.1,d.2.1,d.2.2.2.1,e.2.2.2.1,d.2.2.2.2.2.2.1,e.2.2.2.2.2.2.1⟩,
+    ⟨f.1,f.2.1,f.2.2.2.2.1,g.2.2.2.2.1,f.2.2.2.2.2.2.2,g.2.2.2.2.2.2.2⟩⟩
 
 structure Box (a b c d f e : Int) : Prop where
   left : 0 < a ∧ a < b ∧ b < c
@@ -174,6 +210,11 @@ theorem four_full {r s l m i j k : Int}
   · exact four_translate_aux (r:=r) (s:=s) (l:=l) (m:=m) (i:=0) (j:=i) (k:=k) (by grind (splits := 15)) hn
   · exact four_translate_aux (r:=r) (s:=s) (l:=l) (m:=m) (i:=0) (j:=i) (k:=j) (by grind (splits := 15)) hn
 
+private theorem separate {p q : Cell} (h : p ≠ q) (g : gap p = gap q) :
+    p.1 ≠ q.1 ∧ p.2 ≠ q.2 := by
+  simp only [ne_eq,Prod.ext_iff,gap] at h g
+  omega
+
 theorem four_translate (B : Box a b c d f e)
     (h : ∀ x, x = u ∨ x = v ∨ x = w ∨ x = t → InBox a b c d f e x)
     (hn : u ≠ v ∧ u ≠ w ∧ u ≠ t ∧ v ≠ w ∧ v ≠ t ∧ w ≠ t)
@@ -185,21 +226,29 @@ theorem four_translate (B : Box a b c d f e)
   have ht := h t (by simp)
   have hl := B.left
   have hr := B.right
+  obtain ⟨i,j,k,l,m,n⟩ := hn
+  obtain ⟨x,y,z⟩ := hg
+  have h1 := separate i x
+  have h2 := separate j y
+  have h3 := separate k z
+  have h4 := separate l (x.symm.trans y)
+  have h5 := separate m (x.symm.trans z)
+  have h6 := separate n (y.symm.trans z)
   have X := four_full (i:=a) (j:=b) (k:=c) (r:=u.1) (s:=v.1) (l:=w.1) (m:=t.1)
-    ⟨hu.1,hv.1,hw.1,ht.1⟩ (by
-      simp only [ne_eq,Prod.ext_iff,gap] at hn hg
-      omega)
+    ⟨hu.1,hv.1,hw.1,ht.1⟩ ⟨h1.1,h2.1,h3.1,h4.1,h5.1,h6.1⟩
   have Y := four_full (i:=d) (j:=f) (k:=e) (r:=u.2) (s:=v.2) (l:=w.2) (m:=t.2)
-    ⟨hu.2.1,hv.2.1,hw.2.1,ht.2.1⟩ (by
-      simp only [ne_eq,Prod.ext_iff,gap] at hn hg
-      omega)
+    ⟨hu.2.1,hv.2.1,hw.2.1,ht.2.1⟩ ⟨h1.2,h2.2,h3.2,h4.2,h5.2,h6.2⟩
+  clear h1 h2 h3 h4 h5 h6 i j k l m n
+  have hg := And.intro x (And.intro y z)
   unfold gap at hg
   have L (x : Int) (hx : x = 0 ∨ x = a ∨ x = b ∨ x = c) :
       let y := x+(u.2-u.1)
       y = 0 ∨ y = d ∨ y = f ∨ y = e := by
-    rcases X x hx with rfl|rfl|rfl|rfl <;>
-      first | exact (by have hh := hu.2.1; omega) | (have hh := hv.2.1; omega) |
-        (have hh := hw.2.1; omega) | (have hh := ht.2.1; omega)
+    rcases X x hx with rfl|rfl|rfl|rfl
+    · have := hu.2.1; omega
+    · have := hv.2.1; omega
+    · have := hw.2.1; omega
+    · have := ht.2.1; omega
   have lo := L 0 (by simp)
   have hi : u.2-u.1 ≤ 0 := by
     rcases Y 0 (by simp) with h'|h'|h'|h'
@@ -207,9 +256,11 @@ theorem four_translate (B : Box a b c d f e)
     · have := hv.1; omega
     · have := hw.1; omega
     · have := ht.1; omega
+  have zero : u.2-u.1 = 0 := by omega
   have h1 := L a (by simp)
   have h2 := L b (by simp)
   have h3 := L c (by simp)
+  clear lo hi X Y L hg hu hv hw ht x y z
   omega
 
 def Row (a b c x : Int) := x = 0 ∨ x = a ∨ x = b ∨ x = c
@@ -639,7 +690,7 @@ theorem tied (B : Box a b c d f e) (U : UniqueGap P) (S : Seven P)
       intro he
       subst t
       have r := H (mix u v) (mix u w) (mix v w)
-      rw [if_pos ng] at r
+      simp only [ng, ↓reduceIte] at r
       unfold Edge at r
       have h0 : ¬ P (mix u u) := nu
       grind)
@@ -650,7 +701,7 @@ theorem tied (B : Box a b c d f e) (U : UniqueGap P) (S : Seven P)
     subst d f e
     exact False.elim (not_translated U S inside)
   · exact classify_four B inside hu hv hw cov nu nv nw uv uw vw eq ng mt mz
-      (by intro i j k; simpa only [if_neg ng] using H i j k)
+      (by intro i j k; simpa only [ng, ↓reduceIte] using H i j k)
 
 /-- The extracted eleven-cell packet. No hypothesis about equal-gap
 fibers, multiplicities, the positions of its three interior holes,
@@ -665,7 +716,7 @@ theorem eight_shapes (B : Box a b c d f e) (xs : List Cell) (ys : List Int)
     Normal (· ∈ xs) a b c d f e := by
   obtain ⟨u,v,w,hu,hv,hw,uv,uw,vw,nu,nv,nw,cov⟩ := holes B xs nd nx inside
   have S : Seven (· ∈ xs) := ⟨ys,ns,ny,onto⟩
-  have R := get_supply B U inside cov (rich_of_packet xs ys nd nx ny.le cover)
+  have R := get_supply B U inside cov (rich_of_packet xs ys nd nx (by omega) cover)
   rcases supply_tie U R with h|h|h
   · exact tied B U S inside hu hv hw cov nu nv nw uv uw vw h R
   · exact tied B U S inside hu hw hv (by intro x hx; have := cov x hx; grind)
@@ -674,6 +725,62 @@ theorem eight_shapes (B : Box a b c d f e) (xs : List Cell) (ys : List Int)
       nv nw nu vw (Ne.symm uv) (Ne.symm uw) h (permute_supply R).2
 #print axioms eight_shapes
 #print axioms maximum_corner
+
+/-- A counterexample to inferring a shared three-by-three translate
+from counts and distinct gaps when only the maximum corner is missing. -/
+theorem single_hole_control :
+    ∃ xs : List Cell, xs.length = 11 ∧ (xs.map gap).Nodup ∧
+      (xs.map total).eraseDups.length = 7 ∧ (3,0) ∈ xs ∧ (0,8) ∉ xs ∧
+      (∀ p ∈ xs, Row 1 2 3 p.1 ∧ Row 2 4 8 p.2) ∧
+      ¬ ((1:Int) = 2 ∧ (2:Int) = 4) ∧
+      ¬ ((3:Int)-2 = 8-4 ∧ (3:Int)-1 = 8-2) := by
+  refine ⟨[(0,2),(0,4),(1,2),(1,4),(1,8),(2,0),(2,2),(2,8),(3,0),(3,2),(3,8)],?_⟩
+  unfold Row
+  decide
+#print axioms single_hole_control
+
+/-- The loss h from the maximum occupied difference confines every
+repeat between extracted centers to a strict combined margin 2h.
+In particular the maximum corner itself (h = 0) forbids all repeats. -/
+theorem margin {N T D h s r : Int}
+    (inner : N < T-c) (outer : T+e-h ≤ 2*N) (ends : 3*N-T-e ≤ D)
+    (step : r-s = D) :
+    s+(c+e-r) < 2*h ∧ (s < h ∨ c+e-r < h) ∧
+    (2*h ≤ D → c+e < 2*D) := by omega
+
+/-- If one of the two neighbors of the missing maximum is occupied,
+its loss is a consecutive outer gap. Hence a third extracted hit
+cannot follow, and a repeat must start on the first row or end on
+the last column when both neighbors are occupied. -/
+theorem neighboring_corners {N T D : Int}
+    (B : Box a b c d f e) (inner : N < T-c)
+    (top : T+f ≤ 2*N) (side : T+e-a ≤ 2*N)
+    (ends : 3*N-T-e ≤ D) (first : 2*a ≤ D)
+    {p q : Cell} (hp : Row a b c p.1 ∧ Row d f e p.2)
+    (hq : Row a b c q.1 ∧ Row d f e q.2)
+    (step : total q - total p = D) :
+    c+e < 2*D ∧ (p.1 = 0 ∨ q.2 = e) := by
+  have hl := B.left
+  have hr := B.right
+  have diff : T+e-a ≤ 2*N := side
+  have diff' : T+e-(e-f) ≤ 2*N := by clear hp hq; omega
+  have h1 := margin (h:=a) inner diff ends step
+  have h2 := margin (h:=e-f) inner diff' ends step
+  refine ⟨h1.2.2 first,?_⟩
+  unfold Row at hp hq
+  have hp1 := hp.1
+  have hp2 := hp.2
+  have hq1 := hq.1
+  have hq2 := hq.2
+  clear hp hq
+  have px : p.1 = 0 ∨ a ≤ p.1 := by clear hp2 hq1 hq2 h1 h2; omega
+  have py : 0 ≤ p.2 := by clear hp1 hq1 hq2 h1 h2; omega
+  have qx : q.1 ≤ c := by clear hp1 hp2 hq2 h1 h2; omega
+  have qy : q.2 = e ∨ q.2 ≤ f := by clear hp1 hp2 hq1 h1 h2; omega
+  clear hp1 hp2 hq1 hq2
+  unfold total at h1 h2
+  omega
+#print axioms neighboring_corners
 
 #print axioms rich_of_packet
 #print axioms supply_tie
