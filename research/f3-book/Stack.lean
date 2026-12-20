@@ -169,5 +169,123 @@ theorem packet_no_three {T N : Int} (B : Box a b c d f e)
         omega
 
 #print axioms packet_no_three
-end Erdos650.Book
 
+/-- After subtracting the smallest left mark O, let L be the floor
+of the translated window origin. The integer interval L < z < L+3N
+is contained in the open window even at integral alignment. Allowing
+an arbitrary common O keeps all divisibility tests on the same window. -/
+structure Bands (a b c d f e L T N : Int) : Prop where
+  left : L < 0
+  leftEnd : c ≤ L+N
+  right : L+2*N < T
+  rightEnd : T+e ≤ L+3*N
+
+def Fits (P : Cell → Prop) (a b c d f e L T N O m : Int) :=
+  ∀ z : Int, m ∣ z+O → L < z → z < L+3*N →
+    (z ≤ L+N → Row a b c z) ∧
+    (L+N < z → z ≤ L+2*N → Centers P (2*z-T)) ∧
+    (L+2*N < z → Row d f e (z-T))
+
+def Twice (L N O m : Int) :=
+  ∃ x y : Int, L+N < x ∧ x < y ∧ y ≤ L+2*N ∧ m ∣ x+O ∧ m ∣ y+O
+
+private theorem next_multiple (u O m : Int) (hm : 0 < m) :
+    ∃ z : Int, u ≤ z ∧ z < u+m ∧ m ∣ z+O := by
+  let r := -(u+O)
+  have h := Int.emod_add_mul_ediv r m
+  have h0 := Int.emod_nonneg r (by omega : m ≠ 0)
+  have h1 := Int.emod_lt_of_pos r hm
+  refine ⟨u+r%m,by omega,by omega,-(r/m),?_⟩
+  rw [Int.mul_neg]
+  unfold r at *
+  omega
+
+theorem extract_row {L T N O m : Int} (B : Box a b c d f e)
+    (W : Bands a b c d f e L T N)
+    (hm : 0 < m) (fit : Fits P a b c d f e L T N O m)
+    (twice : Twice L N O m) :
+    PacketRow P a b c d f e T N (2*m) := by
+  obtain ⟨x,y,hx,xy,hy,dx,dy⟩ := twice
+  have hl := B.left
+  have hr := B.right
+  obtain ⟨hL,hc,hT,he⟩ := W
+  have sep (u v : Int) (du : m ∣ u+O) (dv : m ∣ v+O) (lt : u < v) : u+m ≤ v := by
+    have dd := Int.dvd_sub dv du
+    have vv := Int.le_of_dvd (by omega : 0 < v+O-(u+O)) dd
+    omega
+  have hxy := sep x y dx dy xy
+  have mn : m < N := by omega
+  have leftgap : a ≤ m := by
+    obtain ⟨z,l,r,dz⟩ := next_multiple 1 O m hm
+    have row := (fit z dz (by omega) (by omega)).1
+    by_cases zz : z ≤ L+N
+    · have h := row zz
+      unfold Row at h
+      omega
+    · omega
+  have rightgap : e-f ≤ m := by
+    obtain ⟨z,l,r,dz⟩ := next_multiple (T+f+1) O m hm
+    by_cases zz : z < L+3*N
+    · have h := (fit z dz (by omega) zz).2.2 (by omega)
+      unfold Row at h
+      omega
+    · omega
+  have lo : 0 ≤ L+m := by
+    obtain ⟨z,l,r,dz⟩ := next_multiple (L+1) O m hm
+    have h := (fit z dz (by omega) (by omega)).1 (by omega)
+    unfold Row at h
+    omega
+  have hi : L+3*N-m ≤ T+e := by
+    obtain ⟨z,l,r,dz⟩ := next_multiple (L+3*N-m) O m hm
+    have h := (fit z dz (by omega) (by omega)).2.2 (by omega)
+    unfold Row at h
+    omega
+  obtain ⟨s,l,r,ds⟩ := next_multiple (L+N+1) O m hm
+  have sy : s+m ≤ y := by
+    by_cases h : s < x
+    · have := sep s x ds dx h
+      omega
+    · by_cases g : x < s
+      · have := sep x s dx ds g
+        omega
+      · omega
+  have add (z : Int) (dz : m ∣ z+O) : m ∣ z+m+O := by
+    rw [show z+m+O = z+O+m by omega]
+    exact Int.dvd_add dz (Int.dvd_refl m)
+  have dp : m ∣ s-m+O := by
+    rw [show s-m+O = s+O-m by omega]
+    exact Int.dvd_sub ds (Int.dvd_refl m)
+  have pre := (fit (s-m) dp (by omega) (by omega)).1 (by omega)
+  obtain ⟨p,hp,sp⟩ := (fit s ds (by omega) (by omega)).2.1 (by omega) (by omega)
+  obtain ⟨q,hq,sq⟩ := (fit (s+m) (add s ds) (by omega) (by omega)).2.1 (by omega) (by omega)
+  refine ⟨⟨by omega,by omega⟩,by omega,p,q,hp,hq,by omega,s-m,pre,by omega,?_⟩
+  have post := fit (s+m+m) (add _ (add s ds)) (by omega) (by omega)
+  by_cases h : s+m+m ≤ L+2*N
+  · rw [show total q + 2*m = 2*(s+m+m)-T by omega]
+    exact Or.inl (post.2.1 (by omega) h)
+  · exact Or.inr ⟨s+m+m-T,post.2.2 (by omega),by omega⟩
+
+theorem window_no_three {L T N O : Int} (B : Box a b c d f e)
+    (W : Bands a b c d f e L T N) (xs : List Cell) (ys : List Int)
+    (nd : xs.Nodup) (nx : xs.length = 11)
+    (ns : ys.Nodup) (ny : ys.length = 7)
+    (inside : ∀ x ∈ xs, InBox a b c d f e x)
+    (U : UniqueGap (· ∈ xs))
+    (cover : ∀ x ∈ xs, total x ∈ ys)
+    (onto : ∀ s ∈ ys, ∃ x ∈ xs, total x = s)
+    (steps : ∀ x ∈ xs, T + gap x ≤ 2*N)
+    (m : Fin 3 → Int) (inj : Function.Injective m)
+    (pos : ∀ i, 0 < m i)
+    (fits : ∀ i, Fits (· ∈ xs) a b c d f e L T N O (m i))
+    (twice : ∀ i, Twice L N O (m i)) : False := by
+  have hc := W.leftEnd
+  have ht := W.right
+  apply packet_no_three B (T:=T) (N:=N) (by omega) xs ys nd nx ns ny inside U cover onto steps
+    (fun i => 2*m i)
+  · intro i j h
+    change 2*m i = 2*m j at h
+    exact inj (by omega)
+  · exact fun i => extract_row B W (pos i) (fits i) (twice i)
+
+#print axioms window_no_three
+end Erdos650.Book
