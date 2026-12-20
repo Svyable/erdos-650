@@ -178,7 +178,13 @@ theorem escape {r : ℝ} (hr : r ∈ Set.Icc (0:ℝ) 1) (support : Supports r)
 private theorem faithful (p : A → ℝ) (x : A → ℤ) (hx : Function.Injective x) :
     information p x = sourceEntropy p := by
   unfold information sourceEntropy surprise marginal
-  simp [hx.eq_iff]
+  apply sum_congr rfl
+  intro i _
+  rw [sum_eq_single i]
+  · rw [if_pos rfl]
+  · intro j _ hji
+    exact if_neg (fun e => hji (hx e))
+  · exact fun h => (h (mem_univ i)).elim
 
 /-- No positive-entropy law with distinct integer differences attains
 any supporting inequality at the sharp exponent. -/
