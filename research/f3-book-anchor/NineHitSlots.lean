@@ -112,4 +112,43 @@ theorem four_fixed_ledger (q u slots : Nat)
 #print axioms regular_three_fixed_ledger
 #print axioms four_fixed_ledger
 
+
+
+/-- A selected divisor has three consecutive full-row hits except in
+the aligned top-step case. The phase with one more integer at the right
+endpoint cannot produce this exception. -/
+theorem three_consecutive_or_exception {X U N f : Nat}
+    (hf : 0 < f) (hfN : f ≤ N) (hw : X+3*N ≤ U) :
+    (∃ a, X < a ∧ a+2*f < U ∧ f ∣ a) ∨
+      (f = N ∧ U = X+3*N ∧ f ∣ X) := by
+  let a := f*(X/f+1)
+  have hdiv := Nat.div_add_mod X f
+  have hmod := Nat.mod_lt X hf
+  have ha : f ∣ a := ⟨_, rfl⟩
+  have haEq : a = f*(X/f)+f := by simp [a, Nat.mul_add]
+  have hlo : X < a := by omega
+  have hhi : a ≤ X+f := by omega
+  by_cases h : a+2*f < U
+  · exact Or.inl ⟨a, hlo, h, ha⟩
+  · right
+    refine ⟨by omega, by omega, ?_⟩
+    have hx : X = a-f := by omega
+    rw [hx]
+    exact Nat.dvd_sub ha ⟨1, (Nat.mul_one _).symm⟩
+
+/-- In the seam case N = 3d, even the sole two-hit exception is a
+commensurate row; every noncommensurate row has a charge candidate. -/
+theorem noncommensurate_has_three_at_seam {X U N d f : Nat}
+    (hf : 0 < f) (hfN : f ≤ N) (hw : X+3*N ≤ U)
+    (hN : N = 3*d) (hn : ¬ d ∣ 2*f) :
+    ∃ a, X < a ∧ a+2*f < U ∧ f ∣ a := by
+  rcases three_consecutive_or_exception hf hfN hw with h | h
+  · exact h
+  · exfalso
+    apply hn
+    exact ⟨6, by have he := h.1; rw [he, hN]; omega⟩
+
+#print axioms three_consecutive_or_exception
+#print axioms noncommensurate_has_three_at_seam
+
 end Erdos650NineHit
