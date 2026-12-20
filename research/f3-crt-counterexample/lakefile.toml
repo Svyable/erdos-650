@@ -1,6 +1,6 @@
 name = "erdos650CRTCounterexample"
 version = "0.1.0"
-defaultTargets = ["MatchingBudget", "PathComparison", "BalancedGap", "FourSumTransfer", "SevenBarrier", "NineteenTransfer", "FinalGadgets", "KitComparison", "GadgetUpward650", "KitDigits", "StrictConstant", "ProjectionExponent", "FiniteMatchingExponent"]
+defaultTargets = ["MatchingBudget", "PathComparison", "BalancedGap", "FourSumTransfer", "SevenBarrier", "NineteenTransfer", "FinalGadgets", "KitComparison", "GadgetUpward650", "KitDigits", "StrictConstant", "ProjectionExponent", "FiniteMatchingExponent", "WideDigitObstruction", "AffineWidth"]
 
 [leanOptions]
 warningAsError = true
@@ -189,3 +189,9 @@ name = "MixedWitness"
 
 [[lean_lib]]
 name = "LimitReduction"
+
+[[lean_lib]]
+name = "WideDigitObstruction"
+
+[[lean_lib]]
+name = "AffineWidth"
