@@ -1,0 +1,181 @@
+name: Kernel tree checker, soundness, and sample coverage
+on:
+  pull_request:
+    paths:
+      - 'research/f3-kernel-trees/**'
+      - 'research/f3-sixteen-coverage/WindowBudget.lean'
+      - 'research/f3-sixteen-coverage/PacketRanks.lean'
+      - 'research/f3-sixteen-coverage/PacketRules.lean'
+      - 'research/f3-sixteen-coverage/PacketClosure.lean'
+      - 'research/f3-sixteen-coverage/PacketWindow.lean'
+      - 'research/f3-sixteen-coverage/SixteenApex.lean'
+      - 'research/f3-sixteen-coverage/PacketMirror.lean'
+      - 'research/f3-sixteen-coverage/StrictReflect.lean'
+      - 'research/f3-crt-counterexample/PinnedDefinitions.lean'
+      - 'research/f3-crt-counterexample/ThreePools.lean'
+      - 'research/f3-crt-counterexample/ApexAdapter.lean'
+      - 'research/f3-crt-counterexample/GadgetCRT.lean'
+      - 'research/f3-crt-counterexample/FinalGadgets.lean'
+      - '.github/workflows/f3-kernel-trees.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+      - name: Fetch pinned imports
+        working-directory: mathlib-pinned
+        run: |
+          mapfile -t deps < <(awk '/^(public )?import Mathlib\./ {print $NF}' ../research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure,PacketWindow,SixteenApex}.lean ../research/f3-crt-counterexample/{PinnedDefinitions,ThreePools,ApexAdapter,GadgetCRT,FinalGadgets}.lean ../research/f3-kernel-trees/*.lean | sort -u)
+          lake exe cache get "${deps[@]}"
+      - name: Build checker, soundness, sample trees, coverage up to eleven labels, and f3 m = m for m <= 11
+        shell: bash
+        run: |
+          set -euo pipefail
+          F3_MATHLIB="$PWD/mathlib-pinned" F3_COVERAGE=1 F3_CLOSE=1 F3_NMAX=10 F3_JOBS=4 \
+            research/f3-kernel-trees/check.sh
+  close-fourteen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+      - name: Fetch pinned imports
+        working-directory: mathlib-pinned
+        run: |
+          mapfile -t deps < <(awk '/^(public )?import Mathlib\./ {print $NF}' ../research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure,PacketWindow,SixteenApex}.lean ../research/f3-crt-counterexample/{PinnedDefinitions,ThreePools,ApexAdapter,GadgetCRT,FinalGadgets}.lean ../research/f3-kernel-trees/*.lean | sort -u)
+          lake exe cache get "${deps[@]}"
+      - name: Generate the tree of every nontrivial profile with at most 13 marks
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet numpy scipy
+          mkdir -p "$RUNNER_TEMP/trees"
+          F3_NMAX=13 python3 -I research/f3-kernel-trees/coverage.py --required > "$RUNNER_TEMP/req.txt"
+          test "$(wc -l < "$RUNNER_TEMP/req.txt")" = 56
+          xargs -P 4 -L1 bash -c 'set -euo pipefail; "$RUNNER_TEMP/venv/bin/python" -I research/f3-kernel-trees/gen.py "$@" "$RUNNER_TEMP/trees/p_$1_$2_$3_$4.json" | tail -1' _ < "$RUNNER_TEMP/req.txt"
+          shopt -s nullglob
+          trees=("$RUNNER_TEMP"/trees/*.json)
+          test "${#trees[@]}" -eq 56
+      - name: Build all 56 trees, coverage up to fourteen labels, and f3 m = m for m <= 14
+        shell: bash
+        run: |
+          set -euo pipefail
+          F3_MATHLIB="$PWD/mathlib-pinned" F3_COVERAGE=1 F3_CLOSE=1 F3_NMAX=13 F3_JOBS=3 \
+            research/f3-kernel-trees/check.sh "$RUNNER_TEMP"/trees/*.json
+  close-fifteen:
+    # Manual only: the full 15-label rung takes hours on one runner.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    env:
+      HEAD_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+      - name: Fetch pinned imports
+        working-directory: mathlib-pinned
+        run: |
+          mapfile -t deps < <(awk '/^(public )?import Mathlib\./ {print $NF}' ../research/f3-sixteen-coverage/*.lean ../research/f3-crt-counterexample/{PinnedDefinitions,ThreePools,ApexAdapter,GadgetCRT,FinalGadgets}.lean ../research/f3-kernel-trees/*.lean | sort -u)
+          lake exe cache get "${deps[@]}"
+      - name: Generate the 47 mirror representatives with at most 13 marks
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet numpy scipy
+          mkdir -p "$RUNNER_TEMP/trees"
+          F3_NMAX=13 F3_MIRROR=1 python3 -I research/f3-kernel-trees/coverage.py --required > "$RUNNER_TEMP/req.txt"
+          test "$(wc -l < "$RUNNER_TEMP/req.txt")" = 47
+          xargs -P 4 -L1 bash -c 'set -euo pipefail; "$RUNNER_TEMP/venv/bin/python" -I research/f3-kernel-trees/gen.py "$@" "$RUNNER_TEMP/trees/p_$1_$2_$3_$4.json" | tail -1' _ < "$RUNNER_TEMP/req.txt"
+          shopt -s nullglob
+          trees=("$RUNNER_TEMP"/trees/*.json)
+          test "${#trees[@]}" -eq 47
+      - name: Unpack the 20 pinned 14-mark donor trees and check their hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in research/f3-kernel-trees/replay/n14/*.json.gz; do
+            gunzip -c "$f" > "$RUNNER_TEMP/trees/$(basename "$f" .gz)"
+          done
+          (cd "$RUNNER_TEMP/trees" && sha256sum --strict -c "$GITHUB_WORKSPACE/research/f3-kernel-trees/replay/n14/SHA256SUMS")
+          test "$(ls "$RUNNER_TEMP"/trees/p_14_*.json | wc -l)" = 20
+      - name: Build coverage through 13 marks, RankedRank14, and f3 m = m for m <= 15
+        shell: bash
+        run: |
+          set -euo pipefail
+          F3_MATHLIB="$PWD/mathlib-pinned" F3_WORK="$RUNNER_TEMP/work" F3_COVERAGE=1 F3_MIRROR=1 \
+            F3_CLOSE=1 F3_NMAX=13 F3_RANKED=14 F3_JOBS=2 CH=500 G=4 TABLE_ROWS=24 \
+            research/f3-kernel-trees/check.sh "$RUNNER_TEMP"/trees/*.json
+      - name: First failure at 17 from the 15-mark rung; every import required
+        shell: bash
+        run: |
+          set -euo pipefail
+          F3_MATHLIB="$PWD/mathlib-pinned" research/f3-kernel-trees/check-final.sh "$RUNNER_TEMP/work" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: close-fifteen-sources
+          path: |
+            ${{ runner.temp }}/work/Coverage.lean
+            ${{ runner.temp }}/work/RankedRank14.lean
+            ${{ runner.temp }}/work/Closure.lean
+            ${{ runner.temp }}/work/FirstFailure*.lean
+            ${{ runner.temp }}/work/*.log
+            ${{ runner.temp }}/work/*.expected-failure.txt
+          if-no-files-found: warn

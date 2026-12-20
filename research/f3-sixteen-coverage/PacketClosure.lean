@@ -37,8 +37,16 @@ inductive Shorter (n : ℕ) (S : Family) : ℕ → ℕ → ℕ → ℕ → Prop 
   | half {i j k a b c : ℕ} :
       Equal S i j j k → Equal S a b b c → Shorter n S i k a c → Shorter n S i j a b
 
-/-- Each contradiction can be checked using ranks alone. -/
+/-- The four gaps in a row have one common step. -/
+def RowEquations (x : ℕ → ℤ) (b : Block) : Prop :=
+  ∃ a : ℤ, x b.u - x b.i = a ∧ x b.t - x b.u = a ∧
+    x b.v - x b.s = a ∧ x b.j - x b.v = a
+
 inductive Clash (n : ℕ) (S : Family) : Prop where
+  | linear :
+      (∀ x : ℕ → ℤ,
+        (∀ i j, i < j → j < n → x i < x j) →
+        (∀ b ∈ S, RowEquations x b) → False) → Clash n S
   | cycle {i j : ℕ} : Shorter n S i j i j → Clash n S
   | nested {i j a b} : Equal S i j a b → a ≤ i → j ≤ b → (a < i ∨ j < b) →
       i < j → b < n → Clash n S
@@ -46,6 +54,10 @@ inductive Clash (n : ℕ) (S : Family) : Prop where
       (i,j) ≠ (a,b) → Clash n S
   | right {i j a b} : Equal S i j a b → Last S i j → Last S a b →
       (i,j) ≠ (a,b) → Clash n S
+  /-- The row equations alone force two distinct selected rows to share a step. -/
+  | steps {b d : Block} : b ∈ S → d ∈ S → b ≠ d →
+      (∀ x : ℕ → ℤ, (∀ c ∈ S, RowEquations x c) → x b.u - x b.i = x d.u - x d.i) →
+      Clash n S
 
 variable {x : ℕ → ℤ} {n L H : ℕ} {strict : Bool} {S : Family} {k : ℤ} {D A : Marks}
 
@@ -96,6 +108,10 @@ theorem Shorter.sound {i j a b : ℕ} (e : Shorter n S i j a b)
 theorem Model.noClash (h : Model x n L H strict S) : ¬ Clash n S := by
   intro c
   cases c with
+  | linear cert =>
+    exact cert x h.frame.increasing (fun b hb => by
+      obtain ⟨a, qa⟩ := h.blocks b hb
+      exact ⟨a, qa.ap⟩)
   | cycle e => exact (lt_irrefl _ (e.sound h))
   | @nested i j a b e u v w lt hi =>
     have := e.sound h
@@ -112,6 +128,10 @@ theorem Model.noClash (h : Model x n L H strict S) : ¬ Clash n S := by
   | right e f g ne =>
     obtain ⟨rfl,rfl⟩ := h.last_gap f g (e.sound h)
     exact ne rfl
+  | steps hb hd ne forced =>
+    exact ne (h.unique _ hb _ hd (forced x fun c hc => by
+      obtain ⟨a, qa⟩ := h.blocks c hc
+      exact ⟨a, qa.ap⟩))
 
 /-- This weaker specification drops translated missing cells, degree bounds,
 and all comparisons with additional middle or outer progressions. -/

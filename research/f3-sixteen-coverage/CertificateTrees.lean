@@ -1,5 +1,7 @@
 import SixteenApex
 import WidthControl
+import RankLifting
+import TrianglePruning
 import Mathlib.Data.Finset.Range
 import Mathlib.Order.Interval.Finset.Nat
 set_option autoImplicit false
@@ -36,6 +38,7 @@ theorem Shorter.mono {S T : Family} (h : S ⊆ T) {n i j a b : ℕ}
 theorem Clash.mono {S T : Family} (h : S ⊆ T) {n : ℕ}
     (c : Clash n S) : Clash n T := by
   cases c with
+  | linear cert => exact .linear fun x mono eqs => cert x mono (fun b hb => eqs b (h hb))
   | cycle e => exact .cycle (e.mono h)
   | nested e u v w l r => exact .nested (e.mono h) u v w l r
   | left e f g ne =>
@@ -46,6 +49,8 @@ theorem Clash.mono {S T : Family} (h : S ⊆ T) {n : ℕ}
     obtain ⟨a, ha, fa⟩ := f
     obtain ⟨b, hb, gb⟩ := g
     exact .right (e.mono h) ⟨a, h ha, fa⟩ ⟨b, h hb, gb⟩ ne
+  | steps hb hd ne forced =>
+    exact .steps (h hb) (h hd) ne fun x eqs => forced x fun c hc => eqs c (h hc)
 
 /-- One of the endpoint triples of a block, represented as three ranks. -/
 def Endpoint (a : Block) (i t j : ℕ) : Prop :=
@@ -81,6 +86,21 @@ inductive Refute (n T : ℕ) : Family → Family → Prop where
       Refute n T P (U.erase b) →
       Refute n T (insert b P) V →
       Refute n T P U
+
+/-- A generator can thin the include-branch adjacency list with proved
+clashes (including arithmetic pair or prefix tests), not only old edges. -/
+theorem Refute.split_with_clashes {n T : ℕ} {P U V : Family}
+    (b : Block) (hb : b ∈ U)
+    (cut : ∀ a ∈ U.erase b, Edge a b → a ∉ V → Clash n (insert a (insert b P)))
+    (skip : Refute n T P (U.erase b)) (pick : Refute n T (insert b P) V) :
+    Refute n T P U := by
+  classical
+  let W := (U.erase b).filter (fun a => Edge a b)
+  refine .split b hb (V := W) (fun a ha e => mem_filter.mpr ⟨ha,e⟩) skip ?_
+  apply Refute.prune ?_ pick
+  intro a ha hv
+  obtain ⟨ha,e⟩ := mem_filter.mp ha
+  exact cut a ha e hv
 
 theorem Refute.sound {n L H T : ℕ} {s : Bool} {P U S : Family}
     (cert : Refute n T P U) (search : Search n L H s T S)
@@ -162,6 +182,20 @@ def Forest : Prop :=
     T ≤ L * (H-L-(if s then 1 else 0)) → T ≤ (H-L)*(n-H) →
     ∃ U : Family, (∀ b, Shape n L H s b → b ∈ U) ∧ Refute n T ∅ U
 
+/-- A stored core may first be embedded into the window ranks, then used
+as a clash leaf as soon as its rows are present in the prefix. -/
+theorem Refute.of_rank_template {n m T : ℕ} {C P U : Family} {f : ℕ → ℕ}
+    (hf : StrictMono f) (bounds : ∀ k < n, f k < m)
+    (core : Clash n C) (inside : Family.reindex f C ⊆ P) :
+    Refute m T P U :=
+  .clash ((core.reindex hf bounds).mono inside)
+
+/-- A triangle can prune an entire branch, not just reject a complete family. -/
+theorem Refute.of_triangle {m T : ℕ} {P U : Family} {f : ℕ → ℕ}
+    (hf : StrictMono f) (bounds : ∀ k < 8, f k < m)
+    (inside : Family.reindex f triangleRows ⊆ P) : Refute m T P U :=
+  .of_rank_template hf bounds triangleRows_clash inside
+
 /-- A concrete branch can be pruned before inspecting any other blocks. -/
 theorem prune_width {P U : Family} {T : ℕ}
     (p : Block.mk 2 5 10 2 5 10 ∈ P)
@@ -192,3 +226,8 @@ end PacketSixteen
 #print axioms PacketSixteen.Search.cellCaps
 #print axioms PacketSixteen.forest_coverage
 #print axioms PacketSixteen.first_failure_of_forest
+#print axioms PacketSixteen.Refute.of_rank_template
+
+#print axioms PacketSixteen.Refute.split_with_clashes
+
+#print axioms PacketSixteen.Refute.of_triangle

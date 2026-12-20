@@ -1,0 +1,333 @@
+name: First failure at 17 in one Lean workspace
+# One base build of the checker modules; every 16-label donor and the
+# 15-label ranked rung compile against those exact .olean bytes; the final
+# job puts them in one workspace, emits RankedRank15, requires every donor
+# import, and audits KernelClosure.first_failure. A missing donor orbit is
+# reported by name and fails the job.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f3-close-sixteen.yml'
+      - 'research/f3-kernel-trees/compose-sixteen.sh'
+      - 'research/f3-kernel-trees/replay/n15-assembly/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  # Donor replay tools: #131 head (#121 checker line with the family-split fix).
+  # The checker's Lean sources are byte-identical to this branch; the base job checks that.
+  TOOLS_SHA: 38aeaf9355d4470dd1636985a615dfddc5d1318a
+  # Archived 16-label donor inputs listed in RANK16-REPLAY-INVENTORY.md.
+  ARCHIVE_SHA: 344767de7fa3ae67d8528a5c0dd7e4360abfc1c5
+  # Model Apex archives upgraded by #131.
+  RETRY_ARCHIVE_SHA: 712a079ba26a534fde6efa0c0912e27d78751e4e
+  MATHLIB_SHA: 0df444a360eaa60ab8c11dca51a86af692955474
+  # Run whose checked lower-workspace and donor-<P> artifacts are reused when their
+  # base checker oleans hash the same as this run's (checked in each job).
+  LOWER_RUN: '50473852490'
+jobs:
+  base:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.HEAD_SHA }}', persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.TOOLS_SHA }}', path: tools, persist-credentials: false}
+      - name: Checker sources are identical in both trees
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in research/f3-kernel-trees/{TreeDefs,TreeSound,FamilyShards,KernelBridge,RungApex,RankedRung}.lean \
+                   research/f3-sixteen-coverage/{WindowBudget,PacketRanks,PacketRules,PacketClosure,PacketWindow,SixteenApex,PacketMirror,StrictReflect}.lean \
+                   research/f3-crt-counterexample/{PinnedDefinitions,ThreePools,ApexAdapter,GadgetCRT,FinalGadgets}.lean; do
+            cmp "$f" "tools/$f"
+            echo "identical $f"
+          done
+      - uses: actions/checkout@v4
+        with: {repository: leanprover-community/mathlib4, ref: '${{ env.MATHLIB_SHA }}', path: mathlib-pinned, persist-credentials: false}
+      - name: Install Lean and pinned imports
+        run: bash research/f3-kernel-trees/ci-lean.sh
+      - name: Build the checker modules once
+        shell: bash
+        run: |
+          set -euo pipefail
+          F3_MATHLIB="$PWD/mathlib-pinned" F3_WORK="$RUNNER_TEMP/base" F3_FAMILY_SHADOW=1 \
+            bash tools/research/f3-kernel-trees/check.sh --base
+          (cd "$RUNNER_TEMP/base" && sha256sum *.olean | tee SHA256SUMS-olean.txt)
+      - uses: actions/upload-artifact@v4
+        with: {name: base-workspace, path: '${{ runner.temp }}/base/', retention-days: 7}
+
+  lower:
+    # The 15-label rung: coverage through 13 marks, RankedRank14, f3 m = m for m <= 15.
+    needs: base
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.HEAD_SHA }}', persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: leanprover-community/mathlib4, ref: '${{ env.MATHLIB_SHA }}', path: mathlib-pinned, persist-credentials: false}
+      - name: Install Lean and pinned imports
+        run: bash research/f3-kernel-trees/ci-lean.sh
+      - uses: actions/download-artifact@v4
+        with: {name: base-workspace, path: '${{ runner.temp }}/base'}
+      - if: env.LOWER_RUN != ''
+        uses: actions/download-artifact@v4
+        with: {name: lower-workspace, run-id: '${{ env.LOWER_RUN }}', github-token: '${{ github.token }}', path: '${{ runner.temp }}/prior'}
+      - if: env.LOWER_RUN != ''
+        uses: actions/download-artifact@v4
+        with: {name: base-workspace, run-id: '${{ env.LOWER_RUN }}', github-token: '${{ github.token }}', path: '${{ runner.temp }}/prior-base'}
+      - name: Reuse the 15-label rung checked in an earlier run on identical checker oleans
+        if: env.LOWER_RUN != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmp "$RUNNER_TEMP/prior-base/SHA256SUMS-olean.txt" "$RUNNER_TEMP/base/SHA256SUMS-olean.txt"
+          mkdir -p "$RUNNER_TEMP/check"
+          tar -C "$RUNNER_TEMP/check" -I zstd -xf "$RUNNER_TEMP/prior/lower.tar.zst"
+          (cd "$RUNNER_TEMP/check" && sha256sum --strict -c --ignore-missing "$RUNNER_TEMP/base/SHA256SUMS-olean.txt")
+          python3 -I research/f3-kernel-trees/audit.py "$RUNNER_TEMP/check" KernelRankedRank14.closes_rank KernelClosure.f3_exact | tee -a "$GITHUB_STEP_SUMMARY"
+          cp "$RUNNER_TEMP/prior/lower.tar.zst" "$RUNNER_TEMP/lower.tar.zst"
+          echo "reused lower-workspace from run $LOWER_RUN" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Generate the 47 mirror representatives with at most 13 marks
+        if: env.LOWER_RUN == ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet numpy scipy
+          mkdir -p "$RUNNER_TEMP/trees"
+          F3_NMAX=13 F3_MIRROR=1 python3 -I research/f3-kernel-trees/coverage.py --required > "$RUNNER_TEMP/req.txt"
+          test "$(wc -l < "$RUNNER_TEMP/req.txt")" = 47
+          xargs -P 4 -L1 bash -c 'set -euo pipefail; "$RUNNER_TEMP/venv/bin/python" -I research/f3-kernel-trees/gen.py "$@" "$RUNNER_TEMP/trees/p_$1_$2_$3_$4.json" | tail -1' _ < "$RUNNER_TEMP/req.txt"
+          test "$(ls "$RUNNER_TEMP"/trees/*.json | wc -l)" -eq 47
+      - name: Unpack the 20 pinned 14-mark donor trees and check their hashes
+        if: env.LOWER_RUN == ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in research/f3-kernel-trees/replay/n14/*.json.gz; do
+            gunzip -c "$f" > "$RUNNER_TEMP/trees/$(basename "$f" .gz)"
+          done
+          (cd "$RUNNER_TEMP/trees" && sha256sum --strict -c "$GITHUB_WORKSPACE/research/f3-kernel-trees/replay/n14/SHA256SUMS")
+          test "$(ls "$RUNNER_TEMP"/trees/p_14_*.json | wc -l)" = 20
+      - name: Build the 15-label ranked rung on the shared checker oleans
+        if: env.LOWER_RUN == ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          F3_MATHLIB="$PWD/mathlib-pinned" F3_WORK="$RUNNER_TEMP/work" F3_BASE="$RUNNER_TEMP/base" \
+            F3_COVERAGE=1 F3_MIRROR=1 F3_CLOSE=1 F3_NMAX=13 F3_RANKED=14 F3_JOBS=2 CH=500 G=4 TABLE_ROWS=24 \
+            research/f3-kernel-trees/check.sh "$RUNNER_TEMP"/trees/*.json
+          # recompiled checker modules must equal the shared ones byte for byte
+          (cd "$RUNNER_TEMP/work" && sha256sum --strict -c --ignore-missing "$RUNNER_TEMP/base/SHA256SUMS-olean.txt")
+          tar -C "$RUNNER_TEMP/work" -I 'zstd -T0 -3' -cf "$RUNNER_TEMP/lower.tar.zst" .
+      - uses: actions/upload-artifact@v4
+        with: {name: lower-workspace, path: '${{ runner.temp }}/lower.tar.zst', retention-days: 7, compression-level: 0}
+
+  donor:
+    needs: base
+    name: Donor ${{ matrix.donor }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Exact successful donor replays; the prior path compares checker olean manifests.
+          - {donor: P15_2_10_0, src: prior, run: '50473852490'}
+          - {donor: P15_2_11_0, src: prior, run: '50473852490'}
+          - {donor: P15_2_12_0, src: prior, run: '50473852490'}
+          - {donor: P15_2_13_0, src: prior, run: '50473852490'}
+          - {donor: P15_3_13_1, src: prior, run: '50473852490'}
+          - {donor: P15_3_9_0, src: prior, run: '50473852490'}
+          - {donor: P15_4_8_0, src: prior, run: '50473852490'}
+          - {donor: P15_5_9_1, src: prior, run: '50473852490'}
+          - {donor: P15_6_9_0, src: prior, run: '50473852490'}
+          - {donor: P15_4_9_0, src: prior, run: '50473852490'}
+          - {donor: P15_6_11_1, src: prior, run: '50473852490'}
+          - {donor: P15_4_9_1, src: prior, run: '50473852490'}
+          - {donor: P15_5_9_0, src: prior, run: '50473852490'}
+          - {donor: P15_6_10_1, src: prior, run: '50473852490'}
+          - {donor: P15_4_13_1, src: prior, run: '50473852490'}
+          - {donor: P15_5_13_1, src: prior, run: '50473852490'}
+          - {donor: P15_3_12_0, src: prior, run: '50473852490'}
+          - {donor: P15_6_12_1, src: prior, run: '50473852490'}
+          - {donor: P15_5_10_0, src: prior, run: '50473852490'}
+          - {donor: P15_5_11_1, src: prior, run: '50473852490'}
+          - {donor: P15_4_11_0, src: prior, run: '50575073505'}
+          - {donor: P15_3_10_0, src: prior, run: '50473852490'}
+          - {donor: P15_3_11_0, src: prior, run: '50473852490'}
+          - {donor: P15_4_10_0, src: prior, run: '50473852490'}
+          - {donor: P15_4_11_1, src: prior, run: '50521732564'}
+          - {donor: P15_4_12_1, src: prior, run: '50519827489'}
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      DONOR: ${{ matrix.donor }}
+      SRC: ${{ matrix.src }}
+      SRC_PATH: ${{ matrix.path }}
+      EXPECTED_SHA: ${{ matrix.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.HEAD_SHA }}', persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.TOOLS_SHA }}', path: tools, persist-credentials: false}
+      - if: matrix.src == 'archive'
+        uses: actions/checkout@v4
+        with: {ref: '${{ env.ARCHIVE_SHA }}', path: archive, sparse-checkout: research/f3-kernel-trees, persist-credentials: false}
+      - if: matrix.src == 'retry'
+        uses: actions/checkout@v4
+        with: {ref: '${{ env.RETRY_ARCHIVE_SHA }}', path: archive, sparse-checkout: research/f3-kernel-trees/samples/n15-retry, persist-credentials: false}
+      - if: matrix.src == 'receipt'
+        uses: actions/download-artifact@v4
+        with:
+          name: exact-receipt-${{ matrix.donor }}
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/receipt
+      - if: matrix.src == 'raw'
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/receipt
+      - name: Stage the raw donor tree and check its hash
+        if: matrix.src != 'prior'
+        shell: bash
+        run: |
+          set -euo pipefail
+          raw="p_${DONOR#P}.json"
+          mkdir -p "$RUNNER_TEMP/in"
+          dst="$RUNNER_TEMP/in/$raw"
+          case "$SRC" in
+            archive)
+              gzip -dc "archive/research/f3-kernel-trees/$SRC_PATH/$raw.gz" > "$dst"
+              printf '%s  %s\n' "$EXPECTED_SHA" "$dst" | sha256sum --strict -c - ;;
+            retry)
+              gzip -dc "archive/research/f3-kernel-trees/samples/n15-retry/$raw.gz" > "$RUNNER_TEMP/original.json"
+              printf '%s  %s\n' "$EXPECTED_SHA" "$RUNNER_TEMP/original.json" | sha256sum --strict -c -
+              (cd tools/research/f3-kernel-trees && python3 -B upgrade-model-apex.py "$RUNNER_TEMP/original.json" "$dst") ;;
+            receipt)
+              cd "$RUNNER_TEMP/receipt"
+              if [[ -s "$raw.gz" && ! -e "$raw" ]]; then gzip -dk "$raw.gz"; fi
+              test "$(wc -l < SHA256SUMS)" -eq 1
+              read -r digest listed < SHA256SUMS
+              [[ "$digest" =~ ^[0-9a-f]{64}$ && "$listed" == "$raw" ]]
+              sha256sum --strict -c SHA256SUMS
+              cp "$raw" "$dst" ;;
+            raw)
+              cd "$RUNNER_TEMP/receipt"
+              if [[ ! -e "$raw" ]]; then gzip -dk "$raw.gz"; fi
+              read -r digest listed < SHA256SUMS
+              [[ "$digest" =~ ^[0-9a-f]{64}$ && "$listed" == "$raw" ]]
+              sha256sum --strict -c SHA256SUMS
+              if [[ -n "$EXPECTED_SHA" ]]; then [[ "$digest" == "$EXPECTED_SHA" ]]; fi
+              cp "$raw" "$dst" ;;
+            local)
+              gzip -dc "research/f3-kernel-trees/replay/n15-assembly/$raw.gz" > "$dst"
+              (cd "$RUNNER_TEMP/in" && grep " $raw\$" "$GITHUB_WORKSPACE/research/f3-kernel-trees/replay/n15-assembly/SHA256SUMS" | sha256sum --strict -c -) ;;
+            *) echo "unknown source $SRC" >&2; exit 2 ;;
+          esac
+          sha256sum "$dst" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v4
+        with: {repository: leanprover-community/mathlib4, ref: '${{ env.MATHLIB_SHA }}', path: mathlib-pinned, persist-credentials: false}
+      - name: Install Lean and pinned imports
+        run: bash research/f3-kernel-trees/ci-lean.sh
+      - uses: actions/download-artifact@v4
+        with: {name: base-workspace, path: '${{ runner.temp }}/base'}
+      - name: Kernel replay on the shared checker oleans
+        if: matrix.src != 'prior'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # writes subs and pieces in chunks with larger budgets (resource limits only),
+          # replays on F3_BASE, audits <donor>.closed, checks base hashes, packs
+          F3_JOBS=4 F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/replay-donor.sh \
+            "$PWD/tools" "$RUNNER_TEMP/base" "$RUNNER_TEMP/w" "$RUNNER_TEMP/in/p_${DONOR#P}.json" "$RUNNER_TEMP/$DONOR.tar.zst" \
+            2>&1 | tee "$RUNNER_TEMP/replay.log"
+          grep AXIOM_AUDIT_PASS "$RUNNER_TEMP/replay.log" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: matrix.src == 'prior'
+        uses: actions/download-artifact@v4
+        with:
+          name: donor-${{ matrix.donor }}
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/prior
+      - if: matrix.src == 'prior'
+        uses: actions/download-artifact@v4
+        with:
+          name: base-workspace
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/prior-base
+      - name: Reuse a donor checked in an earlier run on identical checker oleans
+        if: matrix.src == 'prior'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # the earlier run's checker oleans must equal this run's byte for byte
+          cmp "$RUNNER_TEMP/prior-base/SHA256SUMS-olean.txt" "$RUNNER_TEMP/base/SHA256SUMS-olean.txt"
+          mkdir -p "$RUNNER_TEMP/w"
+          tar -C "$RUNNER_TEMP/w" -I zstd -xf "$RUNNER_TEMP/prior/$DONOR.tar.zst"
+          test -s "$RUNNER_TEMP/w/$DONOR/All.olean"
+          python3 -I tools/research/f3-kernel-trees/audit.py "$RUNNER_TEMP/w" "$DONOR.closed" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "reused $DONOR from run ${{ matrix.run }}" | tee -a "$GITHUB_STEP_SUMMARY"
+          cp "$RUNNER_TEMP/prior/$DONOR.tar.zst" "$RUNNER_TEMP/$DONOR.tar.zst"
+      - uses: actions/upload-artifact@v4
+        with: {name: 'donor-${{ matrix.donor }}', path: '${{ runner.temp }}/${{ matrix.donor }}.tar.zst', retention-days: 7, compression-level: 0}
+
+  final:
+    needs: [base, lower, donor]
+    if: ${{ always() && needs.base.result == 'success' && needs.lower.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.HEAD_SHA }}', persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: leanprover-community/mathlib4, ref: '${{ env.MATHLIB_SHA }}', path: mathlib-pinned, persist-credentials: false}
+      - name: Install Lean and pinned imports
+        run: bash research/f3-kernel-trees/ci-lean.sh
+      - uses: actions/download-artifact@v4
+        with: {name: base-workspace, path: '${{ runner.temp }}/base'}
+      - uses: actions/download-artifact@v4
+        with: {name: lower-workspace, path: '${{ runner.temp }}/lower'}
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'donor-*', path: '${{ runner.temp }}/donors', merge-multiple: true}
+      - name: One workspace from the shared checker oleans
+        shell: bash
+        run: |
+          set -euo pipefail
+          w="$RUNNER_TEMP/work"; mkdir -p "$w"
+          tar -C "$w" -I zstd -xf "$RUNNER_TEMP/lower/lower.tar.zst"
+          shopt -s nullglob
+          for t in "$RUNNER_TEMP"/donors/*.tar.zst; do tar -C "$w" -I zstd -xf "$t"; done
+          (cd "$w" && sha256sum --strict -c --ignore-missing "$RUNNER_TEMP/base/SHA256SUMS-olean.txt")
+          # restore mtimes so nothing looks stale; no module is recompiled here
+          find "$w" -name '*.olean*' -exec touch {} +
+      - name: RankedRank15, every donor import required, first failure at 17
+        shell: bash
+        run: |
+          set -euo pipefail
+          F3_MATHLIB="$PWD/mathlib-pinned" research/f3-kernel-trees/compose-sixteen.sh "$RUNNER_TEMP/work" \
+            2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: close-sixteen-sources
+          path: |
+            ${{ runner.temp }}/work/RankedRank15.lean
+            ${{ runner.temp }}/work/RankedRank15.log
+            ${{ runner.temp }}/work/FirstFailure*.lean
+            ${{ runner.temp }}/work/FirstFailure*.log
+            ${{ runner.temp }}/work/*.expected-failure.txt
+          if-no-files-found: warn
