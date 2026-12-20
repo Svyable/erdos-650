@@ -648,4 +648,121 @@ theorem all_corners_no_five {L T N O : Int} (B : Box a b c d f e)
 #print axioms four_lengths
 #print axioms force_neighbor
 #print axioms all_corners_no_five
+
+/-- The unclaimed middle mark is U. It can itself equal an extracted
+center. No condition on divisibility or on which labels use U is imposed. -/
+def OneFree (P : Cell → Prop) (c e T U : Int) :=
+  ∀ s, Centers P s → s = 2*U-T ∨ (0 ≤ s ∧ s ≤ c+e)
+
+private theorem free_lengths {L T N O m U : Int} (B : Box a b c d f e)
+    (W : Bands a b c d f e L T N) (I : OneFree P c e T U)
+    (hm : 0 < m) (fit : Fits P a b c d f e L T N O m) (twice : Twice L N O m) :
+    (T+f ≤ 2*N → T ≤ 2*U →
+      (m = e ∧ 4*m ≤ T ∧ -L ≤ m) ∨ m = e-d ∨ m = e-f ∨ m = T+e-U ∨
+        (2*m = N ∧ 2*L = -N)) ∧
+    (T+e-a ≤ 2*N → 2*U ≤ T+c+e →
+      (m = a ∧ -L ≤ a) ∨ m = b ∨ (m = c ∧ 5*c ≤ 2*N+a) ∨ m = U ∨
+        (4*m = L+3*N-a ∧ c = L+N)) := by
+  have hl := B.left
+  have hr := B.right
+  obtain ⟨hL,hc,hT,he⟩ := W
+  obtain ⟨x,y,hx,xy,hy,dx,dy⟩ := twice
+  have sep := spacing dx dy xy
+  obtain ⟨u,ul,uu,du⟩ := next_multiple (L+1) O m hm
+  obtain ⟨v,vl,vu,dv⟩ := next_multiple (L+3*N-m) O m hm
+  have left : u = 0 ∨ a ≤ u := by
+    have := (fit u du (by omega) (by omega)).1 (by omega)
+    unfold Row at this
+    omega
+  have right : v = T+e ∨ v ≤ T+f := by
+    have := (fit v dv (by omega) (by omega)).2.2 (by omega)
+    unfold Row at this
+    omega
+  have xm := spacing du dx (by omega)
+  have ym := spacing dy dv (by omega)
+  have dv' : m ∣ v-m+O := by
+    rw [show v-m+O = v+O-m by omega]
+    exact Int.dvd_sub dv (dvd_refl m)
+  have du' : m ∣ u+m+O := by
+    rw [show u+m+O = u+O+m by omega]
+    exact Int.dvd_add du (dvd_refl m)
+  constructor
+  · intro top high
+    have xl : T ≤ 2*x := by
+      have := I _ ((fit x dx (by omega) (by omega)).2.1 hx (by omega))
+      omega
+    rcases right with h|h
+    · have pp := fit (v-m) dv' (by omega) (by omega)
+      by_cases late : L+2*N < v-m
+      · have loc := pp.2.2 late
+        have sy := spacing dy dv' (by omega)
+        have mt : m = e → 4*m ≤ T := by omega
+        unfold Row at loc
+        omega
+      · have zz := I _ (pp.2.1 (by omega) (by omega))
+        have large : 2*(v-m)-T > c+e := by omega
+        omega
+    · have xx := spacing du' dx (by omega)
+      omega
+  · intro side low
+    have yu : 2*y ≤ T+c+e := by
+      have := I _ ((fit y dy (by omega) (by omega)).2.1 (by omega) hy)
+      omega
+    rcases left with h|h
+    · have pp := fit (u+m) du' (by omega) (by omega)
+      by_cases early : u+m ≤ L+N
+      · have loc := pp.1 early
+        have sx := spacing du' dx (by omega)
+        have cm : m = c → 5*c ≤ 2*N+a := by omega
+        unfold Row at loc
+        omega
+      · have zz := I _ (pp.2.1 (by omega) (by omega))
+        have tiny : 2*(u+m)-T < 0 := by omega
+        omega
+    · have tight : v = y+m := by
+        apply Classical.byContradiction
+        intro bad
+        have yy := spacing dy dv' (by omega)
+        omega
+      omega
+
+/-- A spare below the center interval only needs the side bound;
+a spare above it only needs the top bound. The exceptional equality
+in each direction rules out one of the other four lengths. -/
+theorem spare_no_five {L T N O U : Int} (B : Box a b c d f e)
+    (W : Bands a b c d f e L T N) (I : OneFree P c e T U)
+    (near : (T+f ≤ 2*N ∧ T ≤ 2*U) ∨ (T+e-a ≤ 2*N ∧ 2*U ≤ T+c+e))
+    (m : Fin 5 → Int) (inj : Function.Injective m)
+    (pos : ∀ i, 0 < m i)
+    (fits : ∀ i, Fits P a b c d f e L T N O (m i))
+    (twice : ∀ i, Twice L N O (m i)) : False := by
+  have h := fun i : Fin 5 => free_lengths B W I (pos i) (fits i) (twice i)
+  have l := B.left
+  have r := B.right
+  rcases near with ⟨top,high⟩ | ⟨side,low⟩
+  · by_cases pin : 2*L = -N
+    · apply no_fifth inj (N/2) (e-d) (e-f) (T+e-U)
+      intro i
+      have := (h i).1 top high
+      omega
+    · apply no_fifth inj e (e-d) (e-f) (T+e-U)
+      intro i
+      have := (h i).1 top high
+      omega
+  · by_cases pin : c = L+N
+    · by_cases short : a < -L
+      · apply no_fifth inj b c U ((L+3*N-a)/4)
+        intro i
+        have := (h i).2 side low
+        omega
+      · apply no_fifth inj a b U ((L+3*N-a)/4)
+        intro i
+        have := (h i).2 side low
+        omega
+    · apply no_fifth inj a b c U
+      intro i
+      have := (h i).2 side low
+      omega
+
+#print axioms spare_no_five
 end Erdos650.Book
