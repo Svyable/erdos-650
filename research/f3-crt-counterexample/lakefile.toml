@@ -144,6 +144,8 @@ name = "RealProjection"
 
 [[lean_lib]]
 name = "KakeyaMatching"
+
+[[lean_lib]]
 name = "CommonDifferences"
 
 [[lean_lib]]
