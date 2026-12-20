@@ -1,8 +1,18 @@
 # Erdős Problem 650: matching integers to distinct multiples
 
-**Label: unconditional classical formalization (port + bridge + corollaries)
-— not novel mathematics, not a novel resolution, not conditional, not a
-reduction.** Registry-formalization rows only.
+**Label (root package below): unconditional classical formalization
+(port + bridge + corollaries) — not novel mathematics, not a novel
+resolution, not conditional, not a reduction.** Registry-formalization
+rows only. This label scopes the original open-2N package; it does not
+describe the whole repository.
+
+**Open-3N variant (`research/`):** separate lane. `f₃(13) = 13` is proved
+unconditionally in Lean (`Erdos650ThirteenClosure.f3_thirteen`,
+[research/f3-thirteen-closure/](research/f3-thirteen-closure/); `PURE`
+kernel, priority provisional / prior-art audit separate, no priority
+claim). `f₃(14)` and beyond and the first-failure threshold remain open
+here; packet/computational exclusions at fourteen-plus labels are not
+`PURE` and are not a proof of `f₃(14) = 14`.
 
 For `A ⊆ {1,…,N}` with `|A| = m`, let `f(m)` be the largest `r` such that
 every interval in `[1,∞)` of length `2N` contains `r` distinct integers,
@@ -59,5 +69,6 @@ per-action decisions; nothing here has been submitted.
 
 Bridge naming: `Erdos650.max_element_equiv` is the named form of
 `admissible_eq` (fc `N`-interval formulation = ported `2 * max A`
-formulation). No new claim; classical port label and the source
-license flag above are unchanged.
+formulation). No new claim for the root package; its classical port
+label and the source license flag above are unchanged (the open-3N
+lane above is separate).

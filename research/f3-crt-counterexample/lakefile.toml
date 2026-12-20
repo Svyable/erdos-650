@@ -1,6 +1,6 @@
 name = "erdos650CRTCounterexample"
 version = "0.1.0"
-defaultTargets = ["FinalGadgets", "KitComparison", "GadgetUpward650", "KitDigits", "ProjectionExponent", "FiniteMatchingExponent", "RealProjection", "KakeyaMatching", "StrictConstant"]
+defaultTargets = ["KakeyaMatching", "MatchingBudget", "PathComparison", "BalancedGap", "FourSumTransfer", "SevenBarrier", "NineteenTransfer", "FinalGadgets", "KitComparison", "GadgetUpward650", "KitDigits", "StrictConstant", "ProjectionExponent", "FiniteMatchingExponent"]
 
 [leanOptions]
 warningAsError = true
@@ -140,12 +140,6 @@ name = "KitExtension"
 name = "FiniteMatchingExponent"
 
 [[lean_lib]]
-name = "RealProjection"
-
-[[lean_lib]]
-name = "KakeyaMatching"
-
-[[lean_lib]]
 name = "CommonDifferences"
 
 [[lean_lib]]
@@ -155,7 +149,37 @@ name = "WindowProjection"
 name = "DirectionTransfer"
 
 [[lean_lib]]
+name = "Nineteen"
+
+[[lean_lib]]
+name = "NineteenTransfer"
+
+[[lean_lib]]
+name = "BalancedGap"
+
+[[lean_lib]]
+name = "MatchingBudget"
+
+[[lean_lib]]
+name = "PathComparison"
+
+[[lean_lib]]
 name = "SingleMiddle"
+
+[[lean_lib]]
+name = "Splice"
+
+[[lean_lib]]
+name = "FourSum"
+
+[[lean_lib]]
+name = "SupportCheck"
+
+[[lean_lib]]
+name = "FourSumTransfer"
+
+[[lean_lib]]
+name = "SevenBarrier"
 
 [[lean_lib]]
 name = "MiddleMultiplicity"
@@ -165,3 +189,9 @@ name = "MixedWitness"
 
 [[lean_lib]]
 name = "LimitReduction"
+
+[[lean_lib]]
+name = "RealProjection"
+
+[[lean_lib]]
+name = "KakeyaMatching"

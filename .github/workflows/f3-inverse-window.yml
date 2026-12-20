@@ -1,0 +1,78 @@
+name: Open 3N inverse-window endpoint and mutation
+on:
+  pull_request:
+    paths:
+      - 'research/f3-inverse-window/**'
+      - '.github/workflows/f3-inverse-window.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - name: Exact head and fixed-pool controls
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          echo "Source HEAD: $HEAD_SHA"
+          python3 research/f3-inverse-window/inverse_window.py > normal.txt
+          python3 -O research/f3-inverse-window/inverse_window.py > optimized.txt
+          diff -u normal.txt optimized.txt
+          cat normal.txt
+          python3 research/f3-inverse-window/one_mark.py > one-normal.txt
+          python3 -O research/f3-inverse-window/one_mark.py > one-optimized.txt
+          diff -u one-normal.txt one-optimized.txt
+          cat one-normal.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Install pinned Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+      - name: Exact kernel check
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$PWD"
+          math="$root/mathlib-pinned"
+          test "$(git -C "$math" rev-parse HEAD)" = 0df444a360eaa60ab8c11dca51a86af692955474
+          f=research/f3-inverse-window/InverseWindow.lean
+          mapfile -t modules < <(awk '/^import Mathlib\./{print $2}' "$f" | sort -u)
+          (cd "$math" && lake exe cache get "${modules[@]}")
+          export LEAN_PATH="$math/.lake/build/lib/lean"
+          for l in "$math"/.lake/packages/*/.lake/build/lib/lean; do
+            export LEAN_PATH="$LEAN_PATH:$l"
+          done
+          pin=leanprover/lean4:v4.33.1
+          elan run "$pin" lean --version | grep -F 'version 4.33.1'
+          if grep -En '\b(sorry|admit|native_decide)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$f"; then exit 1; fi
+          elan run "$pin" lean -DwarningAsError=true "$f" 2>&1 | tee inverse.log
+          python3 - <<'PY'
+          import pathlib,re
+          wanted={'nextHit_spec','no_multiple_before_nextHit','slide_to_right_hit',
+                  'menu_iff_endpoints','compress_span','commensurate_phase',
+                  'triple_through_mark','one_mark_AP_completion'}
+          allowed={'propext','Classical.choice','Quot.sound'}
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",pathlib.Path('inverse.log').read_text())
+          if len(rows)!=len(wanted) or {n.split('.')[-1] for n,_ in rows}!=wanted:
+              raise SystemExit(('audit names',rows))
+          for n,ax in rows:
+              if not {s.strip() for s in ax.split(',') if s.strip()}<=allowed:
+                  raise SystemExit(('axiom violation',n,ax))
+          print('AXIOM_AUDIT_PASS',len(rows))
+          PY
+          echo INVERSE_WINDOW_EXIT=0
