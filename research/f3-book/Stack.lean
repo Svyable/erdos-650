@@ -288,4 +288,141 @@ theorem window_no_three {L T N O : Int} (B : Box a b c d f e)
   · exact fun i => extract_row B W (pos i) (fits i) (twice i)
 
 #print axioms window_no_three
+
+/-! A shape-free repeat bound. We only need the two upper bounds from
+the cells (0,f) and (a,e). No injectivity of differences, number of
+centers, occupancy of the minimum, or collision pattern is required. -/
+
+def InPools (a b c d f e : Int) (P : Cell → Prop) :=
+  ∀ p, P p → Row a b c p.1 ∧ Row d f e p.2
+
+private theorem center_bounds {s : Int} (B : Box a b c d f e)
+    (I : InPools a b c d f e P) (h : Centers P s) :
+    0 ≤ s ∧ s ≤ c+e ∧ (s < a → s ≤ f ∨ e ≤ s) ∧
+    (c+e-s < e-f → s ≥ a+e ∨ s ≤ e) := by
+  obtain ⟨p,hp,rfl⟩ := h
+  obtain ⟨px,py⟩ := I p hp
+  have l := B.left
+  have r := B.right
+  unfold Row at px py
+  unfold total
+  rcases px with h|h|h|h <;> rcases py with k|k|k|k <;> omega
+
+private theorem spacing {u v m O : Int} (du : m ∣ u+O) (dv : m ∣ v+O) (lt : u < v) :
+    u+m ≤ v := by
+  have dd := Int.dvd_sub dv du
+  have vv := Int.le_of_dvd (by omega : 0 < v+O-(u+O)) dd
+  omega
+
+private theorem five_or_six {m t : Int} (h : m ∣ t)
+    (lo : 5*m ≤ t) (hi : t < 7*m) : 5*m = t ∨ 6*m = t := by
+  have d5 : m ∣ 5*m := ⟨5,Int.mul_comm _ _⟩
+  have d6 : m ∣ 6*m := ⟨6,Int.mul_comm _ _⟩
+  by_cases e5 : 5*m = t
+  · exact Or.inl e5
+  have h5 := Int.le_of_dvd (by omega : 0 < t-5*m) (Int.dvd_sub h d5)
+  by_cases e6 : 6*m = t
+  · exact Or.inr e6
+  have h6 := Int.le_of_dvd (by omega : 0 < t-6*m) (Int.dvd_sub h d6)
+  omega
+
+/-- A half-width repeat pins an end gap. Otherwise the entire span
+is exactly five or six steps. The first two bounds are shared across
+all the rows, including those not attaining either endpoint. -/
+def SpanLaw (L T e N m : Int) :=
+  -L ≤ m ∧ L+3*N-(T+e) ≤ m ∧ 2*m ≤ N ∧
+    (5*m = T+e ∨ 6*m = T+e ∨
+      (2*m = N ∧ (N ≤ -2*L ∨ N ≤ 2*(L+3*N-(T+e)))))
+
+theorem span_law {L T N O m : Int} (B : Box a b c d f e)
+    (W : Bands a b c d f e L T N) (I : InPools a b c d f e P)
+    (top : T+f ≤ 2*N) (side : T+e-a ≤ 2*N)
+    (hm : 0 < m) (fit : Fits P a b c d f e L T N O m) (twice : Twice L N O m) :
+    SpanLaw L T e N m := by
+  have gaps := (extract_row B W hm fit twice).1
+  have g := gaps.first
+  have ends := gaps.ends
+  have hl := B.left
+  have hr := B.right
+  obtain ⟨hL,hc,hT,he⟩ := W
+  obtain ⟨x,y,hx,xy,hy,dx,dy⟩ := twice
+  have sep := spacing dx dy xy
+  have px := (fit x dx (by omega) (by omega)).2.1 hx (by omega)
+  have py := (fit y dy (by omega) (by omega)).2.1 (by omega) hy
+  obtain ⟨xl,_,xs,_⟩ := center_bounds B I px
+  obtain ⟨_,yu,_,ys⟩ := center_bounds B I py
+  have width : c+e < 4*m := by omega
+  have small : N < 3*m := by
+    apply Classical.byContradiction
+    intro h
+    obtain ⟨j,jl,ju,dj⟩ := next_multiple (L+N+1) O m hm
+    have add (z : Int) (dz : m ∣ z+O) : m ∣ z+m+O := by
+      rw [show z+m+O = z+O+m by omega]
+      exact Int.dvd_add dz (dvd_refl m)
+    have p := (fit j dj (by omega) (by omega)).2.1 (by omega) (by omega)
+    have q := (fit (j+m+m) (add _ (add _ dj)) (by omega) (by omega)).2.1 (by omega) (by omega)
+    have j1 := (center_bounds B I p).1
+    have j2 := (center_bounds B I q).2.1
+    omega
+  obtain ⟨u,ul,uu,du⟩ := next_multiple (L+1) O m hm
+  obtain ⟨v,vl,vu,dv⟩ := next_multiple (L+3*N-m) O m hm
+  have left : u = 0 ∨ a ≤ u := by
+    have := (fit u du (by omega) (by omega)).1 (by omega)
+    unfold Row at this
+    omega
+  have right : v = T+e ∨ v ≤ T+f := by
+    have := (fit v dv (by omega) (by omega)).2.2 (by omega)
+    unfold Row at this
+    omega
+  have xlo (h : u = 0) : 2*m ≤ x := by
+    have dp : m ∣ x-m+O := by
+      rw [show x-m+O = x+O-m by omega]
+      exact Int.dvd_sub dx (dvd_refl m)
+    have := spacing du dp (by omega)
+    omega
+  have yhi (h : v = T+e) : y+2*m ≤ T+e := by
+    have dq : m ∣ y+m+O := by
+      rw [show y+m+O = y+O+m by omega]
+      exact Int.dvd_add dy (dvd_refl m)
+    have := spacing dq dv (by omega)
+    omega
+  refine ⟨by omega,by omega,?_⟩
+  rcases left with h|h <;> rcases right with k|k
+  · have x1 := xlo h
+    have y1 := yhi k
+    have div : m ∣ T+e := by
+      rw [show T+e = (v+O)-(u+O) by omega]
+      exact Int.dvd_sub dv du
+    have opt := five_or_six div (by omega) (by omega)
+    exact ⟨by omega,Or.imp_right Or.inl opt⟩
+  · have x1 := xlo h
+    have sx := xs (by omega)
+    exact ⟨by omega,Or.inr (Or.inr ⟨by omega,Or.inl (by omega)⟩)⟩
+  · have y1 := yhi k
+    have sy := ys (by omega)
+    exact ⟨by omega,Or.inr (Or.inr ⟨by omega,Or.inr (by omega)⟩)⟩
+  · omega
+
+theorem span_no_three {L T e N : Int} (m : Fin 3 → Int) (inj : Function.Injective m)
+    (h : ∀ i, SpanLaw L T e N (m i)) : False := by
+  have h0 := h 0
+  have h1 := h 1
+  have h2 := h 2
+  have h01 : m 0 ≠ m 1 := fun heq => absurd (inj heq) (by decide)
+  have h02 : m 0 ≠ m 2 := fun heq => absurd (inj heq) (by decide)
+  have h12 : m 1 ≠ m 2 := fun heq => absurd (inj heq) (by decide)
+  unfold SpanLaw at h0 h1 h2
+  omega
+
+theorem neighbors_no_three {L T N O : Int} (B : Box a b c d f e)
+    (W : Bands a b c d f e L T N) (I : InPools a b c d f e P)
+    (top : T+f ≤ 2*N) (side : T+e-a ≤ 2*N)
+    (m : Fin 3 → Int) (inj : Function.Injective m)
+    (pos : ∀ i, 0 < m i)
+    (fits : ∀ i, Fits P a b c d f e L T N O (m i))
+    (twice : ∀ i, Twice L N O (m i)) : False :=
+  span_no_three m inj (fun i => span_law B W I top side (pos i) (fits i) (twice i))
+
+#print axioms span_law
+#print axioms neighbors_no_three
 end Erdos650.Book
