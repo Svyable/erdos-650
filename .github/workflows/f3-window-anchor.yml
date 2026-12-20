@@ -42,7 +42,7 @@ jobs:
           lake env lean -DwarningAsError=true "$src" | tee audit.log
           python3 - <<'PY'
           import pathlib,re
-          expected = {'F3Book.window_no_ten','F3Book.window_boundary','F3Book.window_fifteen','F3Book.window_no_nine'}
+          expected = {'F3Book.window_no_ten', 'F3Book.window_boundary', 'F3Book.window_fifteen', 'F3Book.window_no_nine', 'F3Book.window_third', 'F3Book.window_six_outside', 'F3Book.window_six_slots', 'F3Book.window_sixteen_outside', 'F3Book.window_row_bounds'}
           allowed = {'propext','Classical.choice','Quot.sound'}
           rows = re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)", pathlib.Path("audit.log").read_text())
           assert len(rows) == len(expected) and {x for x,_ in rows} == expected, rows

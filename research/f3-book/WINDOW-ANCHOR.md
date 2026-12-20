@@ -1,16 +1,32 @@
-# Nine hits force a boundary case
+# Open 3N windows and the six outside marks
 
 Upper/lower-bound strategy and research direction by **Sven Hardy Benson (Svyable)**.
 
-Let S be a set of at most sixteen distinct positive steps at most N. Let M
-be the union of their multiples strictly in (x, x + 3N), with real x ≥ 1.
-Suppose |M| < |S|. Fix **any** selected step d. Write h for the number of
-marks divisible by d and t for the number of remaining marks.
+Let S be a set of q ≤ 16 distinct positive steps at most N. Let M be the
+union of their multiples strictly in (x, x + 3N), with real x ≥ 1. Suppose
+|M| < q. Fix **any** selected step d. Write h for its number of hits
+and t for the remaining marks, so h + t < q.
 
-**Theorem.** We have h ≤ 9. Equality forces exactly sixteen steps and
-six outside marks. In particular, at most fifteen steps force h ≤ 8.
+**Row theorem.** The following upper bounds hold for every selected row.
 
-### Proof
+| Number of steps q | Hits h at most |
+| --- | --- |
+| 1 through 12 | 5 |
+| 13 | 6 |
+| 14 | 7 |
+| 15 or 16 | 8 |
+
+Eight hits force exactly q − 1 marks. At q = 15 they also force all four
+steps d, 2d, 5d/2, N, with 5d/2 an integer strictly below N.
+
+The [Lean source](WindowAnchor.lean) proves these statements as
+F3Book.window_row_bounds and F3Book.window_six_slots. The central step
+is the impossibility of fitting twelve distinct steps on six outside marks.
+It combines the triangle-free bound with parity on two triples. This is
+a structural reduction toward a search-free threshold proof.
+
+## First reduction to nine hits
+
 
 Take an integer A with |A − x| < 1. Every integer strictly between A
 and A + 3N lies in the original window. Counting consecutive multiples gives
@@ -142,5 +158,46 @@ requires equality throughout. Then D = 3 and every vertex has red degree
 three, forcing the complete bipartite graph on two triples. The blue
 matching would have to cover each triple internally. Three is odd. ∎
 
-The argument uses the exact real open window, independently of the
-[certificate proof](../f3-kernel-trees/FirstFailure.lean).
+## Six, seven and eight hits
+
+Once nine hits are excluded, 3N ≤ 9f for every selected step f whenever
+there is a mark. Consider an anchor d with h ≥ 6. Its span gives 5d < 3N.
+The decoder now needs only the following reserved steps.
+
+| Anchor range | Reserved steps |
+| --- | --- |
+| 2d ≥ N | d, 3d/2, N |
+| 2d < N and 5d > 2N | d, 2d, N |
+| 5d ≤ 2N | d, 2d, 5d/2, N |
+
+As before, integer division may reserve an extra label. The last range
+requires h ≥ 7 by the span inequality. Thus at most h − 3 steps are
+reserved. There must be at least t + 4 distinct represented steps.
+
+**At least six outside marks.** For t ≤ 4 there are too few pairs. At
+t = 5 we need at least nine of the ten pairs. A red gap f below N/2
+would force four outside multiples of f among its first six hits, as
+before. For any step g represented by a pair among these four, f divides
+2g. Since g < N ≤ 3f, the quotient is at most five. It cannot be one.
+The gap would have to be f = 2g, too small for an ordinary blue pair,
+and a special blue pair would require d to divide f. Only four distinct
+steps can use these six pairs, losing at least two. Hence every red gap
+is at least N/2. The graph argument on five vertices permits at most
+six red edges and two blue edges. This contradicts nine.
+
+**Six outside marks at seven or eight hits.** Now 2d < N ≤ 3d. Set
+aside just the selected labels satisfying f = d, f = 2d, 2f = 5d, or
+f = N. If twelve other labels remain, the six-mark argument applies
+again. In the small-gap calculation the inequality 2d < 3f follows
+from 2d < N ≤ 3f. For a gap 3f divisible by d, the possibility 3f = 3d
+is excluded because f = d is reserved. The same graph contradiction
+leaves at most eleven unreserved labels. Thus sixteen labels require
+at least seven outside marks. Fifteen labels with six outside marks
+require all four reserved labels to be distinct and present. In
+particular d is even and 5d/2 < N.
+
+The table follows by adding the outside marks to the anchor hits.
+The remaining eight-hit possibilities are (q,t) = (15,6) and (16,7).
+Families whose longest row has at most seven hits also remain for a
+search-free proof. The [certificate proof](../f3-kernel-trees/FirstFailure.lean)
+establishes the full first-failure threshold separately.

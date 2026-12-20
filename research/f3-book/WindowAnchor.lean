@@ -4,6 +4,18 @@ import Mathlib.Data.Finset.Powerset
 import Mathlib.Data.Finset.Max
 import Mathlib.Tactic.Linarith
 
+/-!
+# Row bounds in open windows of length 3N
+
+Upper/lower-bound strategy and research direction by Sven Hardy Benson (Svyable).
+
+The public statements use Window, the exact union of all multiples in a real
+open interval. Start with window_row_bounds for the size-dependent conclusion,
+window_six_slots for the exceptional steps, and window_no_nine for the
+six-vertex obstruction. Cover is the integer interior used in the proofs.
+-/
+
+/-! ## A triangle-free graph and a disjoint matching on at most six vertices -/
 namespace F3Book
 open Finset
 
@@ -55,14 +67,14 @@ private def neighbors (T E : Finset ℕ) (P : ℕ → Finset ℕ) (x : ℕ) :=
   T.filter fun y => x ≠ y ∧ ∃ f ∈ E, P f = {x,y}
 
 private theorem six_graph (T E L : Finset ℕ) (P : ℕ → Finset ℕ)
-    (six : T.card = 6)
+    (six : T.card ≤ 6) (pos : 0 < T.card)
     (short : ∀ f ∈ E, P f ⊆ T ∧ (P f).card = 2)
     (long : ∀ f ∈ L, P f ⊆ T ∧ (P f).card = 2)
     (simple : ∀ f ∈ E, ∀ g ∈ E, P f = P g → f = g)
     (tri : ∀ x y z, y ∈ neighbors T E P x → z ∈ neighbors T E P x →
       z ∉ neighbors T E P y)
     (matching : ∀ x ∈ T, (inc L P x).card ≤ 1)
-    (apart : ∀ f ∈ E, ∀ g ∈ L, P f ≠ P g) : E.card + L.card ≤ 11 := by
+    (apart : ∀ f ∈ E, ∀ g ∈ L, P f ≠ P g) : E.card + L.card ≤ (if T.card ≤ 5 then 8 else 11) := by
   classical
   let D := neighbors T E P
   have degree (x : ℕ) : (inc E P x).card ≤ (D x).card := by
@@ -102,9 +114,18 @@ private theorem six_graph (T E L : Finset ℕ) (P : ℕ → Finset ℕ)
     · exact mem_biUnion.mpr ⟨x,mem_sdiff.mpr ⟨tx,h⟩,mem_filter.mpr ⟨hf,by simp [eq]⟩⟩
   have bound := (card_le_card cover).trans (card_biUnion_le.trans (sum_bound _ _ U.card
     (fun x hx => (degree x).trans (maximal x (mem_sdiff.mp hx).1))))
-  rw [card_sdiff_of_subset sub,six] at bound
-  by_contra bad
+  rw [card_sdiff_of_subset sub] at bound
   have sz := card_le_card sub
+  by_cases few : T.card ≤ 5
+  · rw [if_pos few]
+    have alt := bound.trans (Nat.mul_le_mul_right U.card (Nat.sub_le_sub_right few U.card))
+    have cases : U.card = 0 ∨ U.card = 1 ∨ U.card = 2 ∨ U.card = 3 ∨
+        U.card = 4 ∨ U.card = 5 := by omega
+    rcases cases with h|h|h|h|h|h <;> rw [h] at alt <;> omega
+  rw [if_neg few]
+  have six : T.card = 6 := by omega
+  rw [six] at bound
+  by_contra bad
   have tight : U.card = 3 ∧ E.card = 9 ∧ L.card = 3 := by
     have cases : U.card = 0 ∨ U.card = 1 ∨ U.card = 2 ∨ U.card = 3 ∨ U.card = 4 ∨
         U.card = 5 ∨ U.card = 6 := by omega
@@ -140,18 +161,7 @@ private theorem six_graph (T E L : Finset ℕ) (P : ℕ → Finset ℕ)
   simp at even
   omega
 
-end F3Book
-
-/-!
-# The open 3N bound by outside pairs
-Upper/lower bound strategy and research direction: Sven Hardy Benson (Svyable).
-
-A is the integer part of the left endpoint. We only require the interior
-integer core to be covered, so the argument also works with an extra
-rightmost mark when the left endpoint is nonintegral.
--/
-namespace F3Book
-open Finset
+/-! ## Integer core, pair decoder and real-window boundary -/
 
 structure Cover (A N : ℕ) (S M : Finset ℕ) : Prop where
   steps : ∀ f ∈ S, 0 < f ∧ f ≤ N
@@ -570,15 +580,22 @@ theorem window_fifteen (W : Window x N S M) (hd : d ∈ S)
   have := (window_boundary W hd deficit (by omega) (by omega)).2.2
   omega
 
+/-! ## Pairs among marks on a second lattice -/
+
 /-- Any collection of outside marks must account for nearly all its pairs.
 Only three pairs can be lost among the six marks. -/
 private theorem loss (C : Cover A N S M) (hd : d ∈ S)
-    (nine : (inside M d).card = 9) (six : (outside M d).card = 6) (q : S.card = 16)
+    (nine : (inside M d).card ≤ 9) (six : (outside M d).card = 6) (q : S.card = 16)
     (T B : Finset ℕ) (sub : T ⊆ outside M d)
     (localize : ∀ g ∈ S, Accounts N d g T → g ∈ B ∨ g = 2*d) :
     T.card.choose 2 ≤ B.card + 3 := by
   have up := span C hd
-  rw [nine] at up
+  have up := up.trans (Nat.mul_le_mul_right d (Nat.succ_le_succ nine))
+  have force : 3*d < N → (inside M d).card = 9 := by
+    intro lt
+    by_contra h
+    have := (span C hd).trans (Nat.mul_le_mul_right d (show (inside M d).card+1 ≤ 9 by omega))
+    omega
   obtain ⟨dp,du⟩ := C.steps d hd
   let K : Finset ℕ := {d, 2*d, (if N ≤ 2*d then 3*d/2 else 5*d/2),
     (if 3*d < N then 3*d else N)}
@@ -599,7 +616,7 @@ private theorem loss (C : Cover A N S M) (hd : d ∈ S)
     apply mem_union_right
     by_cases eq : f = N ∧ N ∣ A
     · obtain ⟨rfl,al⟩ := eq
-      have h : ¬ 3*d < f := fun e => hp (aligned_account C hd nine al hf e)
+      have h : ¬ 3*d < f := fun e => hp (aligned_account C hd (force e) al hf e)
       simp [K,h]
     obtain ⟨k,e,l,o⟩ := slot_pair C du hf (fun h v => eq ⟨h,v⟩) hp
     have fu := (C.steps f hf).2
@@ -670,19 +687,21 @@ private theorem four_of_six {u : ℕ} (nd : ¬ d ∣ 2*f) (fp : 0 < f)
     simp only [mem_insert,mem_singleton] at hz
     rcases hz with rfl|rfl|rfl|rfl <;> exact ⟨by assumption,by omega,by omega⟩
 
+private def Budget (N d : ℕ) (S M : Finset ℕ) : Prop :=
+  M.card < S.card ∧ S.card ≤ 16 ∧ ∀ T B : Finset ℕ, T ⊆ outside M d →
+    (∀ g ∈ S, Accounts N d g T → g ∈ B ∨ g = 2*d) →
+    T.card.choose 2 ≤ B.card + 3
+
 /-- No second selected lattice can contain five outside marks. -/
-private theorem at_most_four (C : Cover A N S M) (hd : d ∈ S) (hf : f ∈ S)
-    (nine : (inside M d).card = 9) (six : (outside M d).card = 6) (q : S.card = 16)
+private theorem at_most_four (C : Cover A N S M) (hf : f ∈ S)
+    (six : (outside M d).card = 6) (q : Budget N d S M)
     (T : Finset ℕ) (sub : T ⊆ outside M d) (dv : ∀ z ∈ T, f ∣ z) : T.card ≤ 4 := by
   have lower := (span C hf).trans (Nat.mul_le_mul_right f
-    (Nat.succ_le_succ (no_ten C hf (by
-      have total : (inside M d).card + (outside M d).card = M.card :=
-        card_filter_add_card_filter_not (fun x => d ∣ x)
-      omega) (by omega))))
+    (Nat.succ_le_succ (no_ten C hf q.1 q.2.1)))
   have fp := (C.steps f hf).1
   let B := (range 6).image (fun i => f*(i+1)/2)
   have cap : B.card ≤ 6 := card_image_le.trans (card_range _).le
-  have count := loss C hd nine six q T B (by assumption) (by
+  have count := q.2.2 T B (by assumption) (by
     intro g hg acc
     obtain ⟨x,hx,y,hy,lt,_,gap⟩ := acc
     have gu := (C.steps g hg).2
@@ -702,8 +721,8 @@ private theorem at_most_four (C : Cover A N S M) (hd : d ∈ S) (hf : f ∈ S)
   rcases cases with e|e <;> rw [e,Nat.choose_two_right] at count <;> omega
 
 private theorem spread (C : Cover A N S M) (hd : d ∈ S) (hf : f ∈ S)
-    (nine : (inside M d).card = 9) (six : (outside M d).card = 6) (q : S.card = 16)
-    (nd : ¬ d ∣ 2*f) (small : 2*f < N) (du : 8*d < 3*N) :
+    (nine : (inside M d).card ≤ 9) (six : (outside M d).card = 6) (q : Budget N d S M)
+    (nd : ¬ d ∣ 2*f) (small : 2*f < N) (du : 8*d < 3*N ∨ 2*d < 3*f) :
     2*N ≤ 5*f ∧ ∃ T : Finset ℕ, T.card = 4 ∧ T ⊆ outside M d ∧
       (∀ z ∈ T, f ∣ z) ∧ ∀ x ∈ T, ∀ y ∈ T, y-x < 5*f ∨ 2*N < 5*f := by
   have fp := (C.steps f hf).1
@@ -722,7 +741,7 @@ private theorem spread (C : Cover A N S M) (hd : d ∈ S) (hf : f ∈ S)
   have force : ∀ z, f ∣ z → A < z → z < A+3*N → z ∉ T → d ∣ z := by
     intro z a b c e
     by_contra bad
-    have bound := at_most_four C hd hf nine six q (insert z T)
+    have bound := at_most_four C hf six q (insert z T)
       (insert_subset (mem_filter.mpr ⟨C.full f hf z b c a,bad⟩) sub) (by
         intro w hw
         rcases mem_insert.mp hw with rfl|h
@@ -735,7 +754,7 @@ private theorem spread (C : Cover A N S M) (hd : d ∈ S) (hf : f ∈ S)
   have front : d ∣ u := by
     obtain ⟨U,cu,su,pu⟩ := four_of_six nd fp C hf (Nat.dvd_add dv (dvd_refl f)) (by omega) (by omega)
     by_contra bad
-    have bound := at_most_four C hd hf nine six q (insert u U)
+    have bound := at_most_four C hf six q (insert u U)
       (insert_subset (mem_filter.mpr ⟨C.full f hf u lo (by omega) dv,bad⟩) su) (by
         intro w hw
         rcases mem_insert.mp hw with rfl|h
@@ -771,12 +790,9 @@ private theorem spread (C : Cover A N S M) (hd : d ∈ S) (hf : f ∈ S)
     omega
   obtain ⟨k,e⟩ := (Nat.dvd_add_iff_right front).mpr mid
   have bound := span C hd
-  rw [nine] at bound
+  have bound := bound.trans (Nat.mul_le_mul_right d (Nat.succ_le_succ nine))
   have fl := span C hf
-  have lim := no_ten C hf (by
-    have total : (inside M d).card + (outside M d).card = M.card :=
-      card_filter_add_card_filter_not (fun x => d ∣ x)
-    omega) (by omega)
+  have lim := no_ten C hf q.1 q.2.1
   have flow := fl.trans (Nat.mul_le_mul_right f (Nat.succ_le_succ lim))
   have kl : 2 < k := Nat.lt_of_mul_lt_mul_left (show d*2 < d*k by omega)
   have ku : k < 5 := Nat.lt_of_mul_lt_mul_left (show d*k < d*5 by omega)
@@ -793,14 +809,14 @@ private theorem spread (C : Cover A N S M) (hd : d ∈ S) (hf : f ∈ S)
   omega
 
 private theorem half_cut (C : Cover A N S M) (hd : d ∈ S) (hf : f ∈ S)
-    (nine : (inside M d).card = 9) (six : (outside M d).card = 6) (q : S.card = 16)
-    (small : 2*f < N) (du : 8*d < 3*N) : d ∣ 2*f := by
+    (nine : (inside M d).card ≤ 9) (six : (outside M d).card = 6) (q : Budget N d S M)
+    (small : 2*f < N) (du : 8*d < 3*N ∨ 2*d < 3*f) : d ∣ 2*f := by
   by_contra nd
   obtain ⟨lower,T,ct,sub,divs,sep⟩ := spread C hd hf nine six q nd small du
   have dp := (C.steps d hd).1
   have up := span C hd
-  rw [nine] at up
-  have count := loss C hd nine six q T {f,2*f} sub (by
+  have up := up.trans (Nat.mul_le_mul_right d (Nat.succ_le_succ nine))
+  have count := q.2.2 T {f,2*f} sub (by
     intro g hg acc
     obtain ⟨x,hx,y,hy,lt,_,gap⟩ := acc
     have gu := (C.steps g hg).2
@@ -818,8 +834,12 @@ private theorem half_cut (C : Cover A N S M) (hd : d ∈ S) (hf : f ∈ S)
     · omega
     · have dv : d ∣ 2*g := by omega
       obtain ⟨j,ej⟩ := dv
-      have jl : 3 < j := Nat.lt_of_mul_lt_mul_left (show d*3 < d*j by omega)
+      have jl : 2 < j := Nat.lt_of_mul_lt_mul_left (show d*2 < d*j by omega)
       have ju : j < 5 := Nat.lt_of_mul_lt_mul_left (show d*j < d*5 by omega)
+      have ne : j ≠ 3 := by
+        intro h
+        rw [h] at ej
+        exact nd (by rw [show f = d by omega]; exact dvd_mul_left _ _)
       rw [show j = 4 by omega] at ej
       omega
     · omega)
@@ -827,11 +847,11 @@ private theorem half_cut (C : Cover A N S M) (hd : d ∈ S) (hf : f ∈ S)
   omega
 
 private theorem anchor_width (W : Window x N S M) (hd : d ∈ S)
-    (nine : (inside M d).card = 9) (l : (A : ℝ) ≤ x) (r : x < (A : ℝ)+1) :
-    8*d < 3*N := by
+    {k : ℕ} (nine : k < (inside M d).card) (l : (A : ℝ) ≤ x) (r : x < (A : ℝ)+1) :
+    k*d < 3*N := by
   have dp := (W.steps d hd).1
   by_contra bad
-  have bounds : ∀ m ∈ inside M d, A/d < m/d ∧ m/d ≤ A/d+8 ∧ d*(m/d) = m := by
+  have bounds : ∀ m ∈ inside M d, A/d < m/d ∧ m/d ≤ A/d+k ∧ d*(m/d) = m := by
     intro m hm
     obtain ⟨mark,dv⟩ := mem_filter.mp hm
     obtain ⟨a,b,_⟩ := (W.marks m).mp mark
@@ -847,9 +867,9 @@ private theorem anchor_width (W : Window x N S M) (hd : d ∈ S)
     refine ⟨Nat.lt_of_mul_lt_mul_left (show d*(A/d) < d*(m/d) by omega),?_,e⟩
     apply Nat.le_of_lt_succ
     apply Nat.lt_of_mul_lt_mul_left (a := d)
-    rw [Nat.mul_succ,Nat.mul_add]
+    rw [Nat.mul_succ,Nat.mul_add,Nat.mul_comm d k]
     omega
-  have h : (inside M d).card ≤ (range 8).card := by
+  have h : (inside M d).card ≤ (range k).card := by
     apply card_le_card_of_injOn (fun m => m/d - (A/d+1))
     · intro m hm
       have := bounds m hm
@@ -859,37 +879,11 @@ private theorem anchor_width (W : Window x N S M) (hd : d ∈ S)
       have b := bounds j hj
       have eq : i/d = j/d := by dsimp at e; omega
       exact a.2.2.symm.trans ((congrArg (d * ·) eq).trans b.2.2)
-  rw [card_range,nine] at h
+  rw [card_range] at h
   omega
 
-/-- The only steps strictly below half scale are the anchor and possibly
-its three-halves multiple. This holds for every nine-hit anchor. -/
-theorem window_half_cut (W : Window x N S M) (hd : d ∈ S) (hf : f ∈ S)
-    (deficit : M.card < S.card) (small : S.card ≤ 16)
-    (nine : (inside M d).card = 9) (short : 2*f < N) :
-    f = d ∨ 2*f = 3*d := by
-  obtain ⟨_,six,q⟩ := window_boundary W hd deficit small nine.ge
-  obtain ⟨m,hm⟩ := card_pos.mp (show 0 < (inside M d).card by omega)
-  have ex : ∃ n : ℕ, x < n := ⟨m, ((W.marks m).mp (mem_filter.mp hm).1).1⟩
-  have h := Nat.find_spec ex
-  have hx := W.left
-  have pos : Nat.find ex ≠ 0 := by
-    intro e
-    rw [e, Nat.cast_zero] at h
-    linarith
-  let a := Nat.find ex - 1
-  have eq : Nat.find ex = a + 1 := by unfold a; omega
-  have lower : (a : ℝ) ≤ x := le_of_not_gt (Nat.find_min ex (show a < Nat.find ex by omega))
-  rw [eq, Nat.cast_add, Nat.cast_one] at h
-  have C := core W (A := a) (by linarith) h
-  have du := anchor_width W hd nine lower h
-  obtain ⟨k,e⟩ := half_cut C hd hf nine six q short du
-  have up := span C hd
-  rw [nine] at up
-  have low := (span C hf).trans (Nat.mul_le_mul_right _ (Nat.succ_le_succ (no_ten C hf deficit small)))
-  have kl : 1 < k := Nat.lt_of_mul_lt_mul_left (show d*1 < d*k by omega)
-  have ku : k < 4 := Nat.lt_of_mul_lt_mul_left (show d*k < d*4 by omega)
-  rcases (show k = 2 ∨ k = 3 by omega) with rfl|rfl <;> omega
+/-! ## Two colors of outside pairs -/
+
 private theorem consecutive {u : ℕ} (dv : f ∣ u) (h : d ∣ 2*f) :
     d ∣ u ∨ d ∣ u+f := by
   obtain ⟨k,rfl⟩ := dv
@@ -945,7 +939,10 @@ private theorem edge_exists (C : Cover A N S M) (hd : d ∈ S)
   rcases gap with ⟨e,nd,_⟩|⟨e,mid,dbl⟩
   · refine .inl ⟨a,b,rfl,lt,e,?_,fu,nd⟩
     by_contra small
-    have dv := half_cut C hd hf nine six q (by omega) du
+    have total : (inside M d).card + (outside M d).card = M.card :=
+      card_filter_add_card_filter_not (fun x => d ∣ x)
+    have room : Budget N d S M := ⟨by omega,q.le,loss C hd nine.le six q⟩
+    have dv := half_cut C hd hf nine.le six room (by omega) (.inl du)
     rcases consecutive fa dv with v|v
     · exact da v
     · exact db (by rwa [show b = a+f by omega])
@@ -1036,10 +1033,10 @@ private theorem blue_matching {g z : ℕ} {P Q T : Finset ℕ}
       omega
   omega
 
-private theorem colored_bound {T R : Finset ℕ} (six : T.card = 6)
+private theorem colored_bound {T R : Finset ℕ} (six : T.card ≤ 6) (pos : 0 < T.card)
     (sep : ∀ i ∈ T, ∀ j ∈ T, i < j+3*N) (up : 3*N ≤ 10*d)
     (assign : ∀ f ∈ R, ∃ P : Finset ℕ, P ⊆ T ∧ P.card = 2 ∧
-      (Red N d f P ∨ Blue N d f P)) : R.card ≤ 11 := by
+      (Red N d f P ∨ Blue N d f P)) : R.card ≤ (if T.card ≤ 5 then 8 else 11) := by
   classical
   have chooseP : ∀ f, ∃ P : Finset ℕ, f ∈ R → P ⊆ T ∧ P.card = 2 ∧
       (Red N d f P ∨ Blue N d f P) := by
@@ -1065,7 +1062,7 @@ private theorem colored_bound {T R : Finset ℕ} (six : T.card = 6)
     have w := spec f (mem_filter.mp hf).1
     exact ⟨w.1,w.2.1⟩
   rw [← card_filter_add_card_filter_not (s := R) (fun f => Red N d f (P f))]
-  apply six_graph T E L P six es ls
+  apply six_graph T E L P six pos es ls
   · intro f hf g hg eq
     obtain ⟨a,b,e,lt,sub,_⟩ := red f hf
     have r := red g hg
@@ -1125,12 +1122,13 @@ theorem window_no_nine (W : Window x N S M) (hd : d ∈ S)
   by_contra h
   obtain ⟨nine,six,q⟩ := window_boundary W hd deficit small (by omega)
   obtain ⟨a,C,l,r⟩ := window_setup W hd (by omega)
-  have du := anchor_width W hd nine l r
+  have du := anchor_width W hd (k := 8) (by omega) l r
   have up := span C hd
   rw [nine] at up
-  have cut := colored_bound six (separation W) (show 3*N ≤ 10*d by omega)
+  have cut := colored_bound six.le (by omega) (separation W) (show 3*N ≤ 10*d by omega)
     (R := S \ free N d) (fun f hf =>
       edge_exists C hd nine six q du (mem_sdiff.mp hf).1 (mem_sdiff.mp hf).2)
+  rw [if_neg (by omega)] at cut
   have cap : (free N d).card ≤ 4 := by
     unfold free
     apply (card_insert_le _ _).trans
@@ -1147,10 +1145,337 @@ theorem window_no_nine (W : Window x N S M) (hd : d ∈ S)
   have := (card_le_card bound).trans (card_union_le _ _)
   omega
 
-end F3Book
+/-! ## Consequences for rows with at most eight hits -/
 
-#print axioms F3Book.window_no_nine
+/-- The same compression argument for any family of charged labels. -/
+private theorem local_loss {R T : Finset ℕ}
+    (charges : ∀ f ∈ R, Accounts N d f (outside M d) ∧ 0 < f)
+    (sub : T ⊆ outside M d) (B : Finset ℕ)
+    (localize : ∀ g ∈ R, Accounts N d g T → g ∈ B) :
+    R.card + T.card.choose 2 ≤ (outside M d).card.choose 2 + B.card := by
+  let U := (outside M d).powersetCard 2
+  let V := T.powersetCard 2
+  have union : R ⊆ (U \ V).image (decode N d) ∪ B := by
+    intro f hf
+    obtain ⟨⟨x,hx,y,hy,lt,dx,g⟩,fp⟩ := charges f hf
+    obtain ⟨pair,eq⟩ := decode_pair (N := N) (f := f) hx hy lt (by omega)
+    by_cases hv : ({x,y} : Finset ℕ) ∈ V
+    · have t := (mem_powersetCard.mp hv).1
+      exact mem_union_right _ (localize f hf ⟨x,t (by simp),y,t (by simp),lt,dx,g⟩)
+    exact mem_union_left _ (mem_image.mpr ⟨_,mem_sdiff.mpr ⟨pair,hv⟩,eq⟩)
+  have vu : V ⊆ U := by
+    intro p hp
+    obtain ⟨t,c⟩ := mem_powersetCard.mp hp
+    exact mem_powersetCard.mpr ⟨t.trans sub,c⟩
+  have diff := card_sdiff_add_card_eq_card vu
+  have vc : V.card = T.card.choose 2 := card_powersetCard _ _
+  have uc : U.card = (outside M d).card.choose 2 := card_powersetCard _ _
+  have count := (card_le_card union).trans ((card_union_le _ _).trans
+    (Nat.add_le_add card_image_le (Nat.le_refl _)))
+  omega
+
+private def reserve (N d : ℕ) : Finset ℕ :=
+  if N ≤ 2*d then {d,3*d/2,N}
+  else if 2*N < 5*d then {d,2*d,N}
+  else {d,2*d,5*d/2,N}
+
+private theorem available (C : Cover A N S M) (hd : d ∈ S)
+    (low : N ≤ 3*d) (hf : f ∈ S) (cost : f ∉ reserve N d) :
+    Accounts N d f (outside M d) ∧ f < N := by
+  obtain ⟨dp,ds⟩ := C.steps d hd
+  have fu := (C.steps f hf).2
+  have lt : f < N := by
+    unfold reserve at cost
+    split_ifs at cost <;> simp only [mem_insert,mem_singleton] at cost <;> omega
+  refine ⟨?_,lt⟩
+  by_contra bad
+  obtain ⟨k,e,l,o⟩ := slot_pair C ds hf (fun h => by omega) bad
+  have m := in_slots dp (by omega : 3*N ≤ 16*d) l (by omega) o
+  unfold slots at m
+  unfold reserve at cost
+  split at m
+  · rw [if_pos (by omega)] at cost
+    simp only [mem_insert,mem_singleton] at cost m
+    rcases m with rfl|rfl|rfl <;> omega
+  · rw [if_pos (by omega)] at m
+    simp only [mem_insert,mem_singleton] at m
+    rw [if_neg (by omega)] at cost
+    split at cost <;> simp only [mem_insert,mem_singleton] at cost <;>
+      rcases m with rfl|rfl|rfl|rfl <;> omega
+
+private theorem five_half {R : Finset ℕ} (C : Cover A N S M)
+    (charges : ∀ g ∈ R, Accounts N d g (outside M d) ∧ 0 < g)
+    (lt : ∀ g ∈ R, g < N) (many : 9 ≤ R.card) (five : (outside M d).card = 5)
+    (hf : f ∈ S) (low : N ≤ 3*f) (small : 2*f < N) : d ∣ 2*f := by
+  by_contra nd
+  have fp := (C.steps f hf).1
+  let u := f * (A/f + 1)
+  have lo : A < u := Nat.lt_mul_div_succ A fp
+  have up : u ≤ A+f := by
+    unfold u
+    rw [Nat.mul_add, Nat.mul_one]
+    have := Nat.mul_div_le A f
+    omega
+  have dv : f ∣ u := dvd_mul_right _ _
+  obtain ⟨T,ct,sub,prop⟩ := four_of_six nd fp C hf dv lo (by omega)
+  let B := (range 4).image (fun i => f*(i+2)/2)
+  have cap : B.card ≤ 4 := card_image_le.trans (card_range _).le
+  have loss' := local_loss charges sub B (by
+    intro g hg acc
+    obtain ⟨x,hx,y,hy,xy,_,gap⟩ := acc
+    have gu := lt g hg
+    have h := Nat.dvd_sub (prop y hy).1 (prop x hx).1
+    have fg : f ∣ 2*g := by
+      rcases gap with ⟨e,_⟩|⟨e,_⟩
+      · rw [e] at h; exact dvd_mul_of_dvd_right h _
+      · rwa [e] at h
+    obtain ⟨k,e⟩ := fg
+    have kl : 2 ≤ k := by
+      by_contra a
+      have b := Nat.mul_le_mul_left f (show k ≤ 1 by omega)
+      have yx := Nat.le_of_dvd (show 0 < y-x by omega) h
+      rcases gap with c|⟨eq,_,v|v⟩
+      · omega
+      · exact nd (dvd_mul_of_dvd_right (show d ∣ f by rwa [show f = 2*g by omega]) _)
+      · omega
+    have ku : k < 6 := Nat.lt_of_mul_lt_mul_left (show f*k < f*6 by omega)
+    exact mem_image.mpr ⟨k-2,mem_range.mpr (by omega),by rw [Nat.sub_add_cancel kl]; omega⟩)
+  rw [ct,five,Nat.choose_two_right,Nat.choose_two_right] at loss'
+  omega
+
+private theorem next_edge (hf : 2*f ≠ 5*d) (lo : N ≤ 3*f) (lt : f < N)
+    (low : N ≤ 3*d) (high : 5*d < 3*N)
+    (acc : Accounts N d f (outside M d)) (half : 2*f < N → d ∣ 2*f) :
+    ∃ P : Finset ℕ, P ⊆ outside M d ∧ P.card = 2 ∧ (Red N d f P ∨ Blue N d f P) := by
+  obtain ⟨a,ha,b,hb,ab,fa,gap⟩ := acc
+  have da := (mem_filter.mp ha).2
+  have db := (mem_filter.mp hb).2
+  refine ⟨{a,b},?_,card_pair ab.ne,?_⟩
+  · intro z hz
+    simp only [mem_insert,mem_singleton] at hz
+    rcases hz with rfl|rfl <;> assumption
+  rcases gap with ⟨e,nd,_⟩|⟨e,mid,dbl⟩
+  · refine .inl ⟨a,b,rfl,ab,e,?_,lt.le,nd⟩
+    by_contra small
+    rcases consecutive fa (half (by omega)) with v|v
+    · exact da v
+    · exact db (by rwa [show b = a+f by omega])
+  refine .inr ⟨a,b,rfl,ab,e,mid,lt.le,?_⟩
+  by_cases dv : d ∣ 2*f
+  · left
+    obtain ⟨k,ek⟩ := dv
+    have kl : 1 < k := Nat.lt_of_mul_lt_mul_left (show d*1 < d*k by omega)
+    have ku : k < 6 := Nat.lt_of_mul_lt_mul_left (show d*k < d*6 by omega)
+    have cases : k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 := by omega
+    have notDiv : ¬ d ∣ f := fun h => da ((Nat.dvd_add_iff_left h).mpr mid)
+    have ne : f ≠ d := fun h => notDiv (by rw [h])
+    have ne' : f ≠ 2*d := fun h => notDiv (by rw [h]; exact dvd_mul_left _ _)
+    rcases cases with rfl|rfl|rfl|rfl <;> omega
+  · exact .inr ⟨dbl.resolve_left dv,dv⟩
+
+/-- For a nonempty mark union, each selected step is at least one third of N. -/
+theorem window_third (W : Window x N S M) (hd : d ∈ S)
+    (deficit : M.card < S.card) (small : S.card ≤ 16) (hasMark : M.Nonempty) :
+    N ≤ 3*d := by
+  obtain ⟨m,hm⟩ := hasMark
+  obtain ⟨f,hf,dv⟩ := ((W.marks m).mp hm).2.2
+  obtain ⟨a,C,_,_⟩ := window_setup W hf
+    (card_pos.mpr ⟨m,mem_filter.mpr ⟨hm,dv⟩⟩)
+  have b := (span C hd).trans (Nat.mul_le_mul_right d
+    (Nat.succ_le_succ (window_no_nine W hd deficit small)))
+  omega
+
+/-- In the all-short regime even six hits need six outside marks. -/
+theorem window_six_outside (W : Window x N S M) (hd : d ∈ S)
+    (deficit : M.card < S.card) (small : S.card ≤ 16) (heavy : 6 ≤ (inside M d).card) :
+    6 ≤ (outside M d).card := by
+  by_contra bad
+  obtain ⟨a,C,l,r⟩ := window_setup W hd (by omega)
+  have high := anchor_width W hd (k := 5) (by omega) l r
+  have total : (inside M d).card + (outside M d).card = M.card :=
+    card_filter_add_card_filter_not (fun z => d ∣ z)
+  have low : ∀ g ∈ S, N ≤ 3*g :=
+    fun _ h => window_third W h deficit small (card_pos.mp (by omega))
+  have dl := low d hd
+  let R := S \ reserve N d
+  have bounds : R.card + (reserve N d).card ≥ S.card := by
+    have cover : S ⊆ R ∪ reserve N d := by
+      intro g hg
+      by_cases m : g ∈ reserve N d
+      · exact mem_union_right _ m
+      · exact mem_union_left _ (mem_sdiff.mpr ⟨hg,m⟩)
+    exact (card_le_card cover).trans (card_union_le _ _)
+  have cap : (reserve N d).card + 3 ≤ (inside M d).card := by
+    have span' := span C hd
+    unfold reserve
+    split_ifs
+    · have h := card_insert_le d ({3*d/2,N} : Finset ℕ)
+      have := card_insert_le (3*d/2) ({N} : Finset ℕ)
+      rw [card_singleton] at this
+      omega
+    · have h := card_insert_le d ({2*d,N} : Finset ℕ)
+      have := card_insert_le (2*d) ({N} : Finset ℕ)
+      rw [card_singleton] at this
+      omega
+    · have hits : 7 ≤ (inside M d).card := by
+        by_contra h
+        rw [show (inside M d).card = 6 by omega] at span'
+        omega
+      have h := card_insert_le d ({2*d,5*d/2,N} : Finset ℕ)
+      have h' := card_insert_le (2*d) ({5*d/2,N} : Finset ℕ)
+      have := card_insert_le (5*d/2) ({N} : Finset ℕ)
+      rw [card_singleton] at this
+      omega
+  have acc : ∀ f ∈ R, Accounts N d f (outside M d) ∧ f < N :=
+    fun _ hf => available C hd dl (mem_sdiff.mp hf).1 (mem_sdiff.mp hf).2
+  have charges : ∀ f ∈ R, Accounts N d f (outside M d) ∧ 0 < f :=
+    fun f hf => ⟨(acc f hf).1,(C.steps f (mem_sdiff.mp hf).1).1⟩
+  have sub : R ⊆ paid N d M := fun f hf => (charges f hf).1.paid_row (charges f hf).2
+  have paidCap := (card_le_card sub).trans (show (paid N d M).card ≤
+    (outside M d).card.choose 2 from card_image_le.trans (card_powersetCard _ _).le)
+  have five : (outside M d).card = 5 := by
+    by_contra h
+    have cases : (outside M d).card = 0 ∨ (outside M d).card = 1 ∨
+        (outside M d).card = 2 ∨ (outside M d).card = 3 ∨ (outside M d).card = 4 := by omega
+    rcases cases with e|e|e|e|e <;> rw [e,Nat.choose_two_right] at paidCap <;> omega
+  have many : 9 ≤ R.card := by omega
+  have cut := colored_bound (show (outside M d).card ≤ 6 by omega)
+    (by omega) (separation W) (show 3*N ≤ 10*d by omega) (R := R) (by
+      intro f hf
+      have sf := (mem_sdiff.mp hf).1
+      have neq : 2*f ≠ 5*d := by
+        have h := (mem_sdiff.mp hf).2
+        have lt := (acc f hf).2
+        unfold reserve at h
+        split_ifs at h <;> simp only [mem_insert,mem_singleton] at h <;> omega
+      exact next_edge neq (low f sf) (acc f hf).2 dl high (acc f hf).1
+        (five_half C charges (fun g h => (acc g h).2) many five sf (low f sf)))
+  rw [if_pos (by omega)] at cut
+  omega
+
+/-- At half-multiple slot five, integrality matters. -/
+private def allowed (N d g : ℕ) : Prop :=
+  g ≠ d ∧ g ≠ 2*d ∧ 2*g ≠ 5*d ∧ g ≠ N
+
+private theorem residual_bound (W : Window x N S M) (hd : d ∈ S)
+    (deficit : M.card < S.card) (small : S.card ≤ 16)
+    (heavy : 7 ≤ (inside M d).card) (six : (outside M d).card = 6)
+    (R : Finset ℕ) (sub : R ⊆ S) (ok : ∀ g ∈ R, allowed N d g) : R.card ≤ 11 := by
+  by_contra many
+  obtain ⟨a,C,l,r⟩ := window_setup W hd (by omega)
+  have high := anchor_width W hd (k := 6) (by omega) l r
+  have total : (inside M d).card + (outside M d).card = M.card :=
+    card_filter_add_card_filter_not (fun z => d ∣ z)
+  have low : ∀ g ∈ S, N ≤ 3*g :=
+    fun _ k => window_third W k deficit small (card_pos.mp (by omega))
+  have dl := low d hd
+  have nine := window_no_ten W hd deficit small
+  have charges : ∀ g ∈ R, Accounts N d g (outside M d) ∧ 0 < g := by
+    intro g hg
+    obtain ⟨gp,gu⟩ := C.steps g (sub hg)
+    obtain ⟨e1,e2,e5,en⟩ := ok g hg
+    refine ⟨?_,gp⟩
+    by_contra miss
+    obtain ⟨k,e,kl,o⟩ := slot_pair C (C.steps d hd).2 (sub hg) (fun h => (en h).elim) miss
+    have ku : k < 6 := Nat.lt_of_mul_lt_mul_left (show d*k < d*6 by omega)
+    have cases : k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 := by omega
+    rcases cases with rfl|rfl|rfl|rfl <;> omega
+  have room : Budget N d S M := by
+    refine ⟨deficit,small,?_⟩
+    intro T B ts h
+    have b := local_loss charges ts B (fun g hg acc =>
+      (h g (sub hg) acc).resolve_right (ok g hg).2.1)
+    rw [six, show Nat.choose 6 2 = 15 by decide] at b
+    omega
+  have cut := colored_bound six.le (by omega) (separation W)
+    (show 3*N ≤ 10*d by omega) (R := R) (by
+      intro f hf
+      have sf := sub hf
+      have fl := low f sf
+      obtain ⟨_,_,ne,fn'⟩ := ok f hf
+      exact next_edge ne fl (lt_of_le_of_ne (C.steps f sf).2 fn') dl (by omega) (charges f hf).1
+        (fun s => half_cut C hd sf nine six room s (.inr (by omega))))
+  rw [if_neg (by omega)] at cut
+  omega
+
+/-- Seven or eight hits on six outside marks at fifteen or more labels
+require all four exceptional steps, including the exact half multiple. -/
+theorem window_six_slots (W : Window x N S M) (hd : d ∈ S)
+    (deficit : M.card < S.card) (small : S.card ≤ 16) (large : 15 ≤ S.card)
+    (heavy : 7 ≤ (inside M d).card) (six : (outside M d).card = 6) :
+    S.card = 15 ∧ 2*d ∈ S ∧ N ∈ S ∧ ∃ g ∈ S, 2*g = 5*d ∧ g < N := by
+  classical
+  let R := S.filter (allowed N d)
+  let K := S.filter (fun f => ¬ allowed N d f)
+  have cap := residual_bound W hd deficit small heavy six R (filter_subset _ _)
+    (fun _ hf => (mem_filter.mp hf).2)
+  have total : R.card + K.card = S.card := card_filter_add_card_filter_not _
+  let F : Finset ℕ := {d,2*d,N,5*d/2}
+  have cover : K ⊆ F := by
+    intro f hf
+    have h := (mem_filter.mp hf).2
+    unfold allowed at h
+    simp only [F,mem_insert,mem_singleton]
+    omega
+  have sz := card_le_card cover
+  have a := card_insert_le d ({2*d,N,5*d/2} : Finset ℕ)
+  have b := card_insert_le (2*d) ({N,5*d/2} : Finset ℕ)
+  have c := card_insert_le N ({5*d/2} : Finset ℕ)
+  rw [card_singleton] at c
+  unfold F at sz
+  have eq : K = F := eq_of_subset_of_card_le cover (by unfold F; omega)
+  have all : F ⊆ S := eq ▸ (show K ⊆ S from filter_subset _ _)
+  have choose : ∃ g ∈ S, 2*g = 5*d ∧ g < N := by
+    by_contra no
+    have sub : K ⊆ ({d,2*d,N} : Finset ℕ) := by
+      intro g hg
+      obtain ⟨sg,ng⟩ := mem_filter.mp hg
+      have gu := (W.steps g sg).2
+      have ne : ¬ (2*g = 5*d ∧ g < N) := fun h => no ⟨g,sg,h⟩
+      simp only [mem_insert,mem_singleton]
+      unfold allowed at ng
+      omega
+    have u := card_le_card sub
+    have v := card_insert_le d ({2*d,N} : Finset ℕ)
+    have w := card_insert_le (2*d) ({N} : Finset ℕ)
+    rw [card_singleton] at w
+    omega
+  exact ⟨by omega,all (by simp [F]),all (by simp [F]),choose⟩
+
+theorem window_sixteen_outside (W : Window x N S M) (hd : d ∈ S)
+    (deficit : M.card < S.card) (q : S.card = 16) (heavy : 7 ≤ (inside M d).card) :
+    7 ≤ (outside M d).card := by
+  have prev := window_six_outside W hd deficit q.le (by omega)
+  by_contra h
+  have := (window_six_slots W hd deficit q.le (by omega) heavy (by omega)).1
+  omega
+
+/-- The complete size-dependent reduction to short rows. -/
+theorem window_row_bounds (W : Window x N S M) (hd : d ∈ S)
+    (deficit : M.card < S.card) (small : S.card ≤ 16) :
+    (inside M d).card ≤ 8 ∧
+    (S.card ≤ 14 → (inside M d).card ≤ 7) ∧
+    (S.card ≤ 13 → (inside M d).card ≤ 6) ∧
+    (S.card ≤ 12 → (inside M d).card ≤ 5) ∧
+    ((inside M d).card = 8 → M.card + 1 = S.card) := by
+  have bound := window_no_nine W hd deficit small
+  have total : (inside M d).card + (outside M d).card = M.card :=
+    card_filter_add_card_filter_not (fun z => d ∣ z)
+  by_cases h : 6 ≤ (inside M d).card
+  · have six := window_six_outside W hd deficit small h
+    have seven : S.card = 16 → 7 ≤ (inside M d).card → 7 ≤ (outside M d).card :=
+      fun q => window_sixteen_outside W hd deficit q
+    omega
+  · omega
+
+end F3Book
 
 #print axioms F3Book.window_no_ten
 #print axioms F3Book.window_boundary
 #print axioms F3Book.window_fifteen
+#print axioms F3Book.window_no_nine
+#print axioms F3Book.window_third
+#print axioms F3Book.window_six_outside
+#print axioms F3Book.window_six_slots
+#print axioms F3Book.window_sixteen_outside
+#print axioms F3Book.window_row_bounds
