@@ -765,4 +765,286 @@ theorem spare_no_five {L T N O U : Int} (B : Box a b c d f e)
       omega
 
 #print axioms spare_no_five
+
+set_option maxHeartbeats 4000000
+
+/-- Drop the largest gap and its forbidden neighbor. -/
+private def Clip (k : Prop) (a b c d f e : Int) (p : Cell) :=
+  Row a b c p.1 ∧ Row d f e p.2 ∧
+    (p.1 = 0 → p.2 ≤ f) ∧ (k → p.1 = 0 → p.2 ≤ d) ∧ (¬k → p.1 = a → p.2 ≤ f)
+
+private theorem card_sub {α : Type} [DecidableEq α] {l₁ l₂ : List α}
+    (nd : l₁.Nodup) (h : l₁ ⊆ l₂) : l₁.length ≤ l₂.length :=
+  counting id l₁ l₂ nd (fun _ hx => h hx) (fun _ _ _ _ eq => eq)
+
+/-- Extract the three effective holes by complement in the rectangle. -/
+private theorem clipped_holes (k : Prop) [Decidable k] (B : Box a b c d f e) (xs : List Cell) (nh : xs.Nodup)
+    (len : xs.length = 11) (inside : ∀ x ∈ xs, Clip k a b c d f e x) :
+    ∃ u v w : Cell, Clip k a b c d f e u ∧ Clip k a b c d f e v ∧ Clip k a b c d f e w ∧
+      u ≠ v ∧ u ≠ w ∧ v ≠ w ∧ u ∉ xs ∧ v ∉ xs ∧ w ∉ xs ∧
+      ∀ x, Clip k a b c d f e x → x ∈ xs ∨ x = u ∨ x = v ∨ x = w := by
+  let grid : List Cell := [(0,0),(0,d),(a,0),(a,d),(a,f),(if k then (a,e) else (0,f)),
+    (b,0),(b,d),(b,f),(b,e),(c,0),(c,d),(c,f),(c,e)]
+  have hl := B.left
+  have hr := B.right
+  have eq (p : Cell) : p ∈ grid ↔ Clip k a b c d f e p := by
+    obtain ⟨x,y⟩ := p
+    by_cases h : k
+    all_goals
+      simp only [grid,List.mem_cons,List.not_mem_nil,or_false,Clip,Row,h,↓reduceIte,Prod.mk.injEq]
+      constructor
+      · intro z
+        rcases z with z|z|z|z|z|z|z|z|z|z|z|z|z|z <;> grind
+      · rintro ⟨hx,hy,h1⟩
+        rcases hx with l|l|l|l <;> rcases hy with r|r|r|r <;> grind
+  have ng : grid.Nodup := by
+    by_cases h : k <;> simp [grid,h] <;> grind
+  have size : grid.length = 14 := rfl
+  have add (l : List Cell) (h : l.length < 14) :
+      ∃ x, Clip k a b c d f e x ∧ x ∉ l := by
+    apply Classical.byContradiction
+    intro h0
+    have h1 := card_sub ng (l₂ := l) (by
+      intro x hx
+      exact Classical.byContradiction (fun hn => h0 ⟨x,(eq x).mp hx,hn⟩))
+    omega
+  obtain ⟨u,hu,nu⟩ := add xs (by omega)
+  obtain ⟨v,hv,nv⟩ := add (u::xs) (by simp [len])
+  obtain ⟨w,hw,nw⟩ := add (v::u::xs) (by simp [len])
+  have n3 : (w::v::u::xs).Nodup :=
+    List.nodup_cons.mpr ⟨nw,List.nodup_cons.mpr ⟨nv,List.nodup_cons.mpr ⟨nu,nh⟩⟩⟩
+  simp only [List.mem_cons,not_or] at nv nw
+  refine ⟨u,v,w,hu,hv,hw,Ne.symm nv.1,Ne.symm nw.2.1,Ne.symm nw.1,nu,nv.2,nw.2.2,?_⟩
+  intro x hx
+  by_cases h : x ∈ w::v::u::xs
+  · simp only [List.mem_cons] at h
+    grind
+  · have n4 := List.nodup_cons.mpr (And.intro h n3)
+    have bad := card_sub n4 (l₂ := grid) (by
+      intro p hp
+      apply (eq p).mpr
+      simp only [List.mem_cons] at hp
+      rcases hp with rfl|rfl|rfl|rfl|h' <;> first | assumption | exact inside _ h')
+    simp [size,len] at bad
+
+private theorem rich_six (xs : List Cell) (ys : List Int) (nd : xs.Nodup)
+    (nx : xs.length = 11) (ny : ys.length ≤ 6)
+    (cov : ∀ x ∈ xs, total x ∈ ys) : ∀ i j k l : Cell, ∃ x y, x ∈ xs ∧ y ∈ xs ∧ x ≠ y ∧ total x = total y ∧
+      x ≠ i ∧ x ≠ j ∧ x ≠ k ∧ x ≠ l ∧ y ≠ i ∧ y ≠ j ∧ y ≠ k ∧ y ≠ l := by
+  intro i j k l
+  let f := fun x : Cell => if x = i ∨ x = j ∨ x = k ∨ x = l then
+    (Sum.inl x : Sum Cell Int) else Sum.inr (total x)
+  let zs : List (Sum Cell Int) := .inl i :: .inl j :: .inl k :: .inl l :: ys.map Sum.inr
+  apply Classical.byContradiction
+  intro h
+  have hsub : ∀ x ∈ xs, f x ∈ zs := by
+    intro x hx
+    simp only [f]
+    split
+    · rename_i he
+      rcases he with rfl|rfl|rfl|rfl <;> simp [zs]
+    · simp [zs,cov x hx]
+  have hinj : ∀ x ∈ xs, ∀ y ∈ xs, f x = f y → x = y := by
+    intro x hx y hy he
+    unfold f at he
+    split at he <;> split at he <;> simp at he
+    · exact he
+    · rename_i h1 h2
+      by_cases hh : x = y
+      · exact hh
+      · exact False.elim (h ⟨x,y,hx,hy,hh,he,by simp only [not_or] at h1 h2; exact ⟨h1.1,h1.2.1,h1.2.2.1,h1.2.2.2,h2⟩⟩)
+  have := counting f xs zs nd hsub hinj
+  simp [zs] at this
+  omega
+
+
+private theorem cross_clip {k : Prop} (B : Box a b c d f e) {x y : Cell}
+    (hx : Clip k a b c d f e x) (hy : Clip k a b c d f e y)
+    (eq : total x = total y) : Clip k a b c d f e (mix x y) := by
+  have l := B.left
+  have h := hy.1
+  unfold Row at h
+  unfold total at eq
+  refine ⟨hx.1,hy.2.1,?_,?_,?_⟩
+  · change x.1 = 0 → y.2 ≤ f
+    have := hx.2.2.1
+    omega
+  · intro hk
+    change x.1 = 0 → y.2 ≤ d
+    have := hx.2.2.2.1 hk
+    omega
+  · intro hk
+    change x.1 = a → y.2 ≤ f
+    have := hx.2.2.2.2 hk
+    have h0 := hy.2.2.1
+    omega
+
+private theorem isolated {k : Prop} (B : Box a b c d f e) (xs : List Cell) (ys : List Int)
+    (nd : xs.Nodup) (nx : xs.length = 11) (ny : ys.length ≤ 6)
+    (I : ∀ x ∈ xs, Clip k a b c d f e x) (U : UniqueGap (· ∈ xs))
+    (cov : ∀ x ∈ xs, total x ∈ ys) (u v w : Cell)
+    (rem : ∀ x, Clip k a b c d f e x → x ∈ xs ∨ x = u ∨ x = v ∨ x = w)
+    (gu : gap u ≠ gap w) (gv : gap v ≠ gap w) : False := by
+  obtain ⟨i,hi,_⟩ := mate U u
+  obtain ⟨j,hj,_⟩ := mate U v
+  obtain ⟨l,hl,_⟩ := mate U w
+  obtain ⟨x,y,hx,hy,n,eq,x1,x2,x3,x4,y1,y2,y3,y4⟩ :=
+    rich_six xs ys nd nx ny cov (mix u v) (mix u i) (mix v j) (mix w l)
+  have g : gap (mix x y) = gap (mix y x) := by
+    simp only [gap,mix,total] at eq ⊢
+    omega
+  have ne : mix x y ≠ mix y x := by
+    simp only [mix,ne_eq,Prod.ext_iff] at n ⊢
+    grind
+  have ab := rem _ (cross_clip B (I x hx) (I y hy) eq)
+  have ba := rem _ (cross_clip B (I y hy) (I x hx) eq.symm)
+  have fwd : mix (mix x y) (mix y x) = x := rfl
+  have rev : mix (mix y x) (mix x y) = y := rfl
+  have un := U (mix x y) (mix y x)
+  have hi1 := hi (mix x y)
+  have hi2 := hi (mix y x)
+  have hj1 := hj (mix x y)
+  have hj2 := hj (mix y x)
+  have hl1 := hl (mix x y)
+  have hl2 := hl (mix y x)
+  rcases ab with h|h|h|h <;> rcases ba with z|z|z|z <;> grind
+
+
+private theorem tied_box {k : Prop} (B : Box a b c d f e) {x y : Cell}
+    (hx : Clip k a b c d f e x) (hy : Clip k a b c d f e y)
+    (ne : x ≠ y) (eq : gap x = gap y) : InBox a b c d f e x := by
+  have l := B.left
+  have r := B.right
+  refine ⟨hx.1,hx.2.1,?_⟩
+  have h := hy.1
+  have j := hy.2.1
+  simp only [Row,ne_eq,Prod.ext_iff,gap] at h j ne eq ⊢
+  omega
+
+private theorem lower_seven {k : Prop} (B : Box a b c a b c)
+    (xs : List Cell) (ys : List Int) (ny : ys.length ≤ 6)
+    (I : ∀ x ∈ xs, Clip k a b c a b c x) (U : UniqueGap (· ∈ xs))
+    (cov : ∀ x ∈ xs, total x ∈ ys) (t : Cell) (pt : t ∈ xs)
+    (rem : ∀ x, Clip k a b c a b c x → x ∈ xs ∨ gap x = gap t) : False := by
+  have l := B.left
+  have zero : gap t = 0 := by
+    have h := rem (0,0) (by simp [Clip,Row] <;> omega)
+    have j := rem (a,a) (by simp [Clip,Row] <;> omega)
+    have n := U (0,0) (a,a)
+    simp only [gap,Prod.mk.injEq] at h j n
+    grind
+  let low : List Cell := [(a,0),(b,0),(b,a),(c,0),(c,a),(c,b)]
+  have neg (x : Cell) (hx : x ∈ low) : Clip k a b c a b c x ∧ gap x < 0 := by
+    simp only [low,List.mem_cons,List.not_mem_nil,or_false] at hx
+    rcases hx with rfl|rfl|rfl|rfl|rfl|rfl <;> simp [Clip,Row,gap] <;> grind
+  have nd : (t::low).Nodup := by
+    apply List.nodup_cons.mpr
+    refine ⟨fun h => ?_,?_⟩
+    · have := (neg t h).2
+      omega
+    · simp [low] <;> grind
+  have occ (x : Cell) (hx : x ∈ t::low) : x ∈ xs ∧ gap x ≤ 0 := by
+    rcases List.mem_cons.mp hx with rfl|h
+    · exact ⟨pt,by omega⟩
+    obtain ⟨hh,n⟩ := neg x h
+    exact ⟨(rem _ hh).resolve_right (by omega),by omega⟩
+  have cnt := counting total (t::low) ys nd (fun x hx => cov x (occ x hx).1) (by
+    intro x hx y hy eq
+    obtain ⟨px,gx⟩ := occ x hx
+    obtain ⟨py,gy⟩ := occ y hy
+    have h := rem _ (cross_clip B (I x px) (I y py) eq)
+    have j := rem _ (cross_clip B (I y py) (I x px) eq.symm)
+    have ge : gap (mix x y) = gap (mix y x) := by
+      simp only [gap,mix,total] at eq ⊢
+      omega
+    by_cases z : gap (mix x y) = gap t
+    · apply U _ _ px py
+      simp only [gap,mix,total] at eq gx gy z zero ⊢
+      omega
+    · have he := U _ _ (h.resolve_right z) (j.resolve_right (by grind)) ge
+      simp only [mix,Prod.ext_iff] at he ⊢
+      grind)
+  simp [low] at cnt
+  omega
+
+
+/-- With only six sums, *each* neighbor must meet the gap cap.
+Otherwise three effective holes must share one gap, forcing a translated
+square. Its six lower cells and its occupied diagonal give seven sums. -/
+theorem six_neighbors {D : Int} (B : Box a b c d f e) (xs : List Cell) (ys : List Int)
+    (nd : xs.Nodup) (nx : xs.length = 11) (ny : ys.length ≤ 6)
+    (I : InPools a b c d f e (· ∈ xs)) (U : UniqueGap (· ∈ xs))
+    (cov : ∀ x ∈ xs, total x ∈ ys) (steps : ∀ x ∈ xs, gap x ≤ D) :
+    f ≤ D ∧ e-a ≤ D := by
+  apply Classical.byContradiction
+  intro bad
+  have all (x : Cell) (hx : x ∈ xs) : Clip (D < f) a b c d f e x := by
+    have r := B.right
+    obtain ⟨i,j⟩ := I x hx
+    refine ⟨i,j,?_⟩
+    have s := steps x hx
+    unfold gap at s
+    unfold Row at j
+    omega
+  obtain ⟨u,v,w,hu,hv,hw,uv,uw,vw,nu,nv,nw,rem⟩ :=
+    clipped_holes (D < f) B xs nd nx all
+  have iso := isolated B xs ys nd nx ny all U cov
+  have i := iso u v w rem
+  have j := iso u w v (by intro x hx; have := rem x hx; grind)
+  have l := iso v w u (by intro x hx; have := rem x hx; grind)
+  have gu : gap u = gap v := by grind
+  have gw : gap u = gap w := by grind
+  have same (x : Cell) (hx : Clip (D < f) a b c d f e x) : x ∈ xs ∨ gap x = gap u := by
+    have := rem x hx
+    grind
+  have fourth : ∃ t ∈ xs, gap t = gap u := by
+    apply Classical.byContradiction
+    intro no
+    obtain ⟨x,y,hx,hy,n,eq,x1,x2,x3,y1,y2,y3⟩ :=
+      rich_of_packet xs ys nd nx (by omega) cov (mix u v) (mix u w) (mix v w)
+    have g : gap (mix x y) = gap (mix y x) := by
+      simp only [gap,mix,total] at eq ⊢
+      omega
+    have ne : mix x y ≠ mix y x := by
+      simp only [mix,ne_eq,Prod.ext_iff] at n ⊢
+      grind
+    have ab := rem _ (cross_clip B (all x hx) (all y hy) eq)
+    have ba := rem _ (cross_clip B (all y hy) (all x hx) eq.symm)
+    have fwd : mix (mix x y) (mix y x) = x := rfl
+    have rev : mix (mix y x) (mix x y) = y := rfl
+    have un := U (mix x y) (mix y x)
+    have ex (p : Cell) (hp : p ∈ xs) (he : gap p = gap u) := no ⟨p,hp,he⟩
+    have ex1 := ex (mix x y)
+    have ex2 := ex (mix y x)
+    rcases ab with h|h|h|h <;> rcases ba with z|z|z|z <;> grind
+  obtain ⟨t,pt,gt⟩ := fourth
+  have ut : u ≠ t := by grind
+  have bu := tied_box B hu hv uv gu
+  have bv := tied_box B hv hu (Ne.symm uv) gu.symm
+  have bw := tied_box B hw hu (Ne.symm uw) gw.symm
+  have bt := tied_box B (all t pt) hu (Ne.symm ut) gt
+  obtain ⟨r,s,q⟩ := four_translate (u:=u) (v:=v) (w:=w) (t:=t) B
+    (by intro x hx; rcases hx with rfl|rfl|rfl|rfl <;> assumption)
+    ⟨uv,uw,ut,vw,by grind,by grind⟩ ⟨gu,gw,gt.symm⟩
+  subst d f e
+  exact lower_seven B xs ys ny all U cov t pt (by intro x hx; rw [gt]; exact same x hx)
+
+theorem six_no_five {L T N O A : Int} (B : Box a b c d f e)
+    (W : Bands a b c d f e L T N) (xs : List Cell) (ys : List Int)
+    (nd : xs.Nodup) (nx : xs.length = 11) (ny : ys.length ≤ 6)
+    (I : InPools a b c d f e (· ∈ xs)) (U : UniqueGap (· ∈ xs))
+    (cov : ∀ x ∈ xs, total x ∈ ys) (steps : ∀ x ∈ xs, T+gap x ≤ 2*N)
+    (free : OneFree P c e T A)
+    (m : Fin 5 → Int) (inj : Function.Injective m)
+    (pos : ∀ i, 0 < m i)
+    (fits : ∀ i, Fits P a b c d f e L T N O (m i))
+    (twice : ∀ i, Twice L N O (m i)) : False := by
+  have h := six_neighbors (D:=2*N-T) B xs ys nd nx ny I U cov
+    (by intro x hx; have := steps x hx; omega)
+  have l := B.left
+  have r := B.right
+  exact spare_no_five B W free (by omega) m inj pos fits twice
+
+#print axioms six_neighbors
+#print axioms six_no_five
 end Erdos650.Book
