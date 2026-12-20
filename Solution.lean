@@ -166,7 +166,7 @@ theorem windowMatching_real_iff_reflected_events (A : Finset ℕ) (r w : ℕ)
   refine ⟨fun h x hx _ _ => h x hx, ?_⟩
   intro h x
   induction x using Nat.strong_induction_on with
-  | h x ih =>
+  | ind x ih =>
     intro hx
     obtain ⟨hlo, hhi⟩ := Finset.mem_Icc.mp hx
     by_cases he : x = 1 ∨ ∃ a ∈ A, a ∣ x

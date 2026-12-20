@@ -9,5 +9,10 @@
     "Erdos650.windowMatching_real_iff_event_starts",
     "Erdos650.windowMatching_real_iff_reflected_events",
     "Erdos650.f_eq_sSup_reflected_events"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
   ]
 }
