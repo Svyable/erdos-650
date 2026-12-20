@@ -1,0 +1,3 @@
+# Nine-hit slot budget
+
+The open interior does **not** automatically have at most five non-charge labels: the commensurate step `3d` can still occur for `N > 3d`, and there is room in the bound for one two-hit exception. The verified interior budget is six. The regular three-fixed ledger compensates: no free mark touches all three evenly spaced fixed marks, so the cross/inside bound is `6 + 3`, and `6 + 9 < 16`. At `N = 3d` the budget is five when the exception is absent, and four when additionally the `5:2` slot is absent. The construction and ledger are not yet composed into unconditional nine-hit window exclusion.
