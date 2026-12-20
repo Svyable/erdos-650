@@ -9,13 +9,18 @@ project:
     multiple of a label and have no earlier positive integer y with L dividing
     x+y+w. This gives an equivalent supremum formula for the width 2N
     function in Erdős problem 650. N remains universally quantified.
-  authors: ["Sven Hardy Benson", "The Formal Conjectures Authors"]
+  authors: ["Sven Hardy Benson"]
   responsible_maintainers: ["Sven Hardy Benson"]
   license: "Apache-2.0"
 classification:
   arxiv: ["math.CO", "math.NT"]
   msc2020: ["05C70", "11A05"]
 sources:
+  - title: "Finite-start lemmas for Erdős 650, Formal Conjectures PR 10636"
+    id: "https://github.com/google-deepmind/formal-conjectures/pull/10636"
+    type: "other"
+    relationship: "adapts"
+    note: "The integer, period, lcm, supremum and event statements and their proofs are extracted from this development. The reflected criterion and second supremum formula extend it."
   - title: "Erdős Problem #650"
     id: "https://www.erdosproblems.com/650"
     relationship: "background"
@@ -72,3 +77,4 @@ alignment:
     - source: "Reflected formula for f"
       lean: "Erdos650.f_eq_sSup_reflected_events"
       module: "Challenge"
+acknowledgements: "The Formal Conjectures Authors for the base development and the Mathlib community for the library."

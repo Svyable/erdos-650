@@ -37,3 +37,8 @@ jobs:
               assert m and set(map(str.strip, m[1].split(','))) <= allowed, (name, log)
           PY
           lake env lean Challenge.lean
+      - name: Build both modules and replay Solution with leanchecker
+        run: |
+          set -euo pipefail
+          lake build Challenge Solution
+          lake env leanchecker Solution

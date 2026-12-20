@@ -49,6 +49,7 @@ Do not merge its root tree into the research branch.
 ## Verification
 
 Run `lake exe cache get`, `lake env lean -DwarningAsError=true Solution.lean`
-and `lake env lean Challenge.lean`. The workflow audits all seven axiom reports.
+and `lake env lean Challenge.lean`. Then run `lake build Challenge Solution`
+and `lake env leanchecker Solution`. The workflow audits all seven axiom reports.
 Challenge contains statement placeholders by design. Solution imports only
 Mathlib. Comparator verification against comparator.json is a separate check.
