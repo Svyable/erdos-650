@@ -1047,4 +1047,136 @@ theorem six_no_five {L T N O A : Int} (B : Box a b c d f e)
 
 #print axioms six_neighbors
 #print axioms six_no_five
+
+/-- In alignment the spare is the upper seam. The strict top bound
+forces the last multiple to be the last mark. -/
+private theorem seam_last {L T N O m : Int} (B : Box a b c d f e)
+    (W : Bands a b c d f e L T N) (I : OneFree P c e T (L+2*N))
+    (top : T+f < 2*N) (hm : 0 < m)
+    (fit : Fits P a b c d f e L T N O m) (twice : Twice L N O m) :
+    m ∣ T+e+O ∧ -L ≤ m ∧ L+3*N-(T+e) ≤ m ∧ 2*m ≤ 2*(L+2*N)-T ∧
+    (m = e ∨ m = e-d ∨ m = e-f ∨ m = T+e-(L+2*N)) := by
+  have hl := B.left
+  have hr := B.right
+  obtain ⟨hL,hc,hT,he⟩ := W
+  have menu := (free_lengths B ⟨hL,hc,hT,he⟩ I hm fit twice).1 (by omega) (by omega)
+  obtain ⟨x,y,hx,xy,hy,dx,dy⟩ := twice
+  have sep := spacing dx dy xy
+  have xl : T ≤ 2*x := by
+    have := I _ ((fit x dx (by omega) (by omega)).2.1 hx (by omega))
+    omega
+  obtain ⟨u,ul,uu,du⟩ := next_multiple (L+1) O m hm
+  obtain ⟨v,vl,vu,dv⟩ := next_multiple (L+3*N-m) O m hm
+  have left := (fit u du (by omega) (by omega)).1 (by omega)
+  have right := (fit v dv (by omega) (by omega)).2.2 (by omega)
+  unfold Row at left right
+  have last : v = T+e := by
+    apply Classical.byContradiction
+    intro bad
+    have du' : m ∣ u+m+O := by
+      rw [show u+m+O = u+O+m by omega]
+      exact Int.dvd_add du (Int.dvd_refl m)
+    have xx := spacing du' dx (by omega)
+    have yy := spacing dy dv (by omega)
+    omega
+  rw [last] at dv
+  exact ⟨dv,by omega,by omega,by omega,by omega⟩
+
+private theorem seam_marks {L T N O m : Int} (B : Box a b c d f e)
+    (W : Bands a b c d f e L T N) (I : OneFree P c e T (L+2*N))
+    (top : T+f < 2*N) (align : c = L+N) (short : 4*e ≤ T)
+    (lo : e-f ≤ m) (hi : m ≤ e)
+    (fit : Fits P a b c d f e L T N O m) (twice : Twice L N O m) :
+    Row a b c (T+e-5*m) ∧ T+e-5*m < c ∧
+    (T+e-4*m ≤ c → Row a b c (T+e-4*m)) ∧
+    (c < T+e-4*m → T+e-(L+2*N) = 2*m) := by
+  have l := B.left
+  have r := B.right
+  obtain ⟨dv,h0,h1,_,_⟩ := seam_last B W I top (by omega) fit twice
+  obtain ⟨hL,hc,hT,he⟩ := W
+  have div (k : Int) : m ∣ T+e-k*m+O := by
+    rw [show T+e-k*m+O = T+e+O-k*m by omega]
+    exact Int.dvd_sub dv ⟨k,Int.mul_comm _ _⟩
+  have w := (fit _ (div 5) (by omega) (by omega)).1 (by omega)
+  have z := fit _ (div 4) (by omega) (by omega)
+  refine ⟨w,by omega,fun h => z.1 (by omega),?_⟩
+  intro late
+  have p := I _ (z.2.1 (by omega) (by omega))
+  have q := I _ ((fit _ (div 2) (by omega) (by omega)).2.1 (by omega) (by omega))
+  omega
+
+
+private theorem fill_four {m : Fin 4 → Int} (inj : Function.Injective m)
+    (r s t u : Int) (all : ∀ i, m i = r ∨ m i = s ∨ m i = t ∨ m i = u) :
+    ∃ i, m i = r := by
+  apply Classical.byContradiction
+  intro h
+  have bad := counting m [0,1,2,3] [s,t,u] (by decide)
+    (by
+      intro i _
+      have hh := (all i).resolve_left (fun hi => h ⟨i,hi⟩)
+      simpa only [List.mem_cons,List.not_mem_nil,or_false] using hh)
+    (fun _ _ _ _ h => inj h)
+  simp at bad
+
+private theorem four_order {p q r s : Int}
+    (hp : Row a b c p) (hq : Row a b c q) (hr : Row a b c r) (hs : Row a b c s)
+    (ord : 0 < a ∧ a < b ∧ b < c)
+    (pq : p < q) (qr : q < r) (rs : r < s) :
+    p = 0 ∧ q = a ∧ r = b ∧ s = c := by
+  unfold Row at *
+  omega
+
+theorem seam_no_four {L T N O : Int} (B : Box a b c d f e)
+    (W : Bands a b c d f e L T N) (I : OneFree P c e T (L+2*N))
+    (top : T+f < 2*N) (align : c = L+N)
+    (m : Fin 4 → Int) (inj : Function.Injective m)
+    (pos : ∀ i, 0 < m i)
+    (fits : ∀ i, Fits P a b c d f e L T N O (m i))
+    (twice : ∀ i, Twice L N O (m i)) : False := by
+  have l := B.left
+  have r := B.right
+  have ht := W.right
+  have he := W.rightEnd
+  have hl := W.left
+  have h := fun i : Fin 4 => seam_last B W I top (pos i) (fits i) (twice i)
+  have menu := fun i : Fin 4 => (h i).2.2.2.2
+  obtain ⟨i,hi⟩ := fill_four inj e (e-d) (e-f) (T+e-(L+2*N)) menu
+  obtain ⟨j,hj⟩ := fill_four inj (e-d) e (e-f) (T+e-(L+2*N))
+    (by intro z; have := menu z; grind)
+  obtain ⟨k,hk⟩ := fill_four inj (e-f) e (e-d) (T+e-(L+2*N))
+    (by intro z; have := menu z; grind)
+  obtain ⟨o,ho⟩ := fill_four inj (T+e-(L+2*N)) e (e-d) (e-f)
+    (by intro z; have := menu z; grind)
+  have short : 4*e ≤ T := by
+    have := (free_lengths B W I (pos i) (fits i) (twice i)).1 (by omega) (by omega)
+    omega
+  have limit := (h o).2.2.2.1
+  have left := (h k).2.1
+  have right := (h k).2.2.1
+  obtain ⟨w0,_,z0,_⟩ := seam_marks B W I top align short (by omega) (by omega) (fits i) (twice i)
+  obtain ⟨w1,_,z1,p1⟩ := seam_marks B W I top align short (by omega) (by omega) (fits j) (twice j)
+  obtain ⟨w2,lt,_,p2⟩ := seam_marks B W I top align short (by omega) (by omega) (fits k) (twice k)
+  have early : T+e-4*m j ≤ c := by omega
+  have zz := z0 (by omega)
+  have ord := four_order w0 w1 zz (z1 early) l (by omega) (by omega) (by omega)
+  unfold Row at w2
+  omega
+
+theorem six_aligned_no_four {L T N O : Int} (B : Box a b c d f e)
+    (W : Bands a b c d f e L T N) (xs : List Cell) (ys : List Int)
+    (nd : xs.Nodup) (nx : xs.length = 11) (ny : ys.length ≤ 6)
+    (I : InPools a b c d f e (· ∈ xs)) (U : UniqueGap (· ∈ xs))
+    (cov : ∀ x ∈ xs, total x ∈ ys) (steps : ∀ x ∈ xs, T+gap x < 2*N)
+    (free : OneFree P c e T (L+2*N)) (align : c = L+N)
+    (m : Fin 4 → Int) (inj : Function.Injective m)
+    (pos : ∀ i, 0 < m i)
+    (fits : ∀ i, Fits P a b c d f e L T N O (m i))
+    (twice : ∀ i, Twice L N O (m i)) : False := by
+  have h := six_neighbors (D:=2*N-T-1) B xs ys nd nx ny I U cov
+    (by intro x hx; have := steps x hx; omega)
+  exact seam_no_four B W free (by omega) align m inj pos fits twice
+
+#print axioms seam_no_four
+#print axioms six_aligned_no_four
 end Erdos650.Book
