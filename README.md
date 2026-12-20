@@ -1,74 +1,8 @@
-# Erdős Problem 650: matching integers to distinct multiples
+# Finite starts for open-window matching
+This snapshot extracts five reductions from [Svyable's Erdős #650 development](https://github.com/Svyable/erdos-650/tree/b05569d6d6c0f7057d0b8ef43d180f715ca4056a/palomar-finite-starts), including the four reductions proposed in [Formal Conjectures #10636](https://github.com/google-deepmind/formal-conjectures/pull/10636). It is not a solution to the original problem or an extremal theorem for the open-3N variant.
 
-**Label (root package below): unconditional classical formalization
-(port + bridge + corollaries) — not novel mathematics, not a novel
-resolution, not conditional, not a reduction.** Registry-formalization
-rows only. This label scopes the original open-2N package; it does not
-describe the whole repository.
+For integral window width, a matching at the floor of a real start remains a valid matching at that real start. Translation then reduces the integer starts to one period: any positive common multiple of the labels works, including their least common multiple when the labels are positive. These two observations give a finite-start reformulation of the original width-2N extremal function for each fixed label set.
 
-**Open-3N variant (`research/`):** separate lane. `f₃(13) = 13` is proved
-unconditionally in Lean (`Erdos650ThirteenClosure.f3_thirteen`,
-[research/f3-thirteen-closure/](research/f3-thirteen-closure/); `PURE`
-kernel, priority provisional / prior-art audit separate, no priority
-claim). `f₃(14)` and beyond and the first-failure threshold remain open
-here; packet/computational exclusions at fourteen-plus labels are not
-`PURE` and are not a proof of `f₃(14) = 14`.
+The fifth theorem reduces the test set further. At an integer start after 1 where no label divides the start, no usable multiple exits when moving from the previous start. A matching at that previous start survives, even if new multiples enter. Thus checking the initial start and the departure events suffices. The right endpoint remains strict throughout.
 
-For `A ⊆ {1,…,N}` with `|A| = m`, let `f(m)` be the largest `r` such that
-every interval in `[1,∞)` of length `2N` contains `r` distinct integers,
-each divisible by a distinct element of `A` (definition and statements
-verbatim from google-deepmind/formal-conjectures
-`FormalConjectures/ErdosProblems/650.lean`, main `9c07ad10`, fetched
-2026-12-11). This package proves, in Lean 4 / Mathlib `v4.28.0` (pinned to the source formalization's toolchain; the port does not elaborate under v4.35.0-rc2 — see PORT-CHANGES.md):
-
-| Theorem | Statement | Source |
-|---|---|---|
-| `Erdos650.erdos_650.parts.i` | `f m = min m ⌈2√m⌉₊` | van Doorn–Li–Tang [VLT26], arXiv:2603.28636 |
-| `Erdos650.erdos_650.parts.ii` | `¬ ∀ m, (f m : ℝ) ≤ √m` | corollary at `m = 2` |
-| `Erdos650.erdos_650.variants.erdos_selfridge` | `f (m^2) ≤ 2m` | Erdős–Selfridge [Er78]/[Er86c]; corollary of the formula |
-
-Not claimed: `erdos_650.variants.erdos_suranyi` (`√m ≤ f m`), already
-registered as PALOMAR-2026-12-04-000087. A full Palomar registry scan
-2026-12-11 (2,577 entries) found no entry for the three theorems above;
-`parts.i` is `formal_proof`-linked in formal-conjectures to the source
-formalization ported here, `parts.ii` and `erdos_selfridge` are unlinked
-`sorry`s there.
-
-## Provenance
-
-`Solution/Port.lean` is Wouter van Doorn's Lean formalization of the exact
-formula (obtained with Aristotle, Harmonic), copied from
-[Woett/Lean-files `ErdosProblem650.lean`](https://github.com/Woett/Lean-files/blob/main/ErdosProblem650.lean)
-(fetched 2026-12-11; header records Lean v4.28.0) with full attribution.
-That repository carries no license file (checked 2026-12-11); the original
-authors retain all rights in the ported file. Port changes are listed in
-`PORT-CHANGES.md`.
-
-The ported definition `erdos_f` (positive `A`, interval length `2·max A`,
-any real offset, integer `b`) differs from the formal-conjectures `f`
-(`A ⊆ {1,…,N}`, length `2N`, offset `≥ 1`, natural `b`). `Solution.lean`
-proves they agree (`f_eq_erdos_f`): forward by `N = max A`; backward by
-periodicity of the matching property with period `∏ a ∈ A`, shifting the
-offset up to `≥ 1` and the matching back down. The three registered
-theorems are then the ported formula and its corollaries.
-
-## Verify
-
-```bash
-lake exe cache get
-lake build
-lake env lean Solution.lean   # prints the axiom audit for the three theorems
-```
-
-CI builds both modules and requires the three theorems to depend only on
-`propext`, `Classical.choice`, `Quot.sound`, with no `sorry` in the
-solution path (`Challenge.lean` carries the comparator `sorry`s by design).
-
-Submission to Palomar and any upstream formal-conjectures PR are Sven's
-per-action decisions; nothing here has been submitted.
-
-Bridge naming: `Erdos650.max_element_equiv` is the named form of
-`admissible_eq` (fc `N`-interval formulation = ported `2 * max A`
-formulation). No new claim for the root package; its classical port
-label and the source license flag above are unchanged (the open-3N
-lane above is separate).
+`Challenge.lean` gives the statements and shared definitions; `Solution.lean` proves all five theorems independently of Challenge. The action replays the exact head, audits the named declarations, and attempts the sandboxed comparison. The checked-in comparator configuration is the submission surface. No registry approval or external review is claimed.

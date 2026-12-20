@@ -1,5 +1,0 @@
-'Erdos650.ten_budget_endpoint_forced' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Erdos650.distinct_gap_nine_points' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Erdos650.ten_no_endpoint_budget_impossible' depends on axioms: [propext, Classical.choice, Quot.sound]
-'Erdos650.full_row_two_hits' depends on axioms: [propext, Quot.sound]
-'Erdos650.distinct_gap_three_by_three' depends on axioms: [propext, Classical.choice, Quot.sound]

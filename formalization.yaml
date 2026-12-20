@@ -1,54 +1,71 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
-# DRAFT — not submitted. Palomar submission is Sven's per-action decision.
 version: "v0.4"
-
 project:
-  name: "Erdős Problem 650: f(m) = min(m, ceil(2 sqrt m)) for matching integers to distinct multiples"
+  name: "Finite event starts for Erdős #650 open-window matchings"
   description: >-
-    Lean 4 formalization of Erdős Problem 650 as stated in
-    google-deepmind/formal-conjectures
-    (FormalConjectures/ErdosProblems/650.lean, main 9c07ad10):
-    erdos_650.parts.i (exact formula f m = min m ceil(2 sqrt m)),
-    erdos_650.parts.ii (not f m <= sqrt m for all m), and
-    erdos_650.variants.erdos_selfridge (f (m^2) <= 2m). The exact
-    formula is van Doorn-Li-Tang (arXiv:2603.28636); its Lean
-    formalization by Wouter van Doorn with Aristotle is ported in
-    Solution/Port.lean with attribution, and Solution.lean proves the
-    formal-conjectures definition equals the ported definition
-    (periodicity bridge) and derives the two corollaries.
-    erdos_suranyi is already registered (PALOMAR-2026-12-04-000087)
-    and is not claimed. Classical formalization/port — not new
-    mathematics, not a novel resolution.
-  authors:
-    - "Wouter van Doorn"
-    - "Sven Hardy Benson"
-  license: "unknown (ported source repository carries no license file; original authors retain all rights in Solution/Port.lean)"
-  responsible_maintainers:
-    - "Sven Hardy Benson"
-
+    For integer window width, testing distinct-label matchings at every real
+    start at least one is equivalent to testing the first start and the
+    departures of label multiples in one least-common-multiple period.
+    This also gives a finite-start reformulation of the width-2N function
+    for each fixed label set. No extremal value is evaluated.
+  authors: ["Sven Hardy Benson"]
+  responsible_maintainers: ["Sven Hardy Benson"]
+  license: "Apache-2.0"
 classification:
   arxiv: ["math.NT", "math.CO"]
   msc2020: ["11B05", "05C70"]
-
 sources:
-  - title: "Optimal bounds for an Erdős problem on matching integers to distinct multiples"
-    authors: ["W. van Doorn", "Y. Li", "Q. Tang"]
-    id: "VLT26"
-    type: "paper"
-    location: "arXiv:2603.28636 (2026)"
-    relationship: "formalizes"
-    note: "Exact formula f(m) = min(m, ceil(2 sqrt m)); upper bound via GPT 5.4 Pro prompted by He, Li, Tang, lower bound joint with Aristotle, per the ported file header."
-    author_endorsement: "n/a"
-  - title: "Problems and results in combinatorial analysis and combinatorial number theory"
-    authors: ["Paul Erdős"]
-    id: "Er78"
-    type: "paper"
-    location: "Proc. Ninth Southeastern Conf. Combinatorics, Graph Theory, and Computing (1978), 29-40"
-    relationship: "formalizes"
-    note: "Erdős-Selfridge bound f(m^2) <= 2m, here a corollary of the exact formula."
-    author_endorsement: "n/a"
-
-related_formalizations:
-  - id: "https://github.com/Woett/Lean-files/blob/main/ErdosProblem650.lean"
-    relationship: "adapts"
-    note: "Ported verbatim apart from the module header, attribution header, and removal of the trailing #print axioms; see PORT-CHANGES.md. No license file in the source repository (checked 2026-12-11)."
+  - title: "Erdős Problems #650"
+    location: "https://www.erdosproblems.com/650"
+    relationship: background
+    contributors:
+      - {name: "Paul Erdős", role: "problem proposer"}
+  - title: "Finite-start reductions for Erdős #650"
+    type: formalization
+    location: "https://github.com/Svyable/erdos-650/tree/b05569d6d6c0f7057d0b8ef43d180f715ca4056a/palomar-finite-starts"
+    license: "Apache-2.0"
+    relationship: adapts
+    note: "The complete extracted proofs are included, rather than imported as black boxes."
+status:
+  scope: "Five finite-start reductions only. No new value of the extremal function and no 3N threshold are claimed."
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: []
+automation:
+  methods:
+    - method: agent
+      models: []
+      framework: "AI-assisted Lean development"
+      tool_setup: "Lean 4, Mathlib and GitHub Actions"
+      prompting_notes: "Check strict endpoints; prove both transport directions; audit each theorem."
+  spend_usd: "not tracked"
+  notes: "Human-directed AI assistance was used in proof development and testing. Exact model inventory was not tracked."
+fidelity:
+  divergences: "The result concerns reductions of the matching problem, not a claimed solution; positivity is explicit for LCM and event-start statements."
+review:
+  status: "self-assessed"
+  reviewers: []
+  notes: "Source statements and shared definitions were compared; independent registration review is not claimed."
+alignment:
+  namespace: Erdos650
+  statements:
+    - source: "Floor reduction"
+      lean: "Erdos650.windowMatching_real_iff_nat"
+      module: Solution
+      status: proved
+    - source: "Positive common-period reduction"
+      lean: "Erdos650.windowMatching_real_iff_finite"
+      module: Solution
+      status: proved
+    - source: "Least-common-multiple reduction"
+      lean: "Erdos650.windowMatching_real_iff_lcm"
+      module: Solution
+      status: proved
+    - source: "Width-2N reformulation"
+      lean: "Erdos650.f_eq_sSup_finite_starts"
+      module: Solution
+      status: proved
+    - source: "Departure-event reduction"
+      lean: "Erdos650.windowMatching_real_iff_event_starts"
+      module: Solution
+      status: proved
+acknowledgements: "The Formal Conjectures authors, Lean and Mathlib contributors."

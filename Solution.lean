@@ -1,228 +1,162 @@
 /-
-  Erdős Problem 650 — Solution.
+Copyright 2026 The Formal Conjectures Authors.
 
-  Proves, with definition and statements identical to `Challenge.lean`
-  / formal-conjectures `FormalConjectures/ErdosProblems/650.lean`
-  (main 9c07ad10, fetched 2026-12-11):
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
 
-  * `erdos_650.parts.i` — `f m = min m ⌈2√m⌉₊` (van Doorn–Li–Tang
-    [VLT26], arXiv:2603.28636; Lean formalization by van Doorn with
-    Aristotle, ported in `Solution/Port.lean` with attribution);
-  * `erdos_650.parts.ii` — `¬ ∀ m, f m ≤ √m` (corollary at `m = 2`);
-  * `erdos_650.variants.erdos_selfridge` — `f (m^2) ≤ 2m`
-    (Erdős–Selfridge [Er78]/[Er86c]; corollary of the exact formula).
+    https://www.apache.org/licenses/LICENSE-2.0
 
-  `erdos_650.variants.erdos_suranyi` is already registered
-  (PALOMAR-2026-12-04-000087) and is not claimed here.
-
-  The one new step in this package is the bridge `f_eq_erdos_f`: the
-  formal-conjectures definition (sets `A ⊆ {1,…,N}`, intervals of
-  length `2N` in `[1,∞)`) and the ported definition `erdos_f`
-  (positive sets `A`, intervals of length `2·max A` at any real
-  offset, integer `b`) have the same admissible `r`. Forward: take
-  `N = max A`. Backward: the matching property at offset `x` is
-  periodic with period `∏ a ∈ A` (every `a ∈ A` divides the period),
-  so shift the offset up to `≥ 1`, apply the fc property at
-  `N = max A`, and shift the matching back down.
-
-  Classical formalization/port plus corollaries — not new mathematics,
-  no novel resolution claimed.
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
 -/
-import Solution.Port
+module
+
+public import Mathlib
+
+@[expose] public section
 
 namespace Erdos650
 
-/--
-`f m` is the largest `r` such that whenever `A ⊆ {1, …, N}` has `m` elements, every interval
-in `[1, ∞)` of length `2 * N` contains `r` distinct integers `b 0, …, b (r - 1)`, each `b i`
-being divisible by some `a i ∈ A`, where `a 0, …, a (r - 1)` are distinct. -/
 noncomputable def f (m : ℕ) : ℕ :=
   sSup {r : ℕ | ∀ N : ℕ, ∀ A ⊆ Finset.Icc 1 N, A.card = m → ∀ x : ℝ, 1 ≤ x →
     ∃ a b : Fin r → ℕ, (Function.Injective a) ∧ (Function.Injective b) ∧
       (∀ i, a i ∈ A) ∧ (∀ i, (b i : ℝ) ∈ Set.Ioo x (x + 2 * (N : ℝ))) ∧ (∀ i, a i ∣ b i)}
 
-/-- The fc admissible set and the ported `erdos_f` admissible set agree. -/
-theorem admissible_eq (m : ℕ) :
-    {r : ℕ | ∀ N : ℕ, ∀ A ⊆ Finset.Icc 1 N, A.card = m → ∀ x : ℝ, 1 ≤ x →
-      ∃ a b : Fin r → ℕ, (Function.Injective a) ∧ (Function.Injective b) ∧
-        (∀ i, a i ∈ A) ∧ (∀ i, (b i : ℝ) ∈ Set.Ioo x (x + 2 * (N : ℝ))) ∧ (∀ i, a i ∣ b i)}
-    = {r : ℕ | ∀ (A : Finset ℕ), (∀ a ∈ A, 0 < a) → A.card = m →
-        ∀ (x : ℝ), HasDivMatching A (Finset.Ioo ⌊x⌋ ⌈x + 2 * ↑(A.sup id)⌉) r} := by
-  ext r
+/-- A matching of $r$ distinct labels to distinct multiples in an open window of width $w$. -/
+def WindowMatching (A : Finset ℕ) (r w : ℕ) (x : ℝ) : Prop :=
+  ∃ a b : Fin r → ℕ, Function.Injective a ∧ Function.Injective b ∧
+    (∀ i, a i ∈ A) ∧ (∀ i, (b i : ℝ) ∈ Set.Ioo x (x + (w : ℝ))) ∧
+    (∀ i, a i ∣ b i)
+
+/-- For integral width, checking integer starts suffices for all real starts. -/
+theorem windowMatching_real_iff_nat (A : Finset ℕ) (r w : ℕ) :
+    (∀ x : ℝ, 1 ≤ x → WindowMatching A r w x) ↔
+      ∀ x : ℕ, 1 ≤ x → WindowMatching A r w (x : ℝ) := by
   constructor
-  · -- fc property ⇒ ported property, by periodicity with period `∏ a ∈ A`.
-    intro hr A hApos hAcard x
-    set L := ∏ a ∈ A, a with hL
-    have hLpos : 0 < L := Finset.prod_pos hApos
-    obtain ⟨k, hk⟩ := exists_nat_gt (1 - x)
-    have hshift : (1 : ℝ) ≤ x + (k * L : ℕ) := by
-      have h1 : (k : ℝ) ≤ ((k * L : ℕ) : ℝ) := by
-        exact_mod_cast Nat.le_mul_of_pos_right k hLpos
-      push_cast at h1
-      push_cast
-      linarith
-    have hAsub : A ⊆ Finset.Icc 1 (A.sup id) := by
-      intro a ha
-      exact Finset.mem_Icc.mpr ⟨hApos a ha, Finset.le_sup (f := id) ha⟩
-    obtain ⟨a, b, ha_inj, hb_inj, haA, hbI, hab⟩ :=
-      hr (A.sup id) A hAsub hAcard (x + (k * L : ℕ)) hshift
-    refine ⟨a, fun i => (b i : ℤ) - (k * L : ℕ), ha_inj, ?_, haA, ?_, ?_⟩
-    · intro i j hij
-      apply hb_inj
-      have : (b i : ℤ) = (b j : ℤ) := by linarith [hij]
+  · intro h x hx
+    exact h x (by exact_mod_cast hx)
+  · intro h x hx
+    have hx0 : 0 ≤ x := by linarith
+    have hfloor : 1 ≤ ⌊x⌋₊ := (Nat.le_floor_iff hx0).2 (by simpa using hx)
+    obtain ⟨a, b, ha, hb, hA, hmem, hdvd⟩ := h ⌊x⌋₊ hfloor
+    refine ⟨a, b, ha, hb, hA, ?_, hdvd⟩
+    intro i
+    have hlo : ⌊x⌋₊ < b i := by exact_mod_cast (hmem i).1
+    have hnext : (⌊x⌋₊ : ℝ) + 1 ≤ b i := by
+      have : ⌊x⌋₊ + 1 ≤ b i := hlo
       exact_mod_cast this
-    · intro i
-      obtain ⟨hlo, hhi⟩ := hbI i
-      rw [Finset.mem_Ioo]
-      constructor
-      · have h1 : x < ((b i : ℤ) - (k * L : ℕ) : ℝ) := by
-          push_cast
-          push_cast at hlo
-          linarith
-        have h2 : (⌊x⌋ : ℝ) ≤ x := Int.floor_le x
-        have h3 : (⌊x⌋ : ℝ) < (((b i : ℤ) - (k * L : ℕ) : ℤ) : ℝ) := by
-          push_cast
-          push_cast at h1
-          linarith
-        exact_mod_cast h3
-      · have h1 : ((b i : ℤ) - (k * L : ℕ) : ℝ) < x + 2 * ((A.sup id : ℕ) : ℝ) := by
-          push_cast
-          push_cast at hhi
-          linarith
-        have h2 : x + 2 * ((A.sup id : ℕ) : ℝ) ≤ ⌈x + 2 * ((A.sup id : ℕ) : ℝ)⌉ :=
-          Int.le_ceil _
-        have h3 : (((b i : ℤ) - (k * L : ℕ) : ℤ) : ℝ)
-            < (⌈x + 2 * ((A.sup id : ℕ) : ℝ)⌉ : ℝ) := by
-          push_cast
-          push_cast at h1
-          linarith
-        exact_mod_cast h3
-    · intro i
-      have haL : a i ∣ L := Finset.dvd_prod_of_mem _ (haA i)
-      have h1 : (a i : ℤ) ∣ (b i : ℤ) := by exact_mod_cast hab i
-      have h2 : (a i : ℤ) ∣ ((k * L : ℕ) : ℤ) := by
-        exact_mod_cast Dvd.dvd.mul_left haL k
-      exact dvd_sub h1 h2
-  · -- Ported property ⇒ fc property: `max A ≤ N`, and `b > x ≥ 1` is a natural.
-    intro hr N A hAsub hAcard x hx
-    have hApos : ∀ a ∈ A, 0 < a := fun a ha => (Finset.mem_Icc.mp (hAsub ha)).1
-    have hsup : A.sup id ≤ N :=
-      Finset.sup_le fun a ha => (Finset.mem_Icc.mp (hAsub ha)).2
-    obtain ⟨a, b, ha_inj, hb_inj, haA, hbI, hab⟩ := hr A hApos hAcard x
-    have hbpos : ∀ i, 0 < b i := by
-      intro i
-      have hmem := Finset.mem_Ioo.mp (hbI i)
-      have h1 : x < (b i : ℝ) := by
-        have hfloor : (⌊x⌋ : ℝ) < (b i : ℝ) := by exact_mod_cast hmem.1
-        have : x < ⌊x⌋ + 1 := Int.lt_floor_add_one x
-        have h2 : (⌊x⌋ : ℝ) + 1 ≤ (b i : ℝ) := by
-          have : ⌊x⌋ + 1 ≤ b i := hmem.1
-          exact_mod_cast this
-        linarith
-      have : (0 : ℝ) < (b i : ℝ) := by linarith
-      exact_mod_cast this
-    refine ⟨a, fun i => (b i).toNat, ha_inj, ?_, haA, ?_, ?_⟩
+    exact ⟨(Nat.lt_floor_add_one x).trans_le hnext,
+      (hmem i).2.trans_le (by linarith only [Nat.floor_le hx0])⟩
+
+/-- For a fixed set of labels, only one period of starting points needs to be checked.
+Any positive common multiple of the labels can serve as the period. -/
+theorem windowMatching_real_iff_finite (A : Finset ℕ) (r w period : ℕ)
+    (hperiod : 0 < period) (hd : ∀ a ∈ A, a ∣ period) :
+    (∀ x : ℝ, 1 ≤ x → WindowMatching A r w x) ↔
+      ∀ x : ℕ, x ∈ Finset.Icc 1 period → WindowMatching A r w (x : ℝ) := by
+  rw [windowMatching_real_iff_nat]
+  constructor
+  · intro h x hx
+    exact h x (Finset.mem_Icc.1 hx).1
+  · intro h x hx
+    let y := (x - 1) % period + 1
+    let k := period * ((x - 1) / period)
+    have hy : y ∈ Finset.Icc 1 period :=
+      Finset.mem_Icc.2 ⟨by dsimp [y]; omega, Nat.mod_lt _ hperiod⟩
+    have hxy : y + k = x := by
+      have he := Nat.mod_add_div (x - 1) period
+      dsimp [y, k]
+      omega
+    obtain ⟨a, b, ha, hb, hA, hmem, hdiv⟩ := h y hy
+    refine ⟨a, fun i => b i + k, ha, ?_, hA, ?_, ?_⟩
     · intro i j hij
-      apply hb_inj
-      have h1 : ((b i).toNat : ℤ) = ((b j).toNat : ℤ) := by exact_mod_cast hij
-      rwa [Int.toNat_of_nonneg (hbpos i).le, Int.toNat_of_nonneg (hbpos j).le] at h1
+      exact hb (Nat.add_right_cancel hij)
     · intro i
-      have hmem := Finset.mem_Ioo.mp (hbI i)
-      have hcast : (((b i).toNat : ℕ) : ℝ) = (b i : ℝ) := by
-        rw [← Int.cast_natCast, Int.toNat_of_nonneg (hbpos i).le]
-      rw [hcast, Set.mem_Ioo]
-      constructor
-      · have h2 : (⌊x⌋ : ℝ) + 1 ≤ (b i : ℝ) := by
-          have : ⌊x⌋ + 1 ≤ b i := hmem.1
-          exact_mod_cast this
-        have h3 : x < ⌊x⌋ + 1 := Int.lt_floor_add_one x
-        linarith
-      · have h2 : (b i : ℝ) < x + 2 * ((A.sup id : ℕ) : ℝ) := by
-          have hle : b i + 1 ≤ ⌈x + 2 * ((A.sup id : ℕ) : ℝ)⌉ := hmem.2
-          have hceil : (⌈x + 2 * ((A.sup id : ℕ) : ℝ)⌉ : ℝ) < x + 2 * ((A.sup id : ℕ) : ℝ) + 1 :=
-            Int.ceil_lt_add_one _
-          have hcast2 : ((b i + 1 : ℤ) : ℝ) ≤ (⌈x + 2 * ((A.sup id : ℕ) : ℝ)⌉ : ℝ) := by
-            exact_mod_cast hle
-          push_cast at hcast2
-          linarith
-        have hsupR : ((A.sup id : ℕ) : ℝ) ≤ (N : ℝ) := by exact_mod_cast hsup
-        linarith
+      have he : (y : ℝ) + (k : ℝ) = (x : ℝ) := by exact_mod_cast hxy
+      have hbi := hmem i
+      change (y : ℝ) < (b i : ℝ) ∧ (b i : ℝ) < (y : ℝ) + (w : ℝ) at hbi
+      change (x : ℝ) < ((b i + k : ℕ) : ℝ) ∧
+        ((b i + k : ℕ) : ℝ) < (x : ℝ) + (w : ℝ)
+      push_cast
+      constructor <;> linarith only [he, hbi.1, hbi.2]
     · intro i
-      have h1 : (a i : ℤ) ∣ ((b i).toNat : ℤ) := by
-        rw [Int.toNat_of_nonneg (hbpos i).le]
-        exact hab i
-      exact Int.natCast_dvd_natCast.mp h1
+      exact Nat.dvd_add (hdiv i) ((hd (a i) (hA i)).trans
+        (dvd_mul_right period ((x - 1) / period)))
 
-/-- The fc function `f` is the ported `erdos_f`. -/
-theorem f_eq_erdos_f (m : ℕ) : f m = erdos_f m := by
-  unfold f erdos_f
-  rw [admissible_eq m]
+/-- The least common multiple of the positive labels gives a finite test with no choice of period. -/
+theorem windowMatching_real_iff_lcm (A : Finset ℕ) (r w : ℕ)
+    (hA : ∀ a ∈ A, 0 < a) :
+    (∀ x : ℝ, 1 ≤ x → WindowMatching A r w x) ↔
+      ∀ x : ℕ, x ∈ Finset.Icc 1 (A.lcm id) → WindowMatching A r w (x : ℝ) :=
+  windowMatching_real_iff_finite A r w (A.lcm id)
+    (Nat.pos_of_ne_zero (Finset.lcm_ne_zero_iff.2 fun a ha => (hA a ha).ne'))
+    (fun a ha => show a ∣ A.lcm id from Finset.dvd_lcm ha)
 
-theorem erdos_650.parts.i (m : ℕ) : f m = min m ⌈2 * Real.sqrt m⌉₊ := by
-  rcases Nat.eq_zero_or_pos m with rfl | hm
-  · simp only [Nat.cast_zero, Real.sqrt_zero, mul_zero, Nat.ceil_zero, min_eq_left (Nat.zero_le 0)]
-    apply le_antisymm _ (Nat.zero_le _)
-    apply csSup_le
-    · exact ⟨0, fun N A _ _ x _ =>
-        ⟨fun i => i.elim0, fun i => i.elim0, fun i => i.elim0, fun i => i.elim0,
-          fun i => i.elim0, fun i => i.elim0, fun i => i.elim0⟩⟩
-    · intro r hr
-      by_contra h
-      push_neg at h
-      obtain ⟨a, b, -, -, haA, -, -⟩ := hr 0 ∅ (by simp) rfl 1 le_rfl
-      exact absurd (haA ⟨0, h⟩) (Finset.notMem_empty _)
-  · rw [f_eq_erdos_f]
-    exact erdos_f_eq m hm
+/-- The real-window definition of `f` can be tested on a finite set of starts for each label set. -/
+theorem f_eq_sSup_finite_starts (m : ℕ) :
+    f m = sSup {r : ℕ | ∀ N : ℕ, ∀ A ⊆ Finset.Icc 1 N, A.card = m →
+      ∀ x : ℕ, x ∈ Finset.Icc 1 (A.lcm id) → WindowMatching A r (2 * N) (x : ℝ)} := by
+  unfold f
+  apply congrArg sSup
+  ext r
+  simp only [Set.mem_ofPred_eq]
+  constructor
+  · intro h N A hA hcard
+    apply (windowMatching_real_iff_lcm A r (2 * N)
+      (fun a ha => (Finset.mem_Icc.1 (hA ha)).1)).1
+    simpa only [WindowMatching, Nat.cast_mul, Nat.cast_ofNat] using h N A hA hcard
+  · intro h N A hA hcard
+    have hreal := (windowMatching_real_iff_lcm A r (2 * N)
+      (fun a ha => (Finset.mem_Icc.1 (hA ha)).1)).2 (h N A hA hcard)
+    simpa only [WindowMatching, Nat.cast_mul, Nat.cast_ofNat] using hreal
 
-theorem erdos_650.parts.ii : ¬ ∀ m : ℕ, (f m : ℝ) ≤ Real.sqrt m := by
-  intro h
-  have h2 := h 2
-  rw [erdos_650.parts.i 2] at h2
-  have hceil : ⌈2 * Real.sqrt (2 : ℕ)⌉₊ = 3 := by
-    rw [Nat.ceil_eq_iff (by positivity)]
-    constructor
-    · have : (1 : ℝ) < Real.sqrt 2 := by
-        rw [Real.lt_sqrt (by norm_num)]; norm_num
-      push_cast
-      linarith
-    · have : Real.sqrt (2 : ℝ) ≤ 3 / 2 := by
-        rw [Real.sqrt_le_iff]
-        constructor <;> norm_num
-      push_cast
-      linarith
-  rw [hceil] at h2
-  norm_num at h2
-  have : Real.sqrt (2 : ℝ) < 2 := by
-    rw [Real.sqrt_lt' (by norm_num)]; norm_num
-  push_cast at h2
-  linarith
-
-theorem erdos_650.variants.erdos_selfridge (m : ℕ) : f (m ^ 2) ≤ 2 * m := by
-  rw [erdos_650.parts.i (m ^ 2)]
-  apply le_trans (min_le_right _ _)
-  have hsqrt : Real.sqrt ((m ^ 2 : ℕ) : ℝ) = m := by
-    push_cast
-    exact Real.sqrt_sq (Nat.cast_nonneg m)
-  rw [hsqrt]
-  have : (2 : ℝ) * m = ((2 * m : ℕ) : ℝ) := by push_cast; ring
-  rw [this, Nat.ceil_natCast]
-
-
-/-- Named max-element equivalence: the fc admissible set (`A ⊆ [1,N]`,
-intervals of length `2N`) equals the ported admissible set (positive `A`,
-intervals of length `2 * max A`). This is exactly `admissible_eq`, named
-for the bridge; no new mathematical claim. -/
-theorem max_element_equiv (m : ℕ) :
-    {r : ℕ | ∀ N : ℕ, ∀ A ⊆ Finset.Icc 1 N, A.card = m → ∀ x : ℝ, 1 ≤ x →
-      ∃ a b : Fin r → ℕ, (Function.Injective a) ∧ (Function.Injective b) ∧
-        (∀ i, a i ∈ A) ∧ (∀ i, (b i : ℝ) ∈ Set.Ioo x (x + 2 * (N : ℝ))) ∧ (∀ i, a i ∣ b i)}
-    = {r : ℕ | ∀ (A : Finset ℕ), (∀ a ∈ A, 0 < a) → A.card = m →
-        ∀ (x : ℝ), HasDivMatching A (Finset.Ioo ⌊x⌋ ⌈x + 2 * ↑(A.sup id)⌉) r} :=
-  admissible_eq m
+/-- Only the first start and starts at a multiple of a label need to be tested. -/
+theorem windowMatching_real_iff_event_starts (A : Finset ℕ) (r w : ℕ)
+    (hA : ∀ a ∈ A, 0 < a) :
+    (∀ x : ℝ, 1 ≤ x → WindowMatching A r w x) ↔
+      ∀ x : ℕ, x ∈ Finset.Icc 1 (A.lcm id) →
+        (x = 1 ∨ ∃ a ∈ A, a ∣ x) → WindowMatching A r w (x : ℝ) := by
+  classical
+  rw [windowMatching_real_iff_lcm A r w hA]
+  refine ⟨fun h x hx _ => h x hx, ?_⟩
+  intro h x hx
+  have hx' := Finset.mem_Icc.1 hx
+  let S := insert 1 ((Finset.Icc 1 x).filter fun j => ∃ a ∈ A, a ∣ j)
+  have hS : S.Nonempty := ⟨1, Finset.mem_insert_self _ _⟩
+  let y := S.max' hS
+  have hy := Finset.mem_insert.1 (Finset.max'_mem S hS)
+  have hyx : 1 ≤ y ∧ y ≤ x := by
+    rcases hy with hy | hy
+    · exact ⟨hy.ge, hy.le.trans hx'.1⟩
+    · exact Finset.mem_Icc.1 (Finset.mem_filter.1 hy).1
+  have hyEvent : y = 1 ∨ ∃ a ∈ A, a ∣ y := by
+    rcases hy with he | he
+    · exact Or.inl he
+    · have hh := Finset.mem_filter.1 he
+      exact Or.inr hh.2
+  obtain ⟨a, b, ha, hb, haA, hby, hab⟩ :=
+    h y (Finset.mem_Icc.2 ⟨hyx.1, hyx.2.trans hx'.2⟩) hyEvent
+  refine ⟨a, b, ha, hb, haA, ?_, hab⟩
+  intro i
+  have hi := hby i
+  change (y : ℝ) < (b i : ℝ) ∧ (b i : ℝ) < (y : ℝ) + (w : ℝ) at hi
+  have hybi : y < b i := by exact_mod_cast hi.1
+  have hxbi : x < b i := by
+    by_contra! hc
+    have hm : b i ∈ S := Finset.mem_insert_of_mem
+      (Finset.mem_filter.2 ⟨Finset.mem_Icc.2 ⟨hyx.1.trans hybi.le, hc⟩, a i, haA i, hab i⟩)
+    exact (not_le_of_gt hybi) (Finset.le_max' S _ hm)
+  refine ⟨by exact_mod_cast hxbi, hi.2.trans_le ?_⟩
+  exact add_le_add_left (show (y : ℝ) ≤ (x : ℝ) by exact_mod_cast hyx.2) _
 
 end Erdos650
 
-#print axioms Erdos650.erdos_650.parts.i
-#print axioms Erdos650.erdos_650.parts.ii
-#print axioms Erdos650.erdos_650.variants.erdos_selfridge
-#print axioms Erdos650.max_element_equiv
+#print axioms Erdos650.windowMatching_real_iff_nat
+#print axioms Erdos650.windowMatching_real_iff_finite
+#print axioms Erdos650.windowMatching_real_iff_lcm
+#print axioms Erdos650.f_eq_sSup_finite_starts
+#print axioms Erdos650.windowMatching_real_iff_event_starts
