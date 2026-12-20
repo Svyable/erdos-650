@@ -267,6 +267,93 @@ structure Window (x : ℝ) (N : ℕ) (S M : Finset ℕ) : Prop where
 
 variable {x : ℝ}
 
+/-- A translated block of ten anchor hits contradicts the boundary. -/
+private theorem block (C : Cover A N S M) (hd : d ∈ S)
+    (nine : (inside M d).card = 9) {b : ℕ}
+    (dv : d ∣ b) (lo : A < b) (hi : b + 9*d < A + 3*N) : False := by
+  have dp := (C.steps d hd).1
+  let g := fun i => b + d*i
+  have inj : Function.Injective g := by
+    intro i j e
+    exact Nat.eq_of_mul_eq_mul_left dp (Nat.add_left_cancel e)
+  have sub : (range 10).image g ⊆ inside M d := by
+    intro m hm
+    obtain ⟨i, hi', rfl⟩ := mem_image.mp hm
+    have step := Nat.mul_le_mul_left d (show i ≤ 9 by have := mem_range.mp hi'; omega)
+    have v : d ∣ g i := Nat.dvd_add dv (dvd_mul_right d i)
+    exact mem_filter.mpr ⟨C.full d hd _ (by unfold g; omega) (by unfold g; omega) v, v⟩
+  have := card_le_card sub
+  rw [card_image_of_injective _ inj, card_range] at this
+  omega
+
+/-- The two aligned N-marks pay for their own row when 3d < N. -/
+private theorem aligned_pair (C : Cover A N S M) (hd : d ∈ S)
+    (nine : (inside M d).card = 9) (al : N ∣ A) (sel : N ∈ S)
+    (lt : 3*d < N) : N ∈ paid N d M := by
+  have up := span C hd
+  rw [nine] at up
+  have nd : ¬ d ∣ N := by
+    rintro ⟨k,e⟩
+    by_cases h : k ≤ 3
+    · have := Nat.mul_le_mul_left d h
+      omega
+    · have := Nat.mul_le_mul_left d (show 4 ≤ k by omega)
+      omega
+  have dx : ¬ d ∣ A+N := fun h =>
+    block C hd nine (Nat.dvd_sub h (dvd_mul_left d 3)) (by omega) (by omega)
+  have dy : ¬ d ∣ A+N+N := fun h =>
+    block C hd nine (Nat.dvd_sub h (dvd_mul_left d 6)) (by omega) (by omega)
+  have mx := C.full N sel (A+N) (by omega) (by omega) (Nat.dvd_add al (dvd_refl N))
+  have my := C.full N sel (A+N+N) (by omega) (by omega)
+    (Nat.dvd_add (Nat.dvd_add al (dvd_refl N)) (dvd_refl N))
+  have ox : A+N ∈ outside M d := mem_filter.mpr ⟨mx,dx⟩
+  have oy : A+N+N ∈ outside M d := mem_filter.mpr ⟨my,dy⟩
+  exact pay ox oy (by omega) (.inl ⟨by omega,nd,le_rfl⟩)
+
+/-- The last whole slot and the exceptional row together cost at most one. -/
+private theorem five_impossible (C : Cover A N S M) (hd : d ∈ S)
+    (nine : (inside M d).card = 9) (five : (outside M d).card = 5)
+    (q : S.card = 15) (al : N ∣ A) (sel : N ∈ S) : False := by
+  have up := span C hd
+  rw [nine] at up
+  obtain ⟨dp,du⟩ := C.steps d hd
+  let K : Finset ℕ := {d, 2*d, (if N ≤ 2*d then 3*d/2 else 5*d/2),
+    (if 3*d < N then 3*d else N)}
+  have sub : S ⊆ paid N d M ∪ K := by
+    intro f hf
+    by_cases hp : f ∈ paid N d M
+    · exact mem_union_left _ hp
+    apply mem_union_right
+    by_cases eq : f = N
+    · subst f
+      have h : ¬ 3*d < N := fun e => hp (aligned_pair C hd nine al sel e)
+      simp [K,h]
+    obtain ⟨k,e,l,o⟩ := slot C du hf (fun h => (eq h).elim) hp
+    have fu := (C.steps f hf).2
+    have mem := in_slots dp (by omega : 3*N ≤ 16*d) l (by omega) o
+    simp only [K,mem_insert,mem_singleton]
+    unfold slots at mem
+    split at mem
+    · simp only [mem_insert,mem_singleton] at mem
+      rcases mem with rfl|rfl|rfl <;> split_ifs <;> omega
+    · simp only [mem_insert,mem_singleton] at mem
+      rcases mem with rfl|rfl|rfl|rfl <;> split_ifs <;> omega
+  have p : (paid N d M).card ≤ 10 := by
+    unfold paid
+    apply card_image_le.trans
+    rw [card_powersetCard, five]
+    decide
+  have cap : K.card ≤ 4 := by
+    unfold K
+    apply (card_insert_le _ _).trans
+    apply Nat.succ_le_succ
+    apply (card_insert_le _ _).trans
+    apply Nat.succ_le_succ
+    apply (card_insert_le _ _).trans
+    simp
+  have := (card_le_card sub).trans (card_union_le _ _)
+  omega
+
 private theorem core (W : Window x N S M) (l : (A : ℝ) < x+1) (r : x < (A : ℝ)+1) :
     Cover A N S M := by
   refine ⟨W.steps, fun f hf m lo hi dv => (W.marks m).mpr ⟨?_, ?_, f, hf, dv⟩⟩
@@ -277,14 +364,12 @@ private theorem core (W : Window x N S M) (l : (A : ℝ) < x+1) (r : x < (A : �
     simp only [Nat.cast_add, Nat.cast_mul, Nat.cast_one, Nat.cast_ofNat] at h
     linarith
 
-/-- Nine or more hits force exactly nine. With only five outside
-marks the actual left endpoint is an integer multiple of N. -/
+/-- Nine hits force all sixteen rows and exactly six outside marks. -/
 theorem window_boundary (W : Window x N S M) (hd : d ∈ S)
     (deficit : M.card < S.card) (small : S.card ≤ 16)
     (heavy : 9 ≤ (inside M d).card) :
     (inside M d).card = 9 ∧
-    (((outside M d).card = 5 ∧ S.card = 15 ∧ N ∈ S ∧ ∃ a : ℕ, N ∣ a ∧ x = a) ∨
-     ((outside M d).card = 6 ∧ S.card = 16)) := by
+    (outside M d).card = 6 ∧ S.card = 16 := by
   obtain ⟨m,hm⟩ := card_pos.mp (show 0 < (inside M d).card by omega)
   have ex : ∃ n : ℕ, x < n := ⟨m, ((W.marks m).mp (mem_filter.mp hm).1).1⟩
   have h := Nat.find_spec ex
@@ -300,22 +385,8 @@ theorem window_boundary (W : Window x N S M) (hd : d ∈ S)
   obtain ⟨nine,cases⟩ := nine_boundary (core W (A := a) (by linarith) h) hd deficit small heavy
   refine ⟨nine, ?_⟩
   rcases cases with ⟨t,q,dv,sel⟩ | six
-  · refine .inl ⟨t,q,sel,a,dv,?_⟩
-    by_contra ne
-    have lt : (a : ℝ) < x := lt_of_le_of_ne lower (Ne.symm ne)
-    have other := core W (A := a+1) (by rw [Nat.cast_add,Nat.cast_one]; linarith)
-      (by rw [Nat.cast_add,Nat.cast_one]; linarith)
-    rcases (nine_boundary other hd deficit small heavy).2 with ⟨_,_,dv',_⟩ | bad
-    · have unit := Nat.eq_one_of_dvd_one ((Nat.dvd_add_iff_right dv).mpr dv')
-      have sub : S ⊆ {1} := by
-        intro f hf
-        obtain ⟨fp,fu⟩ := W.steps f hf
-        exact mem_singleton.mpr (by omega)
-      have card := card_le_card sub
-      rw [card_singleton] at card
-      omega
-    · omega
-  · exact .inr six
+  · exact (five_impossible (core W (A := a) (by linarith) h) hd nine t q dv sel).elim
+  · exact six
 
 theorem window_no_ten (W : Window x N S M) (hd : d ∈ S)
     (deficit : M.card < S.card) (small : S.card ≤ 16) :
@@ -323,7 +394,15 @@ theorem window_no_ten (W : Window x N S M) (hd : d ∈ S)
   by_contra h
   exact h (window_boundary W hd deficit small (by omega)).1.le
 
+theorem window_fifteen (W : Window x N S M) (hd : d ∈ S)
+    (deficit : M.card < S.card) (small : S.card ≤ 15) :
+    (inside M d).card ≤ 8 := by
+  by_contra h
+  have := (window_boundary W hd deficit (by omega) (by omega)).2.2
+  omega
+
 end F3Book
 
 #print axioms F3Book.window_no_ten
 #print axioms F3Book.window_boundary
+#print axioms F3Book.window_fifteen

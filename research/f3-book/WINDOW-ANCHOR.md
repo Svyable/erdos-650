@@ -7,10 +7,8 @@ be the union of their multiples strictly in (x, x + 3N), with real x ≥ 1.
 Suppose |M| < |S|. Fix **any** selected step d. Write h for the number of
 marks divisible by d and t for the number of remaining marks.
 
-**Theorem.** We have h ≤ 9. If h = 9, either
-
-* t = 5, |S| = 15, N belongs to S, and x is an integer multiple of N, or
-* t = 6 and |S| = 16.
+**Theorem.** We have h ≤ 9. Equality forces exactly sixteen steps and
+six outside marks. In particular, at most fifteen steps force h ≤ 8.
 
 ### Proof
 
@@ -54,13 +52,27 @@ a contradiction. Each other bound falls short of 10 + t.
 
 At t = 5 at most four slots remain. Hence 15 ≤ |S| ≤ 10 + 4 + 1 = 15.
 This forces h = 9 and uses the exception, so N belongs to S and N divides A.
-If x were nonintegral, both adjacent integers would qualify as A, forcing
-N = 1, impossible with fifteen distinct steps. Thus x itself is a multiple
-of N. Finally t = 6 immediately forces h = 9 and |S| = 16. ∎
 
-[Lean proof](WindowAnchor.lean) — F3Book.window_no_ten and
-F3Book.window_boundary. The proof uses ordinary finite-set cardinalities
-and the exact real-window union. No maximal-row hypothesis is needed.
-This leaves the two nine-hit cases and families with at most eight hits
-per row for a search-free proof of the threshold. The separate
+**The exceptional row pays for itself.** If N ≤ 3d, slot 6 is either
+unavailable or already represents N. The shorter range N ≤ 2d has only
+three slots to begin with. In either case four slots including the
+exception suffice.
+
+Suppose instead 3d < N. Since 3N ≤ 10d, we have N < 4d, so d does not
+divide N. Neither A + N nor A + 2N lies on the lattice. Indeed, if
+A + iN were on it for i = 1 or 2, the ten consecutive lattice points
+
+    A + i(N − 3d) + jd,    j = 0, …, 9
+
+would all lie strictly between A and A + 3N. This contradicts h = 9.
+The two outside marks are a pair of gap N, which decodes to N itself.
+Again at most ten pairs and four slots cover the rows, contradicting 15.
+
+Only t = 6 remains, forcing h = 9 and |S| = 16. ∎
+
+[Lean proof](WindowAnchor.lean) — F3Book.window_no_ten,
+F3Book.window_boundary and F3Book.window_fifteen. The declarations use the
+exact real-window union. No maximal-row hypothesis is needed.
+This leaves the six-outside case at sixteen and families with at most
+eight hits per row for a search-free proof of the threshold. The separate
 [certificate proof](../f3-kernel-trees/FirstFailure.lean) treats the full threshold.
