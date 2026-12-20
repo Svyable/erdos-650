@@ -1,0 +1,30 @@
+name: Read pinned source progress
+on:
+  push:
+    branches: [audit/650-replay-progress]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  RUN: '50632912430'
+  EXPECTED: '52916c49aced5e054a7b0dfcf3e3c025cf3b1e6e'
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Inspect all jobs and pin source replay
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/actions/runs/$RUN"
+          gh api "$api" --jq '[.head_sha,.run_attempt,.status,.conclusion,.updated_at]'
+          gh api --paginate "$api/jobs?per_page=100" --jq '.jobs[] | [.name,.status,.conclusion,.id,.started_at,.completed_at] | @tsv' > jobs.tsv
+          cut -f2,3 jobs.tsv | sort | uniq -c
+          awk -F '\t' '$3!="success" {print}' jobs.tsv
+          tail -8 jobs.tsv
