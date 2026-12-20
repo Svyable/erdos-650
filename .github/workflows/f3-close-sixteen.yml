@@ -25,7 +25,7 @@ env:
   MATHLIB_SHA: 0df444a360eaa60ab8c11dca51a86af692955474
   # Run whose checked lower-workspace and donor-<P> artifacts are reused when their
   # base checker oleans hash the same as this run's (checked in each job).
-  LOWER_RUN: '50451677416'
+  LOWER_RUN: '50473852490'
 jobs:
   base:
     runs-on: ubuntu-latest
@@ -140,34 +140,33 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # 19 donors replayed, audited and packed in run 50451677416 (#135 head 8a8c0b9).
-          # Their raw sources (archive 344767d, retry 712a079, receipts of run 50433211003)
-          # are listed in git history at 8a8c0b9; the stage step below still handles them.
-          - {donor: P15_2_10_0, src: prior, run: '50451677416'}
-          - {donor: P15_2_11_0, src: prior, run: '50451677416'}
-          - {donor: P15_2_12_0, src: prior, run: '50451677416'}
-          - {donor: P15_2_13_0, src: prior, run: '50451677416'}
-          - {donor: P15_3_13_1, src: prior, run: '50451677416'}
-          - {donor: P15_3_9_0, src: prior, run: '50451677416'}
-          - {donor: P15_4_8_0, src: prior, run: '50451677416'}
-          - {donor: P15_5_9_1, src: prior, run: '50451677416'}
-          - {donor: P15_6_9_0, src: prior, run: '50451677416'}
-          - {donor: P15_4_9_0, src: prior, run: '50451677416'}
-          - {donor: P15_6_11_1, src: prior, run: '50451677416'}
-          - {donor: P15_4_9_1, src: prior, run: '50451677416'}
-          - {donor: P15_5_9_0, src: prior, run: '50451677416'}
-          - {donor: P15_6_10_1, src: prior, run: '50451677416'}
-          - {donor: P15_4_13_1, src: prior, run: '50451677416'}
-          - {donor: P15_5_13_1, src: prior, run: '50451677416'}
-          - {donor: P15_3_12_0, src: prior, run: '50451677416'}
-          - {donor: P15_6_12_1, src: prior, run: '50451677416'}
-          - {donor: P15_5_10_0, src: prior, run: '50451677416'}
-          # self-mirror tree generated and saved in run 50451677446; replay stopped at subs
-          - {donor: P15_5_11_1, src: raw, run: '50451677446', artifact: raw-unverified-P15_5_11_1, sha: 6988bd22170372185443d51cbc29724c62fd9e2f143ff99e1b0924674155aa6c}
-          - {donor: P15_4_11_0, src: raw, run: '50451677446', artifact: raw-unverified-P15_4_11_0, sha: 053e0f8842b84494a344f50ae46ee485cc523c46a248ea81b3ccc3763a831154}
-          - {donor: P15_3_10_0, src: prior, run: '50459201927'}
-          - {donor: P15_3_11_0, src: raw, run: '50439554112', artifact: generated-input-P15_3_11_0, sha: 280350e77534807ee9d844af8b7989b94f3d0040498ef0c6c79e8c3f54fa2553}
-          - {donor: P15_4_10_0, src: raw, run: '50459201927', artifact: raw-unverified-P15_4_10_0, sha: 51111f4431b1b206fa1c24dc6ed96b08de24f2483a512b8bbd6a5093ea9619c7}
+          # Exact successful donor replays; the prior path compares checker olean manifests.
+          - {donor: P15_2_10_0, src: prior, run: '50473852490'}
+          - {donor: P15_2_11_0, src: prior, run: '50473852490'}
+          - {donor: P15_2_12_0, src: prior, run: '50473852490'}
+          - {donor: P15_2_13_0, src: prior, run: '50473852490'}
+          - {donor: P15_3_13_1, src: prior, run: '50473852490'}
+          - {donor: P15_3_9_0, src: prior, run: '50473852490'}
+          - {donor: P15_4_8_0, src: prior, run: '50473852490'}
+          - {donor: P15_5_9_1, src: prior, run: '50473852490'}
+          - {donor: P15_6_9_0, src: prior, run: '50473852490'}
+          - {donor: P15_4_9_0, src: prior, run: '50473852490'}
+          - {donor: P15_6_11_1, src: prior, run: '50473852490'}
+          - {donor: P15_4_9_1, src: prior, run: '50473852490'}
+          - {donor: P15_5_9_0, src: prior, run: '50473852490'}
+          - {donor: P15_6_10_1, src: prior, run: '50473852490'}
+          - {donor: P15_4_13_1, src: prior, run: '50473852490'}
+          - {donor: P15_5_13_1, src: prior, run: '50473852490'}
+          - {donor: P15_3_12_0, src: prior, run: '50473852490'}
+          - {donor: P15_6_12_1, src: prior, run: '50473852490'}
+          - {donor: P15_5_10_0, src: prior, run: '50473852490'}
+          - {donor: P15_5_11_1, src: prior, run: '50473852490'}
+          - {donor: P15_4_11_0, src: prior, run: '50575073505'}
+          - {donor: P15_3_10_0, src: prior, run: '50473852490'}
+          - {donor: P15_3_11_0, src: prior, run: '50473852490'}
+          - {donor: P15_4_10_0, src: prior, run: '50473852490'}
+          - {donor: P15_4_11_1, src: prior, run: '50521732564'}
+          - {donor: P15_4_12_1, src: prior, run: '50519827489'}
     env:
       HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       DONOR: ${{ matrix.donor }}
