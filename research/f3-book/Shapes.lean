@@ -386,6 +386,10 @@ theorem corner_equations {k : Int} (B : Box a b c a b e)
   · clear wy
     rcases wx with h|h|h|h <;> grind (splits := 13)
 
+private theorem subset_bound {α : Type} [DecidableEq α] {l₁ l₂ : List α}
+    (nd : l₁.Nodup) (h : l₁ ⊆ l₂) : l₁.length ≤ l₂.length :=
+  counting id l₁ l₂ nd (fun _ hx => h hx) (fun _ _ _ _ eq => eq)
+
 /-- Extract the three effective holes by complement in the rectangle. -/
 theorem holes (B : Box a b c d f e) (xs : List Cell) (nh : xs.Nodup)
     (len : xs.length = 11) (inside : ∀ x ∈ xs, InBox a b c d f e x) :
@@ -423,7 +427,7 @@ theorem holes (B : Box a b c d f e) (xs : List Cell) (nh : xs.Nodup)
       ∃ x, InBox a b c d f e x ∧ x ∉ l := by
     apply Classical.byContradiction
     intro h0
-    have h1 := ng.length_le_of_subset (l₂ := l) (by
+    have h1 := subset_bound ng (l₂ := l) (by
       intro x hx
       exact Classical.byContradiction (fun hn => h0 ⟨x,(eq x).mp hx,hn⟩))
     omega
@@ -439,7 +443,7 @@ theorem holes (B : Box a b c d f e) (xs : List Cell) (nh : xs.Nodup)
   · simp only [List.mem_cons] at h
     grind
   · have n4 := List.nodup_cons.mpr (And.intro h n3)
-    have bad := n4.length_le_of_subset (l₂ := grid) (by
+    have bad := subset_bound n4 (l₂ := grid) (by
       intro p hp
       apply (eq p).mpr
       simp only [List.mem_cons] at hp
@@ -559,7 +563,7 @@ theorem not_translated (U : UniqueGap P) (S : Seven P)
       simp only [small,List.mem_cons,List.not_mem_nil,total]
       rcases hb with ⟨h1,h2,h3,h4⟩
       rcases h1 with h|h|h|h <;> rcases h2 with h'|h'|h'|h' <;> omega
-  have h := nd.length_le_of_subset sub
+  have h := subset_bound nd sub
   simp [ny,small] at h
 
 def turn (c e : Int) (x : Cell) : Cell := (c-x.1,e-x.2)
