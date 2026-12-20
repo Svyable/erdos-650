@@ -1,0 +1,65 @@
+name: Preserve first failure sources
+on:
+  push:
+    branches: [audit/650-book-replay]
+    paths: [.github/workflows/book-preserve.yml]
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        include:
+          - {name: donor-P15_5_13_1, id: '17346995091', hash: '646c879b608dcca96ff7bdd8896a2f6f7d3b5b9b342fab1d76062ca732a7ec5e'}
+          - {name: donor-P15_5_9_0, id: '17346900284', hash: '9b8992dda4065b15f0125bbfab2000c40d432b77ecb0ec74ac52479daf32c2a3'}
+          - {name: lower-workspace, id: '17346885476', hash: 'f5c0dd3abe621a4fb61294ee2078ed581ee8ac0877ac9ce6311340a56e22db8b'}
+          - {name: donor-P15_3_12_0, id: '17346805310', hash: 'e64eb775a567b5216054d28f0d536d8c4e7092185cbfd76bb510d35d762939d7'}
+          - {name: donor-P15_4_9_0, id: '17346771303', hash: '75cddfd8e129f8c612548ad4fb8a355d621320eabe1bfcaf785b0db2bd97e9c0'}
+          - {name: donor-P15_3_13_1, id: '17346766337', hash: '0b6a23a70043f6f51d7f990f33ae2d64989947b6a51cbf4aa843daa008aaa2f7'}
+          - {name: donor-P15_2_10_0, id: '17346766177', hash: '5bda63a64e1e8cb6fc15dfaf069055da4e379e3d5402f8e7e138acacfbf674af'}
+          - {name: donor-P15_4_11_0, id: '17346746540', hash: 'c7cebed07ac16297ac1b9277730c1216a85be85319228f5a30fb499c054da4b4'}
+          - {name: donor-P15_2_12_0, id: '17346680768', hash: '8f61c8bd025d6ef64b38889da207fe3875af950532a93638c633b2582c280723'}
+          - {name: donor-P15_5_9_1, id: '17346676568', hash: 'c2261d4ab2db2bc788b4333824b394052bfca1da1bd1b77513b8e2f30b39790b'}
+          - {name: donor-P15_3_11_0, id: '17346626098', hash: 'dd4a318f65e61a8e4c957a63ae2ddff677f78da6195d3135d2e0afccfe88429f'}
+          - {name: donor-P15_6_10_1, id: '17346626046', hash: 'f251b510be415e820ac8fd910784557cbba57c9d9bd6d07292d2e14853919100'}
+          - {name: donor-P15_4_10_0, id: '17346591256', hash: '1ea282887d917bff9b2067411767914e71f1f3033116aaaaa0b660867b480a1b'}
+          - {name: donor-P15_5_10_0, id: '17346571942', hash: '277bd0d8313dc6a2b295da99c21598d12bd9daf7681bcab93139b7bfa77e35cf'}
+          - {name: donor-P15_2_11_0, id: '17346522170', hash: 'b87e220395b1ac935236343f95396aa1839c6e59663cbb8e232176de882d4f60'}
+          - {name: donor-P15_4_12_1, id: '17346467310', hash: '1afad5245ccd3e02a65aef65094cc2103494c89287e27b2128f282a4a761ea23'}
+          - {name: donor-P15_4_8_0, id: '17346437658', hash: '15acb5512d9bafeb22dd473c475dad68d63932c572ba3043c2e2b78446912dc0'}
+          - {name: donor-P15_6_12_1, id: '17346426909', hash: 'd2d847a1a0bbd3aef1153fad5ebd28ea8404f555d48a8354da664253504d6ae3'}
+          - {name: donor-P15_6_9_0, id: '17346392930', hash: '05e53bd0e5c7261dd5346823055f4ff67af8f0530f830305491546a15b8eac01'}
+          - {name: donor-P15_4_11_1, id: '17346383151', hash: 'd3136104cb65561c4b6fac2c0bba3cc6814c27650e9621dc844fc22bc7f086b0'}
+          - {name: donor-P15_6_11_1, id: '17346157423', hash: 'c3e758efb96a169108b583f63b5281b09e2e85b1e4f9f78c81539c4b47133660'}
+          - {name: donor-P15_3_9_0, id: '17346107605', hash: '551a9aa59441815901034d85820dc8b69639af634ce9d240ad5151adabee2c86'}
+          - {name: donor-P15_3_10_0, id: '17345959723', hash: 'df681822d163a1b42e76bf8bae1e234804a108e01599b44820c8f088bf58f7f9'}
+          - {name: donor-P15_5_11_1, id: '17345914734', hash: 'f69b71691b83fc1134812ca1b477165509345ec706f818d2d056a540fbd22c0b'}
+          - {name: donor-P15_4_13_1, id: '17345869848', hash: '4721eb38b7ddd8f3533bf9d400460728a7b8f7b38edd73a18361ecc87dd241b4'}
+          - {name: donor-P15_4_9_1, id: '17345804499', hash: '0dbbbaca4479bbaa6ac63b902b2d60c2303b2a8e71e221b6ec89d3533bf79c55'}
+          - {name: donor-P15_2_13_0, id: '17345704834', hash: '432c04bd64b95f30fb1ee14dd703957478c881b3627a4b9298bee8cc7207e466'}
+    steps:
+      - name: Check original ZIP and isolate source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ matrix.id }}
+          SHA: ${{ matrix.hash }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > original.zip
+          echo "$SHA  original.zip" | sha256sum -c -
+          mkdir lean
+          unzip -p original.zip '*.tar.zst' | tar --zstd -xf - -C lean --wildcards '*.lean'
+          test -n "$(find lean -name '*.lean' -print -quit)"
+          find lean -name '*.lean' -print0 | sort -z | xargs -0 sha256sum > sources.sha256
+          tar -I 'zstd -9' -cf sources.tar.zst lean sources.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-${{ matrix.name }}
+          path: sources.tar.zst
+          retention-days: 90
+          compression-level: 0
