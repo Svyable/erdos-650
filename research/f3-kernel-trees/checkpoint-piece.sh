@@ -2,9 +2,8 @@
 # Run one checkpoint. GitHub exports RECOVERED for the following upload step.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-runner=$1 checkpoint=$2
-[[ $runner =~ ^([0-9]|1[01])$ && $checkpoint =~ ^[0-2]$ ]]
-index=$((runner + 12 * checkpoint))
+index=$1
+[[ $index =~ ^(0|[1-6]?[0-9]|7[01])$ ]]
 name="q-batch-$index"
 out="$RUNNER_TEMP/$name"
 args=(tools "$RUNNER_TEMP/base" "$RUNNER_TEMP/work" "$RUNNER_TEMP/input/p_15_4_11_0.json" "$out" "$index")

@@ -68,7 +68,7 @@ compile() {
 }
 export -f compile
 if [ "$mode" = piece ]; then
-  plan list --batch "$7" | xargs -r -P 3 -n 1 bash -c 'compile "$1"' _
+  plan list --batch "$7" | xargs -r -P 2 -n 1 bash -c 'compile "$1"' _
   plan pack --batch "$7" --shards "$shards"
 else
   compile "$donor/Root"

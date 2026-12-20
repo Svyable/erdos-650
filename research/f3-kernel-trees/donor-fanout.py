@@ -7,9 +7,7 @@ from pathlib import Path
 import re
 import shutil
 
-RUNNERS = 12
-CHECKPOINTS = 3
-BATCHES = RUNNERS * CHECKPOINTS
+BATCHES = 72
 
 def digest(path):
     if not path.is_file() or path.is_symlink():
