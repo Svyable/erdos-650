@@ -221,7 +221,7 @@ theorem two_steps (F : Frame a b c e T N) (H : Shape a b c e S) :
     have := steps3 F h R
     omega
 
-theorem no_three (F : Frame a b c e T N) (H : Shape a b c e S)
+theorem menu_no_three (F : Frame a b c e T N) (H : Shape a b c e S)
     (D : Fin 3 → Int) (inj : Function.Injective D)
     (rows : ∀ i, Repeat a b c e T N S (D i)) : False := by
   obtain ⟨x,y,h⟩ := two_steps F H
@@ -235,5 +235,63 @@ theorem no_three (F : Frame a b c e T N) (H : Shape a b c e S)
 
 #print axioms diameter
 #print axioms two_steps
+
+/-- S can be any subset of the sums of occupied outer cells.
+The two extreme corners are absent. The last two alternatives have
+only the b diagonal available in the shared three-by-three square. -/
+def Grid (a b c e : Int) (S : Int → Prop) : Prop :=
+  ∃ P : Int → Int → Prop,
+    (∀ s, S s → ∃ x y, P x y ∧ s = x+y) ∧
+    (∀ x y, P x y →
+      (x = 0 ∨ x = a ∨ x = b ∨ x = c) ∧
+      (y = 0 ∨ y = a ∨ y = b ∨ y = e) ∧
+      ¬ (x = 0 ∧ y = e) ∧ ¬ (x = c ∧ y = 0)) ∧
+    (((e = c+b-a ∨ c = e+b-a) ∧ ¬ P c e) ∨
+     (¬ P 0 0 ∧ ¬ P a a ∧
+       ((e = 2*b-a ∧ ¬ P b e) ∨ (c = 2*b-a ∧ ¬ P c b))))
+
+theorem grid_cover (H : Grid a b c e S) :
+    ∃ U, Shape a b c e U ∧ ∀ s, S s → U s := by
+  rcases H with ⟨P,hS,cell,h⟩
+  rcases h with ⟨h|h,hce⟩ | ⟨h0,ha,⟨h,hbe⟩ | ⟨h,hcb⟩⟩
+  · refine ⟨_,Or.inl ⟨h,rfl⟩,?_⟩
+    intro s hs
+    obtain ⟨x,y,hp,rfl⟩ := hS s hs
+    obtain ⟨hx,hy,h1,h2⟩ := cell x y hp
+    unfold sums0
+    rcases hx with rfl|rfl|rfl|rfl <;> rcases hy with rfl|rfl|rfl|rfl <;>
+      first | contradiction | omega
+  · refine ⟨_,Or.inr (Or.inl ⟨h,rfl⟩),?_⟩
+    intro s hs
+    obtain ⟨x,y,hp,rfl⟩ := hS s hs
+    obtain ⟨hx,hy,h1,h2⟩ := cell x y hp
+    unfold sums1
+    rcases hx with rfl|rfl|rfl|rfl <;> rcases hy with rfl|rfl|rfl|rfl <;>
+      first | contradiction | omega
+  · refine ⟨_,Or.inr (Or.inr (Or.inl ⟨h,rfl⟩)),?_⟩
+    intro s hs
+    obtain ⟨x,y,hp,rfl⟩ := hS s hs
+    obtain ⟨hx,hy,h1,h2⟩ := cell x y hp
+    unfold sums2
+    rcases hx with rfl|rfl|rfl|rfl <;> rcases hy with rfl|rfl|rfl|rfl <;>
+      first | contradiction | omega
+  · refine ⟨_,Or.inr (Or.inr (Or.inr ⟨h,rfl⟩)),?_⟩
+    intro s hs
+    obtain ⟨x,y,hp,rfl⟩ := hS s hs
+    obtain ⟨hx,hy,h1,h2⟩ := cell x y hp
+    unfold sums3
+    rcases hx with rfl|rfl|rfl|rfl <;> rcases hy with rfl|rfl|rfl|rfl <;>
+      first | contradiction | omega
+
+theorem no_three (F : Frame a b c e T N) (H : Grid a b c e S)
+    (D : Fin 3 → Int) (inj : Function.Injective D)
+    (rows : ∀ i, Repeat a b c e T N S (D i)) : False := by
+  obtain ⟨U,hU,inc⟩ := grid_cover H
+  apply menu_no_three F hU D inj
+  intro i
+  rcases rows i with ⟨g,s,t,l,hs,ht,hd,hl,hL,hnext⟩
+  refine ⟨g,s,t,l,inc _ hs,inc _ ht,hd,hl,hL,?_⟩
+  exact Or.imp (inc _) id hnext
+
 #print axioms no_three
 end Erdos650.Book
