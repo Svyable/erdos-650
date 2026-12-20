@@ -88,6 +88,26 @@ degree two on, at least one long label forced, i.e. `dichotomy.py Q L M R A base
 `(17,6,4,6)` with pure labels only is sat (the witness pattern); with a long
 label forced it is unsat (65 s, 87 s without degree two).
 
+## General window kN (stated, not tested)
+
+Same quantifiers with `(x, x + kN)`, `k ≥ 2`. The minimal-obstruction facts are
+pure bipartite-graph facts and hold for every `k`: `|G(S)| = |S| − 1`, every
+mark has at least two owners, and every mark set `T` has at least `|T| + 1`
+owners. Because they ignore the window, they cannot by themselves tell `3N` from
+`4N` or `5N`; on the 3N profiles above they carry no weight.
+
+The split does generalize. Each half-open band `(x+iN, x+(i+1)N]`, `i < k−1`,
+holds at least one multiple of every `a ≤ N`, and the last open band misses only
+`a = N` when `N ∣ x`. So a label is *pure* when it has exactly `k` multiples,
+one per band (a `k`-term progression across the `k` bands), and *long* when it
+has more; a long label again has two consecutive multiples inside one band.
+The pure half becomes: `q` progressions of distinct steps across `k` bands need
+at least `q` marks. Its 3N proof crosses cells of first band × last band with
+sums in the middle band; for `k ≥ 4` each label meets `k − 2` middle bands,
+which adds constraints, so the same crossing method should apply but the
+inequality and the threshold value change. No 4N or 5N threshold, witness or
+literature check is attempted here; 3N stays the target.
+
 ## First missing implication
 
 (W). A useful sharper form for a Lean target: in the PR51 full-menu model with
