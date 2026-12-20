@@ -1,0 +1,38 @@
+name: Book repeat capacity
+on:
+  push:
+    branches: [research/f3-book-repeat-capacity]
+    paths:
+      - 'research/f3-book/Repeat.lean'
+      - '.github/workflows/f3-book-repeat.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  repeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Check exact commit and install pinned Lean
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Check proof and audit dependencies
+        run: |
+          set -euo pipefail
+          lean --version
+          lean -j1 -DwarningAsError=true research/f3-book/Repeat.lean | tee audit.log
+          test "$(grep -Ec "depends on axioms: " audit.log)" = 3
+          python3 - <<'PY'
+          import re
+          lines = open('audit.log').read()
+          for name in ['diameter','two_steps','no_three']:
+              m = re.search(r"'Erdos650.Book\."+name+r"' depends on axioms: \[([^\]]*)\]", lines)
+              assert m and set(m[1].split(', ')) <= {'propext','Classical.choice','Quot.sound'}, lines
+          PY
