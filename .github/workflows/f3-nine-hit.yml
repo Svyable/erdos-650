@@ -36,7 +36,12 @@ jobs:
           mkdir "$LEAN_PATH"
           lean -DwarningAsError=true -o "$LEAN_PATH/NineHit.olean" "$src" 2>&1 | tee "$RUNNER_TEMP/audit.log"
           lean -DwarningAsError=true -o "$LEAN_PATH/NineHitCharge.olean" "$charge" 2>&1 | tee -a "$RUNNER_TEMP/audit.log"
-          leanchecker -v NineHitCharge
+          window=research/f3-book-anchor/NineHitWindow.lean
+          off=research/f3-book-anchor/NineHitOffWindow.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$window" "$off"; then exit 1; fi
+          lean -DwarningAsError=true -o "$LEAN_PATH/NineHitWindow.olean" "$window" 2>&1 | tee -a "$RUNNER_TEMP/audit.log"
+          lean -DwarningAsError=true -o "$LEAN_PATH/NineHitOffWindow.olean" "$off" 2>&1 | tee -a "$RUNNER_TEMP/audit.log"
+          leanchecker -v NineHitCharge NineHitWindow NineHitOffWindow
           python3 - "$RUNNER_TEMP/audit.log" <<'PY'
           import pathlib, re, sys
           expected = {
@@ -47,6 +52,7 @@ jobs:
               'weak_seam_counterexample', 'encodesStep_unique', 'encoded_gap_admissible',
               'four_hits_off_pair', 'offCharge_unique',
               'offCharge_long_avoids_half_lattice', 'exists_offCharge',
+              'common_gap_at_least_nine', 'common_row_card_at_most_two', 'at_least_nine_hits', 'nine_hit_anchor_le_step', 'mem_windowUnion', 'nine_hit_anchor_le_selected_step', 'odd_slot_off_anchor', 'three_two_slot_off_hits',
           }
           allowed = {'propext', 'Classical.choice', 'Quot.sound'}
           audit = pathlib.Path(sys.argv[1]).read_text()
