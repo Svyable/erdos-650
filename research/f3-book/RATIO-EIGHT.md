@@ -1,0 +1,11 @@
+# Quarter-anchor exclusion in real open 3N windows
+
+**Written packet theorem and Lean arithmetic core.** The actual-packet-to-ledger adapter is not yet formalized. This does not replace the checked first-failure theorem in #135. The disjoint charge is reused from [Five off anchor](../f3-five-off-anchor/README.md); the point here is a short targeted proof that works directly with real endpoints and does not require that the anchor is the smallest label.
+
+For a positive integer N, real x, and a family of q ≤ 16 distinct positive integer steps ≤ N, let the marks be the union of all multiples of the selected steps strictly in (x,x+3N). If the family is deficient (fewer than q marks), every selected step satisfies d > N/4. In particular no 4:1 overlap is possible, including the aligned seam.
+
+Fix a selected step d ≤ N/4. Let on count its complete lattice marks and off count all other marks. Consecutive d-multiples bound the two endpoint gaps by d, so 3N ≤ (on+1)d. Every step f with d | 2f contributes a distinct positive integer 2f/d, so their count c satisfies cd ≤ 2N.
+
+For a remaining step f, unless it has only two hits, charge it to an adjacent pair of off-lattice hits if one exists. Otherwise any four consecutive hits would have two lattice hits at distance f or 2f, impossible. The only remaining pattern is three hits off/on/off. Charge to the outer off-lattice pair. Its gap is 2f ≥ 3N/2, since the predecessor and successor of the three hits enclose the window. The first type has gap f ≤ N. Within a type the gap determines f; between types the gap ranges are disjoint. Thus the charges inject into the unordered pairs of off-lattice marks. The two-hit exception can occur only at f=N with aligned endpoints: predecessor and successor give 3N ≤ 3f, so equality is necessary. Let e count such an exception among noncommensurate steps. In particular e=0 if N=4d.
+
+The ledger has q ≤ c + choose(off,2) + e and on+off < q ≤ 16. The Lean theorem `Erdos650RatioEight.no_deficient_ledger` proves this is impossible. In the key case on=11, the span pins N=4d, so c≤8 and e=0. At off=4 the upper bound is 14, while deficiency needs at least 16 labels. At off≤3 the upper bound is at most 11. The other cases use only on=12 or on≥13. No case split over coordinates is used.

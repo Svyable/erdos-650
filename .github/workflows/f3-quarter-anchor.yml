@@ -1,0 +1,40 @@
+name: Open 3N quarter-anchor Lean core
+on:
+  push:
+    branches: [research/f3-book-quarter-anchor]
+    paths: ['research/f3-book/RatioEight.lean', '.github/workflows/f3-quarter-anchor.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install pinned Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+      - name: Replay and audit exact head
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "Source HEAD: $GITHUB_SHA"
+          src=research/f3-book/RatioEight.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$src"; then exit 1; fi
+          "$HOME/.elan/bin/elan" run leanprover/lean4:v4.33.1 lean -DwarningAsError=true "$src" | tee audit.log
+          python3 - <<'PY'
+          import pathlib,re
+          expected = {'disjoint_charge_lengths', 'four_hits_have_off_pair', 'no_deficient_ledger'}
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          rows = re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)", pathlib.Path("audit.log").read_text())
+          assert len(rows) == len(expected) and {x.rsplit('.',1)[-1] for x,_ in rows} == expected, rows
+          assert all({x.strip() for x in ax.split(',') if x.strip()} <= allowed for _,ax in rows), rows
+          print("AXIOM_AUDIT_PASS", len(rows))
+          PY
