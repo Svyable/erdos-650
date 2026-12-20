@@ -72,4 +72,86 @@ theorem three_two_slot_off_hits {X U d f : Nat} {marks : List Nat}
 #print axioms odd_slot_off_anchor
 #print axioms three_two_slot_off_hits
 
+
+/-- At the two-mark 3:2 seam, a selected 5:2 row supplies one of the four
+specific third half-lattice marks, or two further half-lattice marks.
+The offsets are in half-anchor steps. -/
+theorem five_two_slot_at_three_two_seam {X U d f g : Nat} {marks : List Nat}
+    (hd : 0 < d) (hf : 2*f = 3*d) (hg : 2*g = 5*d)
+    (hU : U = X + 9*d) (hXf : f ∣ X) (hXd : ¬ d ∣ X)
+    (hfull : ∀ v : Nat, g ∣ v → X < v → v < U → v ∈ marks) :
+    ∃ r, d = 2*r ∧
+      (IsHalfOffHit X U d g marks (X+2*r) ∨
+       IsHalfOffHit X U d g marks (X+16*r) ∨
+       IsHalfOffHit X U d g marks (X+10*r) ∨
+       (IsHalfOffHit X U d g marks (X+4*r) ∧
+         IsHalfOffHit X U d g marks (X+14*r)) ∨
+       IsHalfOffHit X U d g marks (X+8*r)) := by
+  let r := d/2
+  have hd' : d = 2*r := by dsimp [r]; omega
+  have hr : 0 < r := by omega
+  have hf' : f = 3*r := by omega
+  have hg' : g = 5*r := by omega
+  obtain ⟨t, ht⟩ := hXf
+  have htodd : t % 2 = 1 := by
+    by_cases he : t % 2 = 0
+    · exfalso
+      apply hXd
+      have ht' : t = 2*(t/2) := by omega
+      refine ⟨3*(t/2), ?_⟩
+      calc
+        X = f*t := ht
+        _ = (3*r)*(2*(t/2)) := by rw [hf', ← ht']
+        _ = d*(3*(t/2)) := by
+          rw [hd']
+          simp only [Nat.mul_comm, Nat.mul_left_comm, Nat.mul_assoc]
+    · omega
+  let y := 3*t
+  have hxy : X = r*y := by
+    rw [ht, hf']
+    simp [y, Nat.mul_assoc, Nat.mul_left_comm]
+  have hres : y % 30 = 3 ∨ y % 30 = 9 ∨ y % 30 = 15 ∨
+      y % 30 = 21 ∨ y % 30 = 27 := by dsimp [y]; omega
+  have port (j : Nat) (hj₀ : 0 < j) (hj₁ : j < 18)
+      (hj : (y+j)%10 = 5) : IsHalfOffHit X U d g marks (X+j*r) := by
+    let k := (y+j)/10
+    have hY : y+j = 10*k+5 := by dsimp [k]; omega
+    have hv : X+j*r = g*(2*k+1) := by
+      calc
+        X+j*r = r*(y+j) := by rw [hxy, Nat.mul_add, Nat.mul_comm r j]
+        _ = r*(10*k+5) := by rw [hY]
+        _ = g*(2*k+1) := by
+          rw [hg']
+          simp [Nat.mul_add, Nat.mul_assoc, Nat.mul_comm, Nat.mul_left_comm]
+          calc
+            r*(10*k) = r*((2*5)*k) := rfl
+            _ = 2*(r*(5*k)) := by rw [Nat.mul_assoc 2 5 k, Nat.mul_left_comm r 2]
+    have hlo : X < X+j*r := by
+      have hjr := Nat.mul_pos hj₀ hr
+      omega
+    have hhi : X+j*r < U := by
+      have hh := Nat.mul_lt_mul_of_pos_right hj₁ hr
+      rw [hU, hd']
+      omega
+    have hdvd : g ∣ X+j*r := ⟨_, hv⟩
+    have h₂ : 2*(X+j*r) = d*(5*(2*k+1)) := by
+      calc
+        2*(X+j*r) = (2*g)*(2*k+1) := by rw [hv, Nat.mul_assoc]
+        _ = d*(5*(2*k+1)) := by rw [hg, Nat.mul_comm 5 d, Nat.mul_assoc]
+    refine ⟨hfull _ hdvd hlo hhi, hlo, hhi, hdvd, ?_, ⟨_, h₂⟩⟩
+    intro hvd
+    obtain ⟨u, hu⟩ := hvd
+    rw [hu, Nat.mul_left_comm] at h₂
+    have hu' := Nat.eq_of_mul_eq_mul_left hd h₂
+    omega
+  refine ⟨r, hd', ?_⟩
+  rcases hres with h | h | h | h | h
+  · exact Or.inl (port 2 (by decide) (by decide) (by omega))
+  · exact Or.inr (Or.inl (port 16 (by decide) (by decide) (by omega)))
+  · exact Or.inr (Or.inr (Or.inl (port 10 (by decide) (by decide) (by omega))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inl
+      ⟨port 4 (by decide) (by decide) (by omega), port 14 (by decide) (by decide) (by omega)⟩)))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (port 8 (by decide) (by decide) (by omega)))))
+#print axioms five_two_slot_at_three_two_seam
+
 end Erdos650NineHit

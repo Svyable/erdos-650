@@ -52,7 +52,7 @@ jobs:
               'weak_seam_counterexample', 'encodesStep_unique', 'encoded_gap_admissible',
               'four_hits_off_pair', 'offCharge_unique',
               'offCharge_long_avoids_half_lattice', 'exists_offCharge',
-              'common_gap_at_least_nine', 'common_row_card_at_most_two', 'at_least_nine_hits', 'nine_hit_anchor_le_step', 'mem_windowUnion', 'nine_hit_anchor_le_selected_step', 'odd_slot_off_anchor', 'three_two_slot_off_hits',
+              'common_gap_at_least_nine', 'common_row_card_at_most_two', 'at_least_nine_hits', 'nine_hit_anchor_le_step', 'mem_windowUnion', 'nine_hit_anchor_le_selected_step', 'odd_slot_off_anchor', 'three_two_slot_off_hits', 'five_two_slot_at_three_two_seam',
           }
           allowed = {'propext', 'Classical.choice', 'Quot.sound'}
           audit = pathlib.Path(sys.argv[1]).read_text()
