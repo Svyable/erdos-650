@@ -161,7 +161,7 @@ theorem packet_no_three {T N : Int} (B : Box a b c d f e)
       have lo : 0 ≤ p.1+p.2 := by clear x2 y2; omega
       have hi : z.1+z.2 ≤ c+e := by clear x1 y1; omega
       omega
-    · refine ⟨⟨by omega,right⟩,_,_,e-r,rev q hq,rev p hp,by omega,?_,by omega,
+    · refine ⟨⟨by omega,by rw [h1]; exact right⟩,_,_,e-r,rev q hq,rev p hp,by omega,?_,by omega,
         Or.inr ⟨c-l,?_,by omega⟩⟩
       · unfold Row at rloc
         omega
