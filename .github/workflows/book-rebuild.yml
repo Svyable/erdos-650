@@ -1,0 +1,640 @@
+name: Open 3N source rebuild
+'on':
+  push:
+    branches:
+    - audit/650-book-replay
+    paths:
+    - .github/workflows/book-rebuild.yml
+    - book/replay.py
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  actions: read
+jobs:
+  base:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/checkout@v4
+      with:
+        repository: leanprover-community/mathlib4
+        ref: 0df444a360eaa60ab8c11dca51a86af692955474
+        path: mathlib-pinned
+        persist-credentials: false
+    - run: bash research/f3-kernel-trees/ci-lean.sh
+    - uses: actions/download-artifact@v4
+      with:
+        name: source-lower-workspace
+        path: raw
+        run-id: '50632437771'
+        github-token: ${{ github.token }}
+    - shell: bash
+      run: "set -euo pipefail\nexport ELAN_TOOLCHAIN=leanprover/lean4:v4.33.1\nexport F3_MATHLIB=\"$PWD/mathlib-pinned\"\nmkdir w\nexport LEAN_PATH=\"$PWD/w:$F3_MATHLIB/.lake/build/lib/lean\"\nfor l in\
+        \ \"$F3_MATHLIB\"/.lake/packages/*/.lake/build/lib/lean; do export LEAN_PATH=\"$LEAN_PATH:$l\"; done\nif test -f raw/sources.tar.zst; then\n (cd raw && tar --zstd -xf sources.tar.zst && sha256sum\
+        \ --quiet -c sources.sha256)\n test -z \"$(find raw/lean ! -type d ! -name '*.lean' -print -quit)\"\n cp -r raw/lean/. w/\nfi\ncd w\nfor f in ../incoming/*.tzst; do if test -f \"$f\"; then tar --zstd\
+        \ -xf \"$f\"; fi; done\npython3 ../book/replay.py base\ntar --zstd -cf ../base.tzst -- *.lean *.olean* *.log\n"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: base
+        path: base.tzst
+        compression-level: 0
+        retention-days: 14
+  lower:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    needs: base
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/checkout@v4
+      with:
+        repository: leanprover-community/mathlib4
+        ref: 0df444a360eaa60ab8c11dca51a86af692955474
+        path: mathlib-pinned
+        persist-credentials: false
+    - run: bash research/f3-kernel-trees/ci-lean.sh
+    - uses: actions/download-artifact@v4
+      with:
+        name: source-lower-workspace
+        path: raw
+        run-id: '50632437771'
+        github-token: ${{ github.token }}
+    - uses: actions/download-artifact@v4
+      with:
+        name: base
+        path: incoming
+    - shell: bash
+      run: "set -euo pipefail\nexport ELAN_TOOLCHAIN=leanprover/lean4:v4.33.1\nexport F3_MATHLIB=\"$PWD/mathlib-pinned\"\nmkdir w\nexport LEAN_PATH=\"$PWD/w:$F3_MATHLIB/.lake/build/lib/lean\"\nfor l in\
+        \ \"$F3_MATHLIB\"/.lake/packages/*/.lake/build/lib/lean; do export LEAN_PATH=\"$LEAN_PATH:$l\"; done\nif test -f raw/sources.tar.zst; then\n (cd raw && tar --zstd -xf sources.tar.zst && sha256sum\
+        \ --quiet -c sources.sha256)\n test -z \"$(find raw/lean ! -type d ! -name '*.lean' -print -quit)\"\n cp -r raw/lean/. w/\nfi\ncd w\nfor f in ../incoming/*.tzst; do if test -f \"$f\"; then tar --zstd\
+        \ -xf \"$f\"; fi; done\npython3 ../book/replay.py lower\ntar --zstd -cf ../built-lower.tzst .\n"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: built-lower
+        path: built-lower.tzst
+        compression-level: 0
+        retention-days: 14
+  donors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    needs: base
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        include:
+        - d: P15_3_9_0
+          mode: whole
+        - d: P15_4_11_1
+          mode: prepare
+        - d: P15_3_12_0
+          mode: whole
+        - d: P15_3_11_0
+          mode: prepare
+        - d: P15_2_11_0
+          mode: whole
+        - d: P15_2_13_0
+          mode: whole
+        - d: P15_5_10_0
+          mode: prepare
+        - d: P15_5_9_0
+          mode: whole
+        - d: P15_6_11_1
+          mode: whole
+        - d: P15_5_9_1
+          mode: whole
+        - d: P15_4_13_1
+          mode: whole
+        - d: P15_4_8_0
+          mode: whole
+        - d: P15_4_10_0
+          mode: prepare
+        - d: P15_4_9_0
+          mode: whole
+        - d: P15_5_11_1
+          mode: prepare
+        - d: P15_6_10_1
+          mode: whole
+        - d: P15_4_12_1
+          mode: prepare
+        - d: P15_2_10_0
+          mode: whole
+        - d: P15_4_11_0
+          mode: prepare
+        - d: P15_6_12_1
+          mode: whole
+        - d: P15_6_9_0
+          mode: whole
+        - d: P15_2_12_0
+          mode: whole
+        - d: P15_3_13_1
+          mode: whole
+        - d: P15_5_13_1
+          mode: whole
+        - d: P15_4_9_1
+          mode: whole
+        - d: P15_3_10_0
+          mode: prepare
+    env:
+      DONOR: ${{ matrix.d }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/checkout@v4
+      with:
+        repository: leanprover-community/mathlib4
+        ref: 0df444a360eaa60ab8c11dca51a86af692955474
+        path: mathlib-pinned
+        persist-credentials: false
+    - run: bash research/f3-kernel-trees/ci-lean.sh
+    - uses: actions/download-artifact@v4
+      with:
+        name: source-donor-${{ matrix.d }}
+        path: raw
+        run-id: '50632437771'
+        github-token: ${{ github.token }}
+    - uses: actions/download-artifact@v4
+      with:
+        name: base
+        path: incoming
+    - shell: bash
+      run: "set -euo pipefail\nexport ELAN_TOOLCHAIN=leanprover/lean4:v4.33.1\nexport F3_MATHLIB=\"$PWD/mathlib-pinned\"\nmkdir w\nexport LEAN_PATH=\"$PWD/w:$F3_MATHLIB/.lake/build/lib/lean\"\nfor l in\
+        \ \"$F3_MATHLIB\"/.lake/packages/*/.lake/build/lib/lean; do export LEAN_PATH=\"$LEAN_PATH:$l\"; done\nif test -f raw/sources.tar.zst; then\n (cd raw && tar --zstd -xf sources.tar.zst && sha256sum\
+        \ --quiet -c sources.sha256)\n test -z \"$(find raw/lean ! -type d ! -name '*.lean' -print -quit)\"\n cp -r raw/lean/. w/\nfi\ncd w\nfor f in ../incoming/*.tzst; do if test -f \"$f\"; then tar --zstd\
+        \ -xf \"$f\"; fi; done\npython3 ../book/replay.py ${{ matrix.mode }}\ntar --zstd -cf ../built-$DONOR.tzst \"$DONOR\"\n"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: built-${{ matrix.d }}
+        path: built-${{ matrix.d }}.tzst
+        compression-level: 0
+        retention-days: 14
+  pieces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    needs: donors
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        include:
+        - d: P15_4_11_1
+          i: 0
+          n: 30
+        - d: P15_4_11_1
+          i: 1
+          n: 30
+        - d: P15_4_11_1
+          i: 2
+          n: 30
+        - d: P15_4_11_1
+          i: 3
+          n: 30
+        - d: P15_4_11_1
+          i: 4
+          n: 30
+        - d: P15_4_11_1
+          i: 5
+          n: 30
+        - d: P15_4_11_1
+          i: 6
+          n: 30
+        - d: P15_4_11_1
+          i: 7
+          n: 30
+        - d: P15_4_11_1
+          i: 8
+          n: 30
+        - d: P15_4_11_1
+          i: 9
+          n: 30
+        - d: P15_4_11_1
+          i: 10
+          n: 30
+        - d: P15_4_11_1
+          i: 11
+          n: 30
+        - d: P15_4_11_1
+          i: 12
+          n: 30
+        - d: P15_4_11_1
+          i: 13
+          n: 30
+        - d: P15_4_11_1
+          i: 14
+          n: 30
+        - d: P15_4_11_1
+          i: 15
+          n: 30
+        - d: P15_4_11_1
+          i: 16
+          n: 30
+        - d: P15_4_11_1
+          i: 17
+          n: 30
+        - d: P15_4_11_1
+          i: 18
+          n: 30
+        - d: P15_4_11_1
+          i: 19
+          n: 30
+        - d: P15_4_11_1
+          i: 20
+          n: 30
+        - d: P15_4_11_1
+          i: 21
+          n: 30
+        - d: P15_4_11_1
+          i: 22
+          n: 30
+        - d: P15_4_11_1
+          i: 23
+          n: 30
+        - d: P15_4_11_1
+          i: 24
+          n: 30
+        - d: P15_4_11_1
+          i: 25
+          n: 30
+        - d: P15_4_11_1
+          i: 26
+          n: 30
+        - d: P15_4_11_1
+          i: 27
+          n: 30
+        - d: P15_4_11_1
+          i: 28
+          n: 30
+        - d: P15_4_11_1
+          i: 29
+          n: 30
+        - d: P15_3_11_0
+          i: 0
+          n: 7
+        - d: P15_3_11_0
+          i: 1
+          n: 7
+        - d: P15_3_11_0
+          i: 2
+          n: 7
+        - d: P15_3_11_0
+          i: 3
+          n: 7
+        - d: P15_3_11_0
+          i: 4
+          n: 7
+        - d: P15_3_11_0
+          i: 5
+          n: 7
+        - d: P15_3_11_0
+          i: 6
+          n: 7
+        - d: P15_5_10_0
+          i: 0
+          n: 5
+        - d: P15_5_10_0
+          i: 1
+          n: 5
+        - d: P15_5_10_0
+          i: 2
+          n: 5
+        - d: P15_5_10_0
+          i: 3
+          n: 5
+        - d: P15_5_10_0
+          i: 4
+          n: 5
+        - d: P15_4_10_0
+          i: 0
+          n: 17
+        - d: P15_4_10_0
+          i: 1
+          n: 17
+        - d: P15_4_10_0
+          i: 2
+          n: 17
+        - d: P15_4_10_0
+          i: 3
+          n: 17
+        - d: P15_4_10_0
+          i: 4
+          n: 17
+        - d: P15_4_10_0
+          i: 5
+          n: 17
+        - d: P15_4_10_0
+          i: 6
+          n: 17
+        - d: P15_4_10_0
+          i: 7
+          n: 17
+        - d: P15_4_10_0
+          i: 8
+          n: 17
+        - d: P15_4_10_0
+          i: 9
+          n: 17
+        - d: P15_4_10_0
+          i: 10
+          n: 17
+        - d: P15_4_10_0
+          i: 11
+          n: 17
+        - d: P15_4_10_0
+          i: 12
+          n: 17
+        - d: P15_4_10_0
+          i: 13
+          n: 17
+        - d: P15_4_10_0
+          i: 14
+          n: 17
+        - d: P15_4_10_0
+          i: 15
+          n: 17
+        - d: P15_4_10_0
+          i: 16
+          n: 17
+        - d: P15_5_11_1
+          i: 0
+          n: 13
+        - d: P15_5_11_1
+          i: 1
+          n: 13
+        - d: P15_5_11_1
+          i: 2
+          n: 13
+        - d: P15_5_11_1
+          i: 3
+          n: 13
+        - d: P15_5_11_1
+          i: 4
+          n: 13
+        - d: P15_5_11_1
+          i: 5
+          n: 13
+        - d: P15_5_11_1
+          i: 6
+          n: 13
+        - d: P15_5_11_1
+          i: 7
+          n: 13
+        - d: P15_5_11_1
+          i: 8
+          n: 13
+        - d: P15_5_11_1
+          i: 9
+          n: 13
+        - d: P15_5_11_1
+          i: 10
+          n: 13
+        - d: P15_5_11_1
+          i: 11
+          n: 13
+        - d: P15_5_11_1
+          i: 12
+          n: 13
+        - d: P15_4_12_1
+          i: 0
+          n: 16
+        - d: P15_4_12_1
+          i: 1
+          n: 16
+        - d: P15_4_12_1
+          i: 2
+          n: 16
+        - d: P15_4_12_1
+          i: 3
+          n: 16
+        - d: P15_4_12_1
+          i: 4
+          n: 16
+        - d: P15_4_12_1
+          i: 5
+          n: 16
+        - d: P15_4_12_1
+          i: 6
+          n: 16
+        - d: P15_4_12_1
+          i: 7
+          n: 16
+        - d: P15_4_12_1
+          i: 8
+          n: 16
+        - d: P15_4_12_1
+          i: 9
+          n: 16
+        - d: P15_4_12_1
+          i: 10
+          n: 16
+        - d: P15_4_12_1
+          i: 11
+          n: 16
+        - d: P15_4_12_1
+          i: 12
+          n: 16
+        - d: P15_4_12_1
+          i: 13
+          n: 16
+        - d: P15_4_12_1
+          i: 14
+          n: 16
+        - d: P15_4_12_1
+          i: 15
+          n: 16
+        - d: P15_4_11_0
+          i: 0
+          n: 37
+        - d: P15_4_11_0
+          i: 1
+          n: 37
+        - d: P15_4_11_0
+          i: 2
+          n: 37
+        - d: P15_4_11_0
+          i: 3
+          n: 37
+        - d: P15_4_11_0
+          i: 4
+          n: 37
+        - d: P15_4_11_0
+          i: 5
+          n: 37
+        - d: P15_4_11_0
+          i: 6
+          n: 37
+        - d: P15_4_11_0
+          i: 7
+          n: 37
+        - d: P15_4_11_0
+          i: 8
+          n: 37
+        - d: P15_4_11_0
+          i: 9
+          n: 37
+        - d: P15_4_11_0
+          i: 10
+          n: 37
+        - d: P15_4_11_0
+          i: 11
+          n: 37
+        - d: P15_4_11_0
+          i: 12
+          n: 37
+        - d: P15_4_11_0
+          i: 13
+          n: 37
+        - d: P15_4_11_0
+          i: 14
+          n: 37
+        - d: P15_4_11_0
+          i: 15
+          n: 37
+        - d: P15_4_11_0
+          i: 16
+          n: 37
+        - d: P15_4_11_0
+          i: 17
+          n: 37
+        - d: P15_4_11_0
+          i: 18
+          n: 37
+        - d: P15_4_11_0
+          i: 19
+          n: 37
+        - d: P15_4_11_0
+          i: 20
+          n: 37
+        - d: P15_4_11_0
+          i: 21
+          n: 37
+        - d: P15_4_11_0
+          i: 22
+          n: 37
+        - d: P15_4_11_0
+          i: 23
+          n: 37
+        - d: P15_4_11_0
+          i: 24
+          n: 37
+        - d: P15_4_11_0
+          i: 25
+          n: 37
+        - d: P15_4_11_0
+          i: 26
+          n: 37
+        - d: P15_4_11_0
+          i: 27
+          n: 37
+        - d: P15_4_11_0
+          i: 28
+          n: 37
+        - d: P15_4_11_0
+          i: 29
+          n: 37
+        - d: P15_4_11_0
+          i: 30
+          n: 37
+        - d: P15_4_11_0
+          i: 31
+          n: 37
+        - d: P15_4_11_0
+          i: 32
+          n: 37
+        - d: P15_4_11_0
+          i: 33
+          n: 37
+        - d: P15_4_11_0
+          i: 34
+          n: 37
+        - d: P15_4_11_0
+          i: 35
+          n: 37
+        - d: P15_4_11_0
+          i: 36
+          n: 37
+        - d: P15_3_10_0
+          i: 0
+          n: 5
+        - d: P15_3_10_0
+          i: 1
+          n: 5
+        - d: P15_3_10_0
+          i: 2
+          n: 5
+        - d: P15_3_10_0
+          i: 3
+          n: 5
+        - d: P15_3_10_0
+          i: 4
+          n: 5
+    env:
+      DONOR: ${{ matrix.d }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/checkout@v4
+      with:
+        repository: leanprover-community/mathlib4
+        ref: 0df444a360eaa60ab8c11dca51a86af692955474
+        path: mathlib-pinned
+        persist-credentials: false
+    - run: bash research/f3-kernel-trees/ci-lean.sh
+    - uses: actions/download-artifact@v4
+      with:
+        name: base
+        path: incoming
+    - uses: actions/download-artifact@v4
+      with:
+        name: built-${{ matrix.d }}
+        path: incoming
+    - shell: bash
+      run: "set -euo pipefail\nexport ELAN_TOOLCHAIN=leanprover/lean4:v4.33.1\nexport F3_MATHLIB=\"$PWD/mathlib-pinned\"\nmkdir w\nexport LEAN_PATH=\"$PWD/w:$F3_MATHLIB/.lake/build/lib/lean\"\nfor l in\
+        \ \"$F3_MATHLIB\"/.lake/packages/*/.lake/build/lib/lean; do export LEAN_PATH=\"$LEAN_PATH:$l\"; done\nif test -f raw/sources.tar.zst; then\n (cd raw && tar --zstd -xf sources.tar.zst && sha256sum\
+        \ --quiet -c sources.sha256)\n test -z \"$(find raw/lean ! -type d ! -name '*.lean' -print -quit)\"\n cp -r raw/lean/. w/\nfi\ncd w\nfor f in ../incoming/*.tzst; do if test -f \"$f\"; then tar --zstd\
+        \ -xf \"$f\"; fi; done\npython3 ../book/replay.py piece ${{ matrix.i }} ${{ matrix.n }}\ntar --zstd -cf ../built-$DONOR-${{ matrix.i }}.tzst -T ../pieces\n"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: built-${{ matrix.d }}-${{ matrix.i }}
+        path: built-${{ matrix.d }}-${{ matrix.i }}.tzst
+        compression-level: 0
+        retention-days: 14
+  final:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    needs:
+    - lower
+    - pieces
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - uses: actions/checkout@v4
+      with:
+        repository: leanprover-community/mathlib4
+        ref: 0df444a360eaa60ab8c11dca51a86af692955474
+        path: mathlib-pinned
+        persist-credentials: false
+    - run: bash research/f3-kernel-trees/ci-lean.sh
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: built-*
+        path: incoming
+        merge-multiple: true
+    - shell: bash
+      run: "set -euo pipefail\nexport ELAN_TOOLCHAIN=leanprover/lean4:v4.33.1\nexport F3_MATHLIB=\"$PWD/mathlib-pinned\"\nmkdir w\nexport LEAN_PATH=\"$PWD/w:$F3_MATHLIB/.lake/build/lib/lean\"\nfor l in\
+        \ \"$F3_MATHLIB\"/.lake/packages/*/.lake/build/lib/lean; do export LEAN_PATH=\"$LEAN_PATH:$l\"; done\nif test -f raw/sources.tar.zst; then\n (cd raw && tar --zstd -xf sources.tar.zst && sha256sum\
+        \ --quiet -c sources.sha256)\n test -z \"$(find raw/lean ! -type d ! -name '*.lean' -print -quit)\"\n cp -r raw/lean/. w/\nfi\ncd w\nfor f in ../incoming/*.tzst; do if test -f \"$f\"; then tar --zstd\
+        \ -xf \"$f\"; fi; done\npython3 ../book/replay.py join\ncd ..\nbash research/f3-kernel-trees/compose-sixteen.sh \"$PWD/w\"\ncd w\nLEAN_NUM_THREADS=1 leanchecker -v RankedRank15 FirstFailureSkeleton\
+        \ FirstFailure\ntar --zstd -cf ../book-final.tzst FirstFailure* RankedRank15.* Closure.log\n"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: book-final
+        path: book-final.tzst
+        compression-level: 0
+        retention-days: 14
