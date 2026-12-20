@@ -1,0 +1,99 @@
+name: Uncapped self-mirror donors for 16 labels
+# The three self-mirror singletons that hit #132's 25-minute generation cap.
+# Each job saves the raw tree and its SHA-256 as an artifact before any
+# replay, then replays it in Lean with whatever time is left. The
+# one-workspace build (f3-close-sixteen.yml) takes the raw tree from that
+# artifact by run id; it never regenerates it.
+# Generation finished in run 50451677446 (PR #135 head 8a8c0b9); manual only now,
+# so later pushes to this PR do not regenerate the trees.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  TOOLS_SHA: 38aeaf9355d4470dd1636985a615dfddc5d1318a
+  MATHLIB_SHA: 0df444a360eaa60ab8c11dca51a86af692955474
+jobs:
+  tree:
+    name: Tree ${{ matrix.donor }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        donor: [P15_5_11_1, P15_4_11_0, P15_4_12_1]
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      DONOR: ${{ matrix.donor }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.HEAD_SHA }}', persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.TOOLS_SHA }}', path: tools, persist-credentials: false}
+      - name: Generate the full donor tree (no time cap beyond the job's)
+        shell: bash
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+          F3_FREEZE_COLOUR: '1'
+          F3_COLOUR_FIRST: '1'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/raw"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet numpy scipy
+          cd "$RUNNER_TEMP/raw"
+          IFS=_ read -r rank left high strict <<< "${DONOR#P}"
+          test "$rank" = 15
+          /usr/bin/time -v timeout 300m "$RUNNER_TEMP/venv/bin/python" -I -u \
+            "$GITHUB_WORKSPACE/tools/research/f3-kernel-trees/gen.py" "$rank" "$left" "$high" "$strict" "p_${DONOR#P}.json" \
+            2>&1 | tee generator.log
+          test -s "p_${DONOR#P}.json"
+          if grep -q SURVIVOR generator.log; then exit 1; fi
+          sha256sum "p_${DONOR#P}.json" > SHA256SUMS
+          gzip -nk "p_${DONOR#P}.json"
+          sha256sum "p_${DONOR#P}.json.gz" > SHA256SUMS.gz
+          printf 'tools=%s\nprofile=%s\n' "$TOOLS_SHA" "$DONOR" > provenance.txt
+          cat SHA256SUMS SHA256SUMS.gz | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Save the raw tree before checking it
+        uses: actions/upload-artifact@v4
+        with:
+          name: raw-unverified-${{ matrix.donor }}
+          path: |
+            ${{ runner.temp }}/raw/p_*.json.gz
+            ${{ runner.temp }}/raw/SHA256SUMS*
+            ${{ runner.temp }}/raw/provenance.txt
+            ${{ runner.temp }}/raw/generator.log
+          retention-days: 30
+      - uses: actions/checkout@v4
+        with: {repository: leanprover-community/mathlib4, ref: '${{ env.MATHLIB_SHA }}', path: mathlib-pinned, persist-credentials: false}
+      - name: Install Lean and pinned imports
+        run: bash research/f3-kernel-trees/ci-lean.sh
+      - name: Raise the elaboration budget of the pieces theorem (resource limit only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I - <<'PY'
+          from pathlib import Path
+          p = Path("tools/research/f3-kernel-trees/split.py")
+          s = p.read_text()
+          old = "f'theorem pieces :"
+          assert s.count(old) == 1
+          p.write_text(s.replace(old, r"f'set_option maxHeartbeats 8000000 in\ntheorem pieces :"))
+          PY
+      - name: Kernel replay and audited donor conclusion
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd "$RUNNER_TEMP/raw" && sha256sum --strict -c SHA256SUMS)
+          F3_MATHLIB="$PWD/mathlib-pinned" F3_WORK="$RUNNER_TEMP/w" \
+            F3_JOBS=2 TABLE_ROWS=24 F3_FAMILY_ROWS=128 F3_FAMILY_SHADOW=1 CH=350 G=4 \
+            bash tools/research/f3-kernel-trees/check.sh "$RUNNER_TEMP/raw/p_${DONOR#P}.json" 2>&1 | tee "$RUNNER_TEMP/raw/replay.log"
+          test -s "$RUNNER_TEMP/w/$DONOR/All.olean"
+          python3 -I tools/research/f3-kernel-trees/audit.py "$RUNNER_TEMP/w" "$DONOR.closed" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: replay-logs-${{ matrix.donor }}
+          path: ${{ runner.temp }}/raw/*.log
+          if-no-files-found: warn
