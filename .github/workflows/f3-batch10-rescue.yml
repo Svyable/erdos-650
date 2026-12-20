@@ -1,0 +1,205 @@
+name: Recover only Erdős 650 donor batch 10
+on:
+  pull_request:
+    types: [opened, synchronize]
+    branches: [research/f3-checkpoint-production]
+    paths: [.github/workflows/f3-batch10-rescue.yml]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: f3-batch10-rescue
+  cancel-in-progress: false
+env:
+  TOOLS_SHA: 38aeaf9355d4470dd1636985a615dfddc5d1318a
+  MATHLIB_SHA: 0df444a360eaa60ab8c11dca51a86af692955474
+  DONOR: P15_4_11_0
+  RAW_SHA: 053e0f8842b84494a344f50ae46ee485cc523c46a248ea81b3ccc3763a831154
+  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+jobs:
+  pieces:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'research/f3-batch10-rescue'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.HEAD_SHA }}', persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.TOOLS_SHA }}', path: tools, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: leanprover-community/mathlib4, ref: '${{ env.MATHLIB_SHA }}', path: mathlib-pinned, persist-credentials: false}
+      - name: Install Lean and pinned imports
+        run: bash research/f3-kernel-trees/ci-lean.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: shared
+          run-id: '50533799418'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}
+      - name: Restore exact frozen inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          sha256sum --strict -c shared.sha256
+          tar -I zstd -xf shared.tar.zst
+          (cd base && sha256sum --quiet --strict -c SHA256SUMS-olean.txt)
+          (cd work && sha256sum --quiet --strict -c "$RUNNER_TEMP/base/SHA256SUMS-olean.txt")
+      - name: Compile one independently saved eighth of batch 10
+        env:
+          PART: ${{ matrix.part }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          py="$PWD/research/f3-kernel-trees/donor-fanout.py"
+          w="$RUNNER_TEMP/work"
+          raw="$RUNNER_TEMP/input/p_15_4_11_0.json"
+          math="$PWD/mathlib-pinned"
+          dest="$RUNNER_TEMP/part-$PART"
+          mkdir -p "$dest/$DONOR"
+          python3 -I "$py" list "$w" "$DONOR" "$raw" --batch 10 > "$dest/full-list"
+          mapfile -t qs < "$dest/full-list"
+          test "${#qs[@]}" -ge 8
+          rm "$dest/full-list"
+          cd "$w"
+          export LEAN_PATH="$w:$math/.lake/build/lib/lean"
+          for l in "$math"/.lake/packages/*/.lake/build/lib/lean "$math"/../*/.lake/build/lib/lean; do
+            if [ -d "$l" ]; then export LEAN_PATH="$LEAN_PATH:$l"; fi
+          done
+          for ((i=PART;i<${#qs[@]};i+=8)); do
+            q="${qs[i]}"
+            if ! elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true -j1 -o "$q.olean" "$q.lean" > "$q.log" 2>&1; then
+              cat "$q.log" >&2
+              exit 1
+            fi
+            for ext in olean log; do cp "$q.$ext" "$dest/$q.$ext"; done
+            for side in private server; do
+              if [ -f "$q.olean.$side" ]; then cp "$q.olean.$side" "$dest/$q.olean.$side"; fi
+            done
+            echo "ok $q"
+          done
+          sha256sum fanout.json > "$dest/plan.sha256"
+          (cd "$dest" && find "$DONOR" -type f -print0 | sort -z | xargs -0 -r sha256sum > files.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: batch10-part-${{ matrix.part }}
+          path: ${{ runner.temp }}/part-${{ matrix.part }}
+          if-no-files-found: error
+          retention-days: 7
+  final:
+    needs: pieces
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.HEAD_SHA }}', persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.TOOLS_SHA }}', path: tools, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: leanprover-community/mathlib4, ref: '${{ env.MATHLIB_SHA }}', path: mathlib-pinned, persist-credentials: false}
+      - name: Install Lean and pinned imports
+        run: bash research/f3-kernel-trees/ci-lean.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: shared
+          run-id: '50533799418'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}
+      - name: Restore exact frozen inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          sha256sum --strict -c shared.sha256
+          tar -I zstd -xf shared.tar.zst
+          (cd base && sha256sum --quiet --strict -c SHA256SUMS-olean.txt)
+          (cd work && sha256sum --quiet --strict -c "$RUNNER_TEMP/base/SHA256SUMS-olean.txt")
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: 'q-batch-*'
+          run-id: '50533799418'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/batches
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: 'batch10-part-*'
+          path: ${{ runner.temp }}/parts
+      - name: Rebuild exactly the missing receipt, then audit the whole donor
+        shell: bash
+        run: |
+          set -euo pipefail
+          here="$PWD/research/f3-kernel-trees"
+          w="$RUNNER_TEMP/work"
+          b="$RUNNER_TEMP/batches"
+          raw="$RUNNER_TEMP/input/p_15_4_11_0.json"
+          py="$here/donor-fanout.py"
+          test "$(find "$b" -maxdepth 1 -mindepth 1 -type d | wc -l)" -eq 71
+          test ! -e "$b/q-batch-10"
+          python3 -I "$py" list "$w" "$DONOR" "$raw" --batch 10 > "$RUNNER_TEMP/batch10.list"
+          stage="$RUNNER_TEMP/stage"
+          mkdir -p "$stage/$DONOR"
+          # Pack checks all common inputs, not just the manifest byte hash.
+          # Hard-link immutable inputs to the staging workspace without mutating the final workspace.
+          cp -al "$w/." "$stage/"
+          python3 -I - "$stage" "$RUNNER_TEMP/parts" "$RUNNER_TEMP/batch10.list" <<'PY'
+          from hashlib import sha256
+          from pathlib import Path
+          import shutil, sys
+          stage, parts, qlist = map(Path, sys.argv[1:])
+          qs = qlist.read_text().splitlines()
+          names = {f"batch10-part-{i}" for i in range(8)}
+          if {p.name for p in parts.iterdir()} != names or len(qs) < 8:
+              raise SystemExit("missing or unexpected recovery parts")
+          for i in range(8):
+              part = parts / f"batch10-part-{i}"
+              pin = sha256((stage / "fanout.json").read_bytes()).hexdigest()
+              if (part / "plan.sha256").read_text() != f"{pin}  fanout.json\n":
+                  raise SystemExit(f"part {i} used the wrong plan")
+              entries = {}
+              for line in (part / "files.sha256").read_text().splitlines():
+                  h, path = line.split("  ", 1)
+                  if path in entries:
+                      raise SystemExit(f"duplicate output {path}")
+                  entries[path] = h
+              need = {f"{q}.{ext}" for q in qs[i::8] for ext in ("olean", "log")}
+              optional = {f"{q}.olean.{side}" for q in qs[i::8] for side in ("private", "server")}
+              if not need <= entries.keys() <= need | optional:
+                  raise SystemExit(f"wrong files in part {i}")
+              for rel, expected in entries.items():
+                  f, dst = part / rel, stage / rel
+                  if f.is_symlink() or not f.is_file() or dst.exists():
+                      raise SystemExit(f"invalid or duplicate file {rel}")
+                  if sha256(f.read_bytes()).hexdigest() != expected:
+                      raise SystemExit(f"hash mismatch: {rel}")
+                  shutil.copyfile(f, dst)
+          PY
+          python3 -I "$py" pack "$stage" "$DONOR" "$raw" --batch 10 --shards "$b/q-batch-10"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: q-batch-10
+          path: ${{ runner.temp }}/batches/q-batch-10
+          if-no-files-found: error
+          retention-days: 7
+      - name: Build Root and All and audit the donor theorem
+        shell: bash
+        run: |
+          set -euo pipefail
+          F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/donor-fanout.sh final \
+            tools "$RUNNER_TEMP/base" "$RUNNER_TEMP/work" "$RUNNER_TEMP/input/p_15_4_11_0.json" "$RUNNER_TEMP/batches"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: base-workspace
+          path: ${{ runner.temp }}/base
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: donor-P15_4_11_0
+          path: ${{ runner.temp }}/batches/P15_4_11_0.tar.zst
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
