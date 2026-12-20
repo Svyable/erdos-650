@@ -1,0 +1,129 @@
+name: Recover the last P15_4_11_0 checkpoint and pack the donor
+# PR #141's run 50533799418 compiled 71 of the 72 P15_4_11_0 checkpoints.
+# Checkpoint 10 was stopped twice (runner shutdown, no Lean error) while its
+# two largest files, Q5050 and Q5122, compiled side by side (xargs -P 2); a
+# late Q module needs several GB because pieceOK passes subs.take j to the
+# search. This workflow reuses that run's frozen inputs and its 71 checked
+# q-batch artifacts unchanged, recompiles checkpoint 10 with one Lean
+# process at a time, and runs the same final join, Root/All build and
+# standard-axiom audit, using the scripts of PR #141 at 464cea2.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f3-recover-p15-4-11-0.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: f3-recover-P15_4_11_0
+  cancel-in-progress: false
+env:
+  TOOLS_SHA: 38aeaf9355d4470dd1636985a615dfddc5d1318a
+  MATHLIB_SHA: 0df444a360eaa60ab8c11dca51a86af692955474
+  FANOUT_SHA: 464cea2ba4f3a74517b32caad427b60cb124d86a
+  SOURCE_RUN: '50533799418'
+  DONOR: P15_4_11_0
+jobs:
+  piece10:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.FANOUT_SHA }}', persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.TOOLS_SHA }}', path: tools, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: leanprover-community/mathlib4, ref: '${{ env.MATHLIB_SHA }}', path: mathlib-pinned, persist-credentials: false}
+      - name: Install Lean and pinned imports
+        run: bash research/f3-kernel-trees/ci-lean.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: shared
+          run-id: ${{ env.SOURCE_RUN }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}
+      - name: Check the frozen handoff and restore it
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          sha256sum --strict -c shared.sha256
+          tar -I zstd -xf shared.tar.zst
+      - name: Compile checkpoint 10 one module at a time
+        shell: bash
+        run: |
+          set -euo pipefail
+          f=research/f3-kernel-trees/donor-fanout.sh
+          test "$(grep -c 'xargs -r -P 2 -n 1' "$f")" = 1
+          sed -i 's/xargs -r -P 2 -n 1/xargs -r -P 1 -n 1/' "$f"
+          grep -q 'xargs -r -P 1 -n 1' "$f"
+          (while sleep 120; do free -m | awk -v t="$(date -u +%H:%M)" '/Mem:/{print "mem " t " used " $3 " avail " $7}'; done) &
+          F3_MATHLIB="$PWD/mathlib-pinned" bash "$f" piece \
+            tools "$RUNNER_TEMP/base" "$RUNNER_TEMP/work" "$RUNNER_TEMP/input/p_15_4_11_0.json" \
+            "$RUNNER_TEMP/q-batch-10" 10
+      - uses: actions/upload-artifact@v4
+        with:
+          name: q-batch-10
+          path: ${{ runner.temp }}/q-batch-10
+          if-no-files-found: error
+          retention-days: 7
+
+  final:
+    needs: piece10
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.FANOUT_SHA }}', persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {ref: '${{ env.TOOLS_SHA }}', path: tools, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: leanprover-community/mathlib4, ref: '${{ env.MATHLIB_SHA }}', path: mathlib-pinned, persist-credentials: false}
+      - name: Install Lean and pinned imports
+        run: bash research/f3-kernel-trees/ci-lean.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: shared
+          run-id: ${{ env.SOURCE_RUN }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}
+      - name: Check the frozen handoff and restore it
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          sha256sum --strict -c shared.sha256
+          tar -I zstd -xf shared.tar.zst
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: 'q-batch-*'
+          run-id: ${{ env.SOURCE_RUN }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/batches
+      - uses: actions/download-artifact@v4
+        with:
+          name: q-batch-10
+          path: ${{ runner.temp }}/batches/q-batch-10
+      - name: Join all 72 Q batches, compile Root and All, and audit the donor theorem
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls "$RUNNER_TEMP/batches" | sort -V | tr '\n' ' '; echo
+          test "$(ls -d "$RUNNER_TEMP"/batches/q-batch-* | wc -l)" = 72
+          F3_MATHLIB="$PWD/mathlib-pinned" bash research/f3-kernel-trees/donor-fanout.sh final \
+            tools "$RUNNER_TEMP/base" "$RUNNER_TEMP/work" "$RUNNER_TEMP/input/p_15_4_11_0.json" \
+            "$RUNNER_TEMP/batches"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: donor-P15_4_11_0
+          path: ${{ runner.temp }}/batches/P15_4_11_0.tar.zst
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: base-workspace
+          path: ${{ runner.temp }}/base
+          if-no-files-found: error
+          retention-days: 7
