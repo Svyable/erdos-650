@@ -1,0 +1,36 @@
+name: Preserve the open 3N first failure Lean sources
+on:
+  pull_request:
+    paths: ['research/f3-source-archive/**', '.github/workflows/f3-source-archive.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recover:
+    if: github.event_name == 'workflow_dispatch' || (github.head_ref == 'proof/archive-first-failure-17' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: research/f3-source-archive
+      - name: Test recovery and tamper detection
+        working-directory: research/f3-source-archive
+        run: python3 -I test_recovery.py
+      - name: Verify input digests and follow the imports from FirstFailure
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -I research/f3-source-archive/collect.py
+          sha256sum FirstFailure.tar.zst | tee FirstFailure.tar.zst.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: first-failure-lean-sources
+          path: |
+            FirstFailure.tar.zst
+            FirstFailure.tar.zst.sha256
+          retention-days: 90
+          compression-level: 0
+          if-no-files-found: error
