@@ -1179,4 +1179,311 @@ theorem six_aligned_no_four {L T N O : Int} (B : Box a b c d f e)
 
 #print axioms seam_no_four
 #print axioms six_aligned_no_four
+
+private def Rare (xs : List Cell) (s : Int) :=
+  s ∈ xs.map total ∧ ∀ x ∈ xs, ∀ y ∈ xs, total x = s → total y = s → x = y
+
+/-- Below c we can code a cell by its first coordinate, above c by
+its second. Only the sum c can consume a fourth slot. -/
+private theorem no_three_rare (B : Box a b c d f e)
+    (xs : List Cell) (ys : List Int) (nd : xs.Nodup)
+    (nx : xs.length = 11) (ny : ys.length ≤ 5)
+    (I : InPools a b c d f e (· ∈ xs)) (cov : ∀ x ∈ xs, total x ∈ ys)
+    (p q r : Int) (hp : Rare xs p) (hq : Rare xs q) (hr : Rare xs r)
+    (pq : p ≠ q) (pr : p ≠ r) (qr : q ≠ r) : False := by
+  have sub (s : Int) (h : Rare xs s) : s ∈ ys := by
+    obtain ⟨x,hx,rfl⟩ := List.mem_map.mp h.1
+    exact cov x hx
+  let rest := ((ys.erase p).erase q).erase r
+  have len : rest.length ≤ 2 := by
+    have hq' := (List.mem_erase_of_ne (Ne.symm pq)).mpr (sub q hq)
+    have hr' := (List.mem_erase_of_ne (Ne.symm qr)).mpr
+      ((List.mem_erase_of_ne (Ne.symm pr)).mpr (sub r hr))
+    unfold rest
+    rw [List.length_erase_of_mem hr',List.length_erase_of_mem hq',List.length_erase_of_mem (sub p hp)]
+    omega
+  let tag (x : Cell) : Int :=
+    if total x ≤ c then (if x.1 = 0 then 0 else if x.1 = a then 1 else if x.1 = b then 2 else 3)
+    else (if x.2 = d then 0 else if x.2 = f then 1 else 2)
+  let code (x : Cell) : Cell :=
+    (total x, if total x = p ∨ total x = q ∨ total x = r then 4 else tag x)
+  let slots : List Cell := [(p,4),(q,4),(r,4),(c,3)] ++
+    rest.map (·,0) ++ rest.map (·,1) ++ rest.map (·,2)
+  have l := B.left
+  have h := B.right
+  have mem (x : Cell) (hx : x ∈ xs) : code x ∈ slots := by
+    simp only [code]
+    split
+    · rename_i eq
+      rcases eq with eq|eq|eq <;> simp [slots,eq]
+    · rename_i ne
+      simp only [not_or] at ne
+      have m : total x ∈ rest := (List.mem_erase_of_ne ne.2.2).mpr
+        ((List.mem_erase_of_ne ne.2.1).mpr ((List.mem_erase_of_ne ne.1).mpr (cov x hx)))
+      have loc : tag x = 0 ∨ tag x = 1 ∨ tag x = 2 ∨ (tag x = 3 ∧ total x = c) := by
+        obtain ⟨i,j⟩ := I x hx
+        unfold Row at i j
+        unfold tag total
+        repeat' first | split | omega
+      rcases loc with z|z|z|⟨z,eq⟩
+      · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
+          (List.mem_map.mpr ⟨total x,m,by simp [z]⟩)))
+      · exact List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨total x,m,by simp [z]⟩))
+      · exact List.mem_append_right _ (List.mem_map.mpr ⟨total x,m,by simp [z]⟩)
+      · simp [slots,z,eq]
+  have count := counting code xs slots nd mem (by
+    intro x hx y hy eq
+    simp only [code,Prod.mk.injEq] at eq
+    obtain ⟨same,ht⟩ := eq
+    rw [same] at ht
+    split at ht
+    · rename_i t
+      rcases t with z|z|z
+      · exact hp.2 x hx y hy (same.trans z) z
+      · exact hq.2 x hx y hy (same.trans z) z
+      · exact hr.2 x hx y hy (same.trans z) z
+    · obtain ⟨i,j⟩ := I x hx
+      obtain ⟨u,v⟩ := I y hy
+      unfold Row at i j u v
+      unfold tag at ht
+      rw [same] at ht
+      simp only [Prod.ext_iff]
+      unfold total at same ht
+      repeat' first | split at ht | omega)
+  simp [slots] at count
+  omega
+
+
+/-- In a span of at most two widths the two middle hits are consecutive.
+A row of half width is pinned to the seam. Every other repeat needs
+at least three fifths of a width. -/
+private theorem compact_hits {L T N O m : Int} (B : Box a b c d f e)
+    (W : Bands a b c d f e L T N) (cap : T+e ≤ 2*N) (hm : 0 < m)
+    (fit : Fits P a b c d f e L T N O m) (twice : Twice L N O m) :
+    ∃ x, Centers P (2*x-T) ∧ Centers P (2*(x+m)-T) ∧
+    Row a b c (x-m) ∧ Row d f e (x+2*m-T) ∧
+    ((2*m = N ∧ x = N ∧ 2*c = N) ∨
+      (5*(x-m) ≤ N ∧ 5*(x+2*m) ≥ 9*N ∧ 5*x ≤ 4*N ∧
+       6*N ≤ 5*(x+m) ∧ 5*(x+m) ≤ 7*N)) := by
+  have l := B.left
+  have r := B.right
+  obtain ⟨hL,hc,hT,he⟩ := W
+  obtain ⟨x,y,hx,xy,hy,dx,dy⟩ := twice
+  have sep := spacing dx dy xy
+  obtain ⟨u,ul,uu,du⟩ := next_multiple (L+1) O m hm
+  obtain ⟨v,vl,vu,dv⟩ := next_multiple (L+3*N-m) O m hm
+  have left := (fit u du (by omega) (by omega)).1 (by omega)
+  have right := (fit v dv (by omega) (by omega)).2.2 (by omega)
+  unfold Row at left right
+  have add (z : Int) (h : m ∣ z+O) : m ∣ z+m+O := by
+    rw [show z+m+O = z+O+m by omega]
+    exact Int.dvd_add h (Int.dvd_refl m)
+  have sub (z : Int) (h : m ∣ z+O) : m ∣ z-m+O := by
+    rw [show z-m+O = z+O-m by omega]
+    exact Int.dvd_sub h (Int.dvd_refl m)
+  have py := (fit (x+m) (add x dx) (by omega) (by omega)).2.1 (by omega) (by omega)
+  have pl := (fit (x-m) (sub x dx) (by omega) (by omega)).1 (by omega)
+  have dm : m ∣ x+2*m+O := by
+    rw [show x+2*m+O = x+m+m+O by omega]
+    exact add _ (add x dx)
+  have pr := (fit (x+2*m) dm (by omega) (by omega)).2.2 (by omega)
+  refine ⟨x,(fit x dx (by omega) (by omega)).2.1 hx (by omega),py,pl,pr,?_⟩
+  unfold Row at pl pr
+  have first := spacing du dx (by omega)
+  have last := spacing (add x dx) dv (by omega)
+  have leap (h : u+m < x) := spacing (add u du) dx h
+  have jump (h : x+2*m < v) := spacing dm dv h
+  by_cases half : 2*m = N
+  · have q : u+m < x := by omega
+    have := leap q
+    omega
+  · have h1 : u+m = x := by
+      apply Classical.byContradiction
+      intro bad
+      have := leap (by omega)
+      omega
+    have h2 : x+2*m = v := by
+      apply Classical.byContradiction
+      intro bad
+      have := jump (by omega)
+      omega
+    omega
+
+
+private def readLeft (N u p : Int) := if 5*p ≤ 4*N then p-u else (p-u)/2
+private def readRight (N v p : Int) := if 5*p ≤ 4*N then (v-p)/2 else v-p
+
+private theorem read_ports {N x m p : Int} (hn : 0 < N)
+    (small : 5*x ≤ 4*N) (large : 6*N ≤ 5*(x+m)) (hit : x = p ∨ x+m = p) :
+    m = readLeft N (x-m) p ∧ m = readRight N (x+2*m) p := by
+  unfold readLeft readRight
+  split <;> omega
+
+private theorem rare_cover (B : Box a b c d f e)
+    (xs : List Cell) (ys : List Int) (nd : xs.Nodup)
+    (nx : xs.length = 11) (ny : ys.length ≤ 5)
+    (I : InPools a b c d f e (· ∈ xs)) (cov : ∀ x ∈ xs, total x ∈ ys) :
+    ∃ p q : Int, ∀ s, Rare xs s → s = p ∨ s = q := by
+  by_cases h : ∃ p, Rare xs p
+  · obtain ⟨p,hp⟩ := h
+    by_cases j : ∃ q, Rare xs q ∧ p ≠ q
+    · obtain ⟨q,hq,n⟩ := j
+      refine ⟨p,q,?_⟩
+      intro s hs
+      by_cases h1 : p = s
+      · exact Or.inl h1.symm
+      by_cases h2 : q = s
+      · exact Or.inr h2.symm
+      exact False.elim (no_three_rare B xs ys nd nx ny I cov p q s hp hq hs n h1 h2)
+    · exact ⟨p,p,fun s hs => Or.inl (Eq.symm (Classical.byContradiction (fun n => j ⟨s,hs,n⟩)))⟩
+  · exact ⟨0,0,fun s hs => False.elim (h ⟨s,hs⟩)⟩
+
+private theorem only_four_marks {N : Int} (hn : 0 < N)
+    {m : Fin 5 → Int} (inj : Function.Injective m)
+    (p q r s : Int)
+    (hits : ∀ i, ∃ x, 5*x ≤ 4*N ∧ 6*N ≤ 5*(x+m i) ∧
+      (x = p ∨ x = q ∨ x = r ∨ x = s) ∧
+      (x+m i = p ∨ x+m i = q ∨ x+m i = r ∨ x+m i = s)) : False := by
+  let edges := fun a : Int => if 5*a ≤ 4*N then [a] else []
+  let high := fun a : Int => if 5*a ≤ 4*N then [] else [a]
+  let lo := edges p ++ edges q ++ edges r ++ edges s
+  let hi := high p ++ high q ++ high r ++ high s
+  have sum : lo.length + hi.length = 4 := by
+    have each (a : Int) : (edges a).length + (high a).length = 1 := by
+      unfold edges high
+      split <;> rfl
+    simp only [lo,hi,List.length_append]
+    have hp := each p
+    have hq := each q
+    have hr := each r
+    have hs := each s
+    omega
+  let diffs := lo.flatMap (fun x => hi.map (fun y => y-x))
+  have size (l : List Int) :
+      (l.flatMap (fun x => hi.map (fun y => y-x))).length = l.length * hi.length := by
+    induction l with
+    | nil => simp
+    | cons x xs ih => simp only [List.flatMap_cons,List.length_append,List.length_map,ih,List.length_cons,Nat.add_mul,Nat.one_mul,Nat.add_comm]
+  have cnt := counting m [0,1,2,3,4] diffs (by decide) (by
+    intro i _
+    obtain ⟨x,sm,lg,hx,hy⟩ := hits i
+    have ml : x ∈ lo := by
+      rcases hx with z|z|z|z <;> subst x <;> simp [lo,edges,sm]
+    have mh : x+m i ∈ hi := by
+      have big : ¬ 5*(x+m i) ≤ 4*N := by omega
+      rcases hy with z|z|z|z <;> rw [z] at big ⊢ <;> simp [hi,high,big]
+    exact List.mem_flatMap.mpr ⟨x,ml,List.mem_map.mpr ⟨x+m i,mh,by omega⟩⟩)
+    (fun _ _ _ _ h => inj h)
+  unfold diffs at cnt
+  rw [size] at cnt
+  change 5 ≤ _ at cnt
+  have nums : lo.length = 0 ∨ lo.length = 1 ∨ lo.length = 2 ∨ lo.length = 3 ∨ lo.length = 4 := by omega
+  rcases nums with h|h|h|h|h <;> rw [h,Nat.mul_comm] at cnt <;> omega
+
+
+/-- Two spare middle marks are allowed when the maximum gap fits.
+Five repeats would force three early left and three late right marks.
+Every extracted partner would then have a unique cell. -/
+theorem five_compact_no_five {L T N O A D : Int} (B : Box a b c d f e)
+    (W : Bands a b c d f e L T N) (xs : List Cell) (ys : List Int)
+    (nd : xs.Nodup) (nx : xs.length = 11) (ny : ys.length ≤ 5)
+    (I : InPools a b c d f e (· ∈ xs)) (cov : ∀ x ∈ xs, total x ∈ ys)
+    (cap : T+e ≤ 2*N)
+    (free : ∀ x, Centers P (2*x-T) → x = A ∨ x = D ∨ Centers (· ∈ xs) (2*x-T))
+    (m : Fin 5 → Int) (inj : Function.Injective m)
+    (pos : ∀ i, 0 < m i)
+    (fits : ∀ i, Fits P a b c d f e L T N O (m i))
+    (twice : ∀ i, Twice L N O (m i)) : False := by
+  have l := B.left
+  have r := B.right
+  have hl := W.left
+  have ht := W.right
+  have hc := W.leftEnd
+  have hn : 0 < N := by omega
+  have rows := fun i : Fin 5 => compact_hits B W cap (pos i) (fits i) (twice i)
+  have hit (i : Fin 5) (x : Int) (hx : Centers P (2*x-T))
+      (hy : Centers P (2*(x+m i)-T)) (big : 2*m i > N) :
+      (x = A ∨ x+m i = A) ∨ (x = D ∨ x+m i = D) := by
+    rcases free x hx with h|h|h
+    · exact Or.inl (Or.inl h)
+    · exact Or.inr (Or.inl h)
+    rcases free _ hy with j|j|j
+    · exact Or.inl (Or.inr j)
+    · exact Or.inr (Or.inr j)
+    have h1 := (center_bounds B I h).1
+    have h2 := (center_bounds B I j).2.1
+    omega
+  have full (i : Fin 5) : 2*m i ≠ N := by
+    intro he
+    obtain ⟨x,_,hy,_,_,z⟩ := rows i
+    have eq : x = N := by omega
+    have ac : 2*c = N := by omega
+    have spare : ∃ p, ∀ j, 2*m j ≠ N → ∀ y,
+        5*y ≤ 4*N → 5*(y+m j) ≤ 7*N →
+        ((y = A ∨ y+m j = A) ∨ (y = D ∨ y+m j = D)) → y = p ∨ y+m j = p := by
+      rcases free _ hy with h|h|h
+      · exact ⟨D,by intros; omega⟩
+      · exact ⟨A,by intros; omega⟩
+      · have := (center_bounds B I h).2.1
+        omega
+    obtain ⟨p,hp⟩ := spare
+    apply no_fifth inj (N/2) (readLeft N 0 p) (readLeft N a p) (readLeft N b p)
+    intro j
+    by_cases h : 2*m j = N
+    · exact Or.inl (by omega)
+    obtain ⟨y,py,qy,u,_,k⟩ := rows j
+    obtain ⟨small,large,sm,lg,up⟩ := k.resolve_left (by omega)
+    have used := hp j h y sm up (hit j y py qy (by omega))
+    have dec := (read_ports hn sm lg used).1
+    unfold Row at u
+    have hu : y-m j = 0 ∨ y-m j = a ∨ y-m j = b := by omega
+    rcases hu with h1|h1|h1 <;> rw [h1] at dec <;> grind
+  have early : 5*b ≤ N := by
+    apply Classical.byContradiction
+    intro bad
+    apply no_fifth inj (readLeft N 0 A) (readLeft N a A) (readLeft N 0 D) (readLeft N a D)
+    intro i
+    obtain ⟨x,hx,hy,u,_,k⟩ := rows i
+    obtain ⟨small,large,sm,lg,_⟩ := k.resolve_left (fun h => full i h.1)
+    unfold Row at u
+    have hu : x-m i = 0 ∨ x-m i = a := by omega
+    rcases hit i x hx hy (by omega) with hh|hh <;>
+      have dec := (read_ports hn sm lg hh).1 <;>
+      rcases hu with h|h <;> rw [h] at dec <;> grind
+  have late : 9*N ≤ 5*(T+d) := by
+    apply Classical.byContradiction
+    intro bad
+    apply no_fifth inj (readRight N (T+f) A) (readRight N (T+e) A)
+      (readRight N (T+f) D) (readRight N (T+e) D)
+    intro i
+    obtain ⟨x,hx,hy,_,v,k⟩ := rows i
+    obtain ⟨small,large,sm,lg,_⟩ := k.resolve_left (fun h => full i h.1)
+    unfold Row at v
+    have hv : x+2*m i = T+f ∨ x+2*m i = T+e := by omega
+    rcases hit i x hx hy (by omega) with hh|hh <;>
+      have dec := (read_ports hn sm lg hh).2 <;>
+      rcases hv with h|h <;> rw [h] at dec <;> grind
+  obtain ⟨p,q,hpq⟩ := rare_cover B xs ys nd nx ny I cov
+  have cover (x : Int) (hx : Centers P (2*x-T)) (outside : 5*x ≤ 4*N ∨ 6*N ≤ 5*x) :
+      x = A ∨ x = D ∨ x = (T+p)/2 ∨ x = (T+q)/2 := by
+    rcases free x hx with h|h|⟨z,hz,eq⟩
+    · exact Or.inl h
+    · exact Or.inr (Or.inl h)
+    have single : Rare xs (2*x-T) := by
+      refine ⟨List.mem_map.mpr ⟨z,hz,eq⟩,?_⟩
+      intro u hu v hv h1 h2
+      obtain ⟨i,j⟩ := I u hu
+      obtain ⟨k,t⟩ := I v hv
+      unfold Row at i j k t
+      unfold total at h1 h2
+      apply Prod.ext <;> omega
+    have := hpq _ single
+    omega
+  apply only_four_marks hn inj A D ((T+p)/2) ((T+q)/2)
+  intro i
+  obtain ⟨x,hx,hy,_,_,k⟩ := rows i
+  obtain ⟨_,_,sm,lg,_⟩ := k.resolve_left (fun h => full i h.1)
+  exact ⟨x,sm,lg,cover _ hx (Or.inl sm),cover _ hy (Or.inr lg)⟩
+
+#print axioms five_compact_no_five
 end Erdos650.Book
