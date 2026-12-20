@@ -1,7 +1,7 @@
 name: FC650 finite-start exact replay
 on:
   push:
-    branches: [research/fc650-finite-starts-palomar]
+    branches: [main, research/fc650-finite-starts-palomar]
     paths: [palomar-finite-starts/**, .github/workflows/fc650-finite-starts.yml]
   workflow_dispatch:
 permissions:
@@ -9,7 +9,7 @@ permissions:
 jobs:
   replay:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 120
     defaults:
       run:
         shell: bash
@@ -37,3 +37,24 @@ jobs:
               assert m and set(map(str.strip, m[1].split(','))) <= allowed, (name, log)
           PY
           lake env lean Challenge.lean
+      - name: Compare the definitions and all five proofs in the sandbox
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap
+          prefix=$(lean --print-prefix)
+          python3 - "$prefix" "$RUNNER_TEMP/compare.json" <<'PY'
+          import json, pathlib, sys
+          prefix, out = sys.argv[1:]
+          cfg = json.loads(pathlib.Path("comparator.json").read_text())
+          if "external_kernels" in cfg or len(set(cfg["theorem_names"])) != 5:
+              raise SystemExit("unexpected submission configuration")
+          cfg.pop("enable_nanoda")
+          cfg["external_kernels"] = {
+              "nanoda": [prefix + "/bin/nanoda_bin"],
+              "con-ron": [prefix + "/bin/con-ron"],
+          }
+          pathlib.Path(out).write_text(json.dumps(cfg))
+          PY
+          lake comparator --config "$RUNNER_TEMP/compare.json"

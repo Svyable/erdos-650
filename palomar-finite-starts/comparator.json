@@ -7,5 +7,15 @@
     "Erdos650.windowMatching_real_iff_lcm",
     "Erdos650.f_eq_sSup_finite_starts",
     "Erdos650.windowMatching_real_iff_event_starts"
-  ]
+  ],
+  "definition_names": [
+    "Erdos650.f",
+    "Erdos650.WindowMatching"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "enable_nanoda": true
 }
