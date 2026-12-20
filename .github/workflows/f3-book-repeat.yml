@@ -5,6 +5,7 @@ on:
     paths:
       - 'research/f3-book/Repeat.lean'
       - 'research/f3-book/Shapes.lean'
+      - 'research/f3-book/Stack.lean'
       - '.github/workflows/f3-book-repeat.yml'
   workflow_dispatch:
 permissions:
@@ -12,7 +13,7 @@ permissions:
 jobs:
   repeat:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -28,21 +29,25 @@ jobs:
         run: |
           set -euo pipefail
           lean --version
-          lean -j1 -DwarningAsError=true research/f3-book/Shapes.lean | tee shapes.log
+          cd research/f3-book
+          export LEAN_PATH=.
+          for unit in Shapes Repeat Stack; do
+            lean -j1 -DwarningAsError=true -o "$unit.olean" "$unit.lean" | tee "$unit.log"
+          done
           python3 - <<'PY'
           import re
-          lines = open('shapes.log').read()
-          for name in ['rich_of_packet','supply_tie','edge_forced']:
-              assert "'Erdos650.Book."+name+"'" in lines, lines
-          for deps in re.findall(r'depends on axioms: \[([^\]]*)\]', lines):
-              assert set(deps.split(', ')) <= {'propext','Classical.choice','Quot.sound'}, lines
-          PY
-          lean -j1 -DwarningAsError=true research/f3-book/Repeat.lean | tee audit.log
-          test "$(grep -Ec "depends on axioms: " audit.log)" = 3
-          python3 - <<'PY'
-          import re
-          lines = open('audit.log').read()
-          for name in ['diameter','two_steps','no_three']:
-              m = re.search(r"'Erdos650.Book\."+name+r"' depends on axioms: \[([^\]]*)\]", lines)
-              assert m and set(m[1].split(', ')) <= {'propext','Classical.choice','Quot.sound'}, lines
+          targets = {
+              'Shapes': ['rich_of_packet', 'supply_tie', 'edge_forced', 'eight_shapes',
+                         'maximum_corner', 'neighboring_corners', 'single_hole_control'],
+              'Repeat': ['diameter', 'two_steps', 'no_three', 'two_possible'],
+              'Stack': ['orientation_grids', 'packet_no_three'],
+          }
+          for module, names in targets.items():
+              lines = open(module + '.log').read()
+              for name in names:
+                  prefix = "'Erdos650.Book." + name + "' "
+                  if prefix + 'does not depend on any axioms' in lines:
+                      continue
+                  deps = re.search(re.escape(prefix) + r'depends on axioms: \[([^\]]*)\]', lines)
+                  assert deps and set(deps[1].split(', ')) <= {'propext','Classical.choice','Quot.sound'}, lines
           PY
