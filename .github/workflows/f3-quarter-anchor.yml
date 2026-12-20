@@ -2,7 +2,7 @@ name: Open 3N quarter-anchor Lean core
 on:
   push:
     branches: [research/f3-book-quarter-anchor]
-    paths: ['research/f3-book/RatioEight.lean', '.github/workflows/f3-quarter-anchor.yml']
+    paths: ['research/f3-book/RatioEight.lean', 'research/f3-book/TwoAnchor.lean', '.github/workflows/f3-quarter-anchor.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,12 +26,14 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           echo "Source HEAD: $GITHUB_SHA"
-          src=research/f3-book/RatioEight.lean
-          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$src"; then exit 1; fi
-          "$HOME/.elan/bin/elan" run leanprover/lean4:v4.33.1 lean -DwarningAsError=true "$src" | tee audit.log
+          sources=(research/f3-book/RatioEight.lean research/f3-book/TwoAnchor.lean)
+          for src in "${sources[@]}"; do
+            if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$src"; then exit 1; fi
+            "$HOME/.elan/bin/elan" run leanprover/lean4:v4.33.1 lean -DwarningAsError=true "$src"
+          done | tee audit.log
           python3 - <<'PY'
           import pathlib,re
-          expected = {'disjoint_charge_lengths', 'four_hits_have_off_pair', 'no_deficient_ledger', 'odd_slot_hits', 'anchor_gap_not_charge', 'no_deficient_short_step_ledger'}
+          expected = {'disjoint_charge_lengths', 'four_hits_have_off_pair', 'no_deficient_ledger', 'odd_slot_hits', 'anchor_gap_not_charge', 'no_deficient_short_step_ledger', 'alternating_seam', 'three_collapses', 'no_three_in_bucket', 'two_anchor_ledger'}
           allowed = {'propext','Classical.choice','Quot.sound'}
           rows = re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)", pathlib.Path("audit.log").read_text())
           assert len(rows) == len(expected) and {x.rsplit('.',1)[-1] for x,_ in rows} == expected, rows
