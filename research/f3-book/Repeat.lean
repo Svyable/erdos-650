@@ -293,5 +293,29 @@ theorem no_three (F : Frame a b c e T N) (H : Grid a b c e S)
   refine ⟨g,s,t,l,inc _ hs,inc _ ht,hd,hl,hL,?_⟩
   exact Or.imp (inc _) id hnext
 
+
+/-- Sharpness for the relaxed grid conditions only. These two steps
+need not be simultaneous rows of multiples in an actual open window. -/
+theorem two_possible :
+    ∃ S, Frame 4 6 8 10 24 15 ∧ Grid 4 6 8 10 S ∧
+      Repeat 4 6 8 10 24 15 S 12 ∧ Repeat 4 6 8 10 24 15 S 16 := by
+  let P : Int → Int → Prop := fun x y =>
+    (x = 0 ∨ x = 4 ∨ x = 6 ∨ x = 8) ∧
+    (y = 0 ∨ y = 4 ∨ y = 6 ∨ y = 10) ∧
+    ¬ (x = 0 ∧ y = 10) ∧ ¬ (x = 8 ∧ y = 0) ∧
+    ¬ (x = 8 ∧ y = 10) ∧ ¬ (x = 4 ∧ y = 4) ∧ ¬ (x = 6 ∧ y = 6)
+  let S : Int → Prop := fun s => ∃ x y, P x y ∧ s = x+y
+  have zero : S 0 := ⟨0,0,by unfold P; decide, rfl⟩
+  have u : S 12 := ⟨8,4,by unfold P; decide, rfl⟩
+  have v : S 16 := ⟨6,10,by unfold P; decide, rfl⟩
+  refine ⟨S,by constructor <;> decide,⟨P,fun _ h => h,?_,?_⟩,?_,?_⟩
+  · exact fun _ _ h => ⟨h.1,h.2.1,h.2.2.1,h.2.2.2.1⟩
+  · exact Or.inl ⟨Or.inl (by decide),by unfold P; decide⟩
+  · exact ⟨by constructor <;> decide,0,12,6,zero,u,rfl,by decide,rfl,
+      Or.inr ⟨0,by decide,rfl⟩⟩
+  · exact ⟨by constructor <;> decide,0,16,4,zero,v,rfl,by decide,rfl,
+      Or.inr ⟨4,by decide,rfl⟩⟩
+
+#print axioms two_possible
 #print axioms no_three
 end Erdos650.Book
