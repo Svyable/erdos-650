@@ -1,6 +1,36 @@
 import Shapes
 import Repeat
 
+/-!
+# Eleven extracted cells in four-by-four outer pools
+
+Translate by the first left mark O. The left offsets are 0,a,b,c.
+The right offsets are T plus 0,d,f,e. A cell p contributes doubled
+middle coordinate T + total p and doubled step T + gap p.
+L is the integer floor of the translated window origin. Fits uses only
+strictly interior integer hits, so it never needs the excluded right end.
+
+The proofs below use two complementary counts.
+
+* eight_shapes in Shapes.lean classifies the case of
+  seven realized sums with both extreme differences absent.
+  window_no_three carries that classification to actual multiples.
+* Without fixing the corners, deleting three cells still leaves a
+  collision on seven sums. If both neighbors exceed the step cap,
+  only two holes remain available to a crossed collision. Each hole
+  has at most one occupied mate, so deleting one endpoint of each
+  possible collision suffices. This contradiction gives force_neighbor.
+  Reading the multiples from that end gives all_corners_no_five.
+
+On six sums a fourth deletion is available. This forces both neighbor
+bounds and permits a spare middle mark, including the aligned seam.
+On five sums the compact-span argument instead counts singleton sums.
+
+These are packet lemmas. The extraction from a general Hall deficit,
+the coverage of the middle hits and the number of repeat labels are
+separate obligations. The finite threshold certificate is independent.
+-/
+
 namespace Erdos650.Book
 
 variable {a b c d f e : Int} {P : Cell → Prop}
@@ -351,8 +381,8 @@ theorem span_law {L T N O m : Int} (B : Box a b c d f e)
   have sep := spacing dx dy xy
   have px := (fit x dx (by omega) (by omega)).2.1 hx (by omega)
   have py := (fit y dy (by omega) (by omega)).2.1 (by omega) hy
-  obtain ⟨xl,_,xs,_⟩ := center_bounds B I px
-  obtain ⟨_,yu,_,ys⟩ := center_bounds B I py
+  have xl := (center_bounds B I px).1
+  have yu := (center_bounds B I py).2.1
   have width : c+e < 4*m := by omega
   have small : N < 3*m := by
     apply Classical.byContradiction
@@ -398,10 +428,10 @@ theorem span_law {L T N O m : Int} (B : Box a b c d f e)
     have opt := five_or_six div (by omega) (by omega)
     exact ⟨by omega,Or.imp_right Or.inl opt⟩
   · have x1 := xlo h
-    have sx := xs (by omega)
+    have last := spacing dy dv (by omega)
     exact ⟨by omega,Or.inr (Or.inr ⟨by omega,Or.inl (by omega)⟩)⟩
   · have y1 := yhi k
-    have sy := ys (by omega)
+    have first := spacing du dx (by omega)
     exact ⟨by omega,Or.inr (Or.inr ⟨by omega,Or.inr (by omega)⟩)⟩
   · omega
 
@@ -798,7 +828,21 @@ private theorem clipped_holes (k : Prop) [Decidable k] (B : Box a b c d f e) (xs
       · rintro ⟨hx,hy,h1⟩
         rcases hx with l|l|l|l <;> rcases hy with r|r|r|r <;> grind
   have ng : grid.Nodup := by
-    by_cases h : k <;> simp [grid,h] <;> grind
+    have ha : a ≠ 0 := by omega
+    have hb : b ≠ 0 := by omega
+    have hc : c ≠ 0 := by omega
+    have hd : d ≠ 0 := by omega
+    have hf : f ≠ 0 := by omega
+    have he : e ≠ 0 := by omega
+    have hab : a ≠ b := by omega
+    have hac : a ≠ c := by omega
+    have hbc : b ≠ c := by omega
+    have hdf : d ≠ f := by omega
+    have hde : d ≠ e := by omega
+    have hfe : f ≠ e := by omega
+    by_cases h : k
+    · simp [grid,h,ha.symm,hb.symm,hc.symm,hd.symm,hf.symm,he.symm,hab,hac,hbc,hdf,hde,hfe]
+    · simp [grid,h,ha,ha.symm,hb.symm,hc.symm,hd.symm,hf.symm,he.symm,hab,hac,hbc,hdf,hde,hfe]
   have size : grid.length = 14 := rfl
   have add (l : List Cell) (h : l.length < 14) :
       ∃ x, Clip k a b c d f e x ∧ x ∉ l := by
@@ -931,7 +975,7 @@ private theorem lower_seven {k : Prop} (B : Box a b c a b c)
     have h := rem (0,0) (by simp [Clip,Row] <;> omega)
     have j := rem (a,a) (by simp [Clip,Row] <;> omega)
     have n := U (0,0) (a,a)
-    simp only [gap,Prod.mk.injEq] at h j n
+    simp only [gap,Prod.mk.injEq] at h j n ⊢
     grind
   let low : List Cell := [(a,0),(b,0),(b,a),(c,0),(c,a),(c,b)]
   have neg (x : Cell) (hx : x ∈ low) : Clip k a b c a b c x ∧ gap x < 0 := by
@@ -942,7 +986,7 @@ private theorem lower_seven {k : Prop} (B : Box a b c a b c)
     refine ⟨fun h => ?_,?_⟩
     · have := (neg t h).2
       omega
-    · simp [low] <;> grind
+    · simp [low] <;> omega
   have occ (x : Cell) (hx : x ∈ t::low) : x ∈ xs ∧ gap x ≤ 0 := by
     rcases List.mem_cons.mp hx with rfl|h
     · exact ⟨pt,by omega⟩
@@ -979,6 +1023,7 @@ theorem six_neighbors {D : Int} (B : Box a b c d f e) (xs : List Cell) (ys : Lis
   apply Classical.byContradiction
   intro bad
   have all (x : Cell) (hx : x ∈ xs) : Clip (D < f) a b c d f e x := by
+    have l := B.left
     have r := B.right
     obtain ⟨i,j⟩ := I x hx
     refine ⟨i,j,?_⟩
@@ -1076,8 +1121,8 @@ private theorem seam_last {L T N O m : Int} (B : Box a b c d f e)
     have du' : m ∣ u+m+O := by
       rw [show u+m+O = u+O+m by omega]
       exact Int.dvd_add du (Int.dvd_refl m)
-    have xx := spacing du' dx (by omega)
     have yy := spacing dy dv (by omega)
+    have xx := spacing du' dx (by omega)
     omega
   rw [last] at dv
   exact ⟨dv,by omega,by omega,by omega,by omega⟩
