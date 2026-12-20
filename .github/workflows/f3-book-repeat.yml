@@ -4,6 +4,7 @@ on:
     branches: [research/f3-book-repeat-capacity]
     paths:
       - 'research/f3-book/Repeat.lean'
+      - 'research/f3-book/Shapes.lean'
       - '.github/workflows/f3-book-repeat.yml'
   workflow_dispatch:
 permissions:
@@ -27,6 +28,15 @@ jobs:
         run: |
           set -euo pipefail
           lean --version
+          lean -j1 -DwarningAsError=true research/f3-book/Shapes.lean | tee shapes.log
+          python3 - <<'PY'
+          import re
+          lines = open('shapes.log').read()
+          for name in ['rich_of_packet','supply_tie','edge_forced']:
+              assert "'Erdos650.Book."+name+"'" in lines, lines
+          for deps in re.findall(r'depends on axioms: \[([^\]]*)\]', lines):
+              assert set(deps.split(', ')) <= {'propext','Classical.choice','Quot.sound'}, lines
+          PY
           lean -j1 -DwarningAsError=true research/f3-book/Repeat.lean | tee audit.log
           test "$(grep -Ec "depends on axioms: " audit.log)" = 3
           python3 - <<'PY'
