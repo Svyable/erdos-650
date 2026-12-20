@@ -93,7 +93,7 @@ at least `3/10` after normalizing `N = 1`). `anchor.py` needs
 
 - Single-anchor regime (some step at most `1/3`): 53 of the 56 profiles with
   15 or 16 labels unsat within 120 s; (16,6,6,3,0) and (16,5,7,3,0) unsat in
-  301 s and 342 s; (16,6,5,4,0) still running when this was written.
+  301 s and 342 s, (16,6,5,4,0) unsat in 857 s. All 56 close.
 - SHORT-STEP alone does not make the hard profile easy: (16,4,7,4,0) takes 154 s
   (275 s without it), (16,4,7,4,1) 3 s. No-anchor regime on (16,4,7,4,0): 128 s.
 

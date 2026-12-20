@@ -59,3 +59,4 @@
 (16, 4, 7, 4, 1) base none unsat 3.1s
 (16, 4, 7, 4, 0) base noanchor unsat 127.7s
 (16, 4, 7, 4, 0) base none unsat 153.6s
+(16, 6, 5, 4, 0) base anchor unsat 857.0s
