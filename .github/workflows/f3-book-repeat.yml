@@ -40,7 +40,11 @@ jobs:
               'Shapes': ['rich_of_packet', 'supply_tie', 'edge_forced', 'eight_shapes',
                          'maximum_corner', 'neighboring_corners', 'single_hole_control'],
               'Repeat': ['diameter', 'two_steps', 'no_three', 'two_possible'],
-              'Stack': ['orientation_grids', 'packet_no_three'],
+              'Stack': ['orientation_grids', 'packet_no_three', 'window_no_three',
+                        'span_law', 'neighbors_no_three', 'four_lengths', 'force_neighbor',
+                        'all_corners_no_five', 'spare_no_five', 'six_neighbors',
+                        'six_no_five', 'seam_no_four', 'six_aligned_no_four',
+                        'five_compact_no_five'],
           }
           for module, names in targets.items():
               lines = open(module + '.log').read()
