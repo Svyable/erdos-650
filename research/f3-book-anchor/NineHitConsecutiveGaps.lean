@@ -120,7 +120,26 @@ example : (windowUnion 6 64 [7, 6]).length = 17 := by decide
 example : (windowUnion 10 100 [11, 10]).length = 17 := by decide
 example : (windowUnion 1 19 [2, 1]).length = 17 := by decide
 
+/-- Two distinct selected positive steps cannot both hit nine marks in a
+packet of at most fifteen marks. Apply the minimum-step conclusion in both
+directions; no maximal-row or width hypothesis is required. -/
+theorem real_nine_hit_anchor_unique {x : ℝ} {N d f : Nat} {labels : List Nat}
+    (hcard : (realWindowUnion x N labels).length ≤ 15)
+    (hd : d ∈ labels) (hf : f ∈ labels) (hdpos : 0 < d) (hfpos : 0 < f)
+    (hd9 : 9 ≤ (hitRow (realWindowUnion x N labels) d).length)
+    (hf9 : 9 ≤ (hitRow (realWindowUnion x N labels) f).length) :
+    d = f := by
+  exact Nat.le_antisymm
+    (real_nine_hit_le_every_positive_step hcard hd9 f hf hfpos)
+    (real_nine_hit_le_every_positive_step hcard hf9 d hd hdpos)
+
+-- Nine cannot be weakened to eight: both selected rows reach eight at 15 marks.
+example : (windowUnion 1 17 [1, 2]).length = 15 ∧
+    8 ≤ (hitRow (windowUnion 1 17 [1, 2]) 1).length ∧
+    8 ≤ (hitRow (windowUnion 1 17 [1, 2]) 2).length := by decide
+
 #print axioms gap_packing
 #print axioms real_nine_hit_le_every_positive_step
+#print axioms real_nine_hit_anchor_unique
 
 end Erdos650NineHit
