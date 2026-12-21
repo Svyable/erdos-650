@@ -129,9 +129,9 @@ private theorem group (E : List Cell) (T : List Int) (f : Cell → Int)
     have eq : (T.filter fun t => f p == t).Perm [f p] := by
       apply (List.perm_ext_iff_of_nodup n (by simp)).mpr
       intro x
-      simp [eq_comm]
+      simp only [List.mem_filter,beq_iff_eq,List.mem_singleton]
       constructor
-      · exact fun z => z.2
+      · exact fun z => z.2.symm
       · intro e; subst x; exact ⟨sub p hp,rfl⟩
     exact eq.length_eq
   have a := swap T E (fun t p => if f p == t then 1 else 0)
@@ -177,7 +177,8 @@ private theorem sumSquare (E : List Cell) (L : List Int) (nd : L.Nodup) (s : Int
     tot L (fun x => tot L (V E s x)) = (U E L s).length * ((U E L s).length-1) := by
   rw [square L (fun x => E.contains (x,s-x)) (V E s) (by
     intro x _ y _ h; simp [V] at h; simp [h.2.1,h.2.2])]
-  rw [← off _ (List.Pairwise.filter _ nd)]
+  have n : (U E L s).Nodup := List.Pairwise.filter _ nd
+  rw [← off _ n]
   unfold tot U
   apply congrArg List.sum
   apply List.map_congr_left
@@ -231,5 +232,152 @@ private theorem cross (E : List Cell) (L R S T : List Int) (ln : L.Nodup) (sn : 
   intro x hx
   rw [swap S L,swap T L]
   exact mono _ _ _ (fun y _ => transport E L R S T sn inside allT x hx y)
+
+private theorem row_cap (E : List Cell) (L : List Int) (ln : L.Nodup)
+    (allL : ∀ p ∈ E, p.1 ∈ L) (t : Int) (B : List Int)
+    (bn : B.Nodup) (sub : ∀ x ∈ B, x ∈ L) :
+    2 * edges (W E) t B ≤ E.length := by
+  rw [← directed,← group E L Prod.fst ln allL]
+  let f := fun x => (E.filter fun p => p.1 == x).length
+  have s : tot B f ≤ tot L f := by
+    let p := fun x => B.contains x
+    have perm : B.Perm (L.filter p) := by
+      apply (List.perm_ext_iff_of_nodup bn (List.Pairwise.filter _ ln)).mpr
+      intro x
+      simp [p]
+      exact fun hx => sub x hx
+    unfold tot
+    rw [(perm.map f).sum_eq]
+    have h : tot L (fun x => if p x then f x else 0) = tot (L.filter p) f := by
+      rw [restrict L p _ (by intro x _ e; simp [e])]
+      apply congrArg List.sum
+      apply List.map_congr_left
+      intro x hx
+      simp [(List.mem_filter.mp hx).2]
+    change tot (L.filter p) f ≤ tot L f
+    rw [← h]
+    apply mono
+    intro x _
+    split <;> omega
+  apply Nat.le_trans _ s
+  apply mono
+  intro x _
+  let k := fun y => decide (x ≠ y ∧ (x,y+t) ∈ E ∧ (y,x+t) ∈ E)
+  have h := image (List.Pairwise.filter k bn) (fun y => (x,y+t))
+    (E.filter fun p => p.1 == x) (by intro a b e; simp at e; omega)
+    (by intro y hy; simp [k] at hy; simp [hy.2.2.1])
+  rw [← card] at h
+  simpa [k,W,f] using h
+
+private theorem budget_grid (E : List Cell) (L R T : List Int)
+    (tn : T.Nodup) (en : E.Nodup)
+    (inside : ∀ p ∈ E, p.1 ∈ L ∧ p.2 ∈ R)
+    (inj : ∀ p ∈ E, ∀ q ∈ E, step p = step q → p = q)
+    (allT : ∀ x ∈ L, ∀ y ∈ R, y-x ∈ T) :
+    cost (T.map fun t => (t,A L R t)) + E.length ≤ L.length * R.length := by
+  have allE (p) (hp : p ∈ E) := allT _ (inside p hp).1 _ (inside p hp).2
+  rw [← group E T step tn allE]
+  unfold cost
+  rw [List.map_map]
+  change tot T (fun t => (A L R t).length - 1) + _ ≤ _
+  rw [← add]
+  apply Nat.le_trans (b := tot T (fun t => (A L R t).length))
+  · apply mono
+    intro t _
+    let F := E.filter fun p => step p == t
+    have n : F.Nodup := List.Pairwise.filter _ en
+    have one : F.length ≤ 1 := by
+      cases e : F with
+      | nil => simp
+      | cons p ps =>
+        have m : p ∈ F := by rw [e]; simp
+        have h := cover n [p] (by
+          intro q hq
+          simp [F] at hq m
+          exact List.mem_singleton.mpr (inj q hq.1 p m.1 (by omega)))
+        rw [e] at h
+        exact h
+    change (A L R t).length - 1 + F.length ≤ _
+    by_cases e : F = []
+    · simp [e]
+    · obtain ⟨p,hp⟩ := List.exists_mem_of_ne_nil _ e
+      simp [F] at hp
+      have a : p.1 ∈ A L R t := by
+        obtain ⟨x,y⟩ := inside p hp.1
+        simp [A,x,show p.1+t = p.2 by unfold step at hp; omega,y]
+      have := List.length_pos_of_mem a
+      omega
+  · unfold A
+    simp only [← card]
+    rw [swap,← constSum L R.length]
+    apply mono
+    intro x _
+    rw [card]
+    exact image (List.Pairwise.filter _ tn) (fun t => x+t) R
+      (by intro a b h; omega) (by intro t h; simpa using (List.mem_filter.mp h).2)
+
+private theorem sum_count (E : List Cell) (L S : List Int) (en : E.Nodup)
+    (ln : L.Nodup) (sn : S.Nodup)
+    (allL : ∀ p ∈ E, p.1 ∈ L) (mid : ∀ p ∈ E, p.1+p.2 ∈ S) :
+    (S.map fun s => (U E L s).length).sum = E.length := by
+  rw [← group E S (fun p => p.1+p.2) sn mid]
+  apply congrArg List.sum
+  apply List.map_congr_left
+  intro s _
+  let F := E.filter fun p => p.1+p.2 == s
+  have n : F.Nodup := List.Pairwise.filter _ en
+  have h : ((U E L s).map fun x => (x,s-x)).Perm F := by
+    have d : (U E L s).Nodup := List.Pairwise.filter _ ln
+    apply (List.perm_ext_iff_of_nodup (List.pairwise_map.mpr
+      (d.imp (by intro a b ne eq; exact ne (congrArg Prod.fst eq)))) n).mpr
+    rintro ⟨x,y⟩
+    simp [U,F]
+    constructor
+    · rintro ⟨⟨_,he⟩,e⟩
+      subst y
+      exact ⟨he,by omega⟩
+    · rintro ⟨he,e⟩
+      have a := allL (x,y) he
+      rw [show s-x = y by omega]
+      exact ⟨⟨a,he⟩,rfl⟩
+  have := h.length_eq
+  rwa [List.length_map] at this
+
+/-- All seven cases, directly on finite grids. T is any duplicate-free list
+covering the differences of the rectangle, including missing cells. -/
+theorem grid_with_steps (E : List Cell) (L R S T : List Int)
+    (en : E.Nodup) (inc : L.Pairwise (· < ·)) (sn : S.Nodup) (tn : T.Nodup)
+    (inside : ∀ p ∈ E, p.1 ∈ L ∧ p.2 ∈ R)
+    (mid : ∀ p ∈ E, p.1+p.2 ∈ S)
+    (inj : ∀ p ∈ E, ∀ q ∈ E, step p = step q → p = q)
+    (allT : ∀ x ∈ L, ∀ y ∈ R, y-x ∈ T) :
+    ¬ residual E.length L.length S.length R.length := by
+  intro p
+  have q : E.length ≤ 16 := by unfold residual at p; omega
+  have ln : L.Nodup := inc.imp (by intro a b h e; omega)
+  have allL := fun x hx => (inside x hx).1
+  have g : Model (W E) S := by
+    constructor
+    · intro t x y; unfold W; split <;> omega
+    · intro t x y h
+      simp [W] at h
+      have z := mid (x,y+t) h.2.1
+      change x+(y+t) ∈ S at z
+      rwa [Int.add_assoc]
+    · intro t x y u v h k eq
+      simp [W] at h k
+      have e := inj (x,y+t) h.2.1 (u,v+t) k.2.1 (by simp only [step]; omega)
+      exact congrArg Prod.fst e
+  have sz := sum_count E L S en ln sn allL mid
+  refine seven g (T.map fun t => (t,A L R t)) (S.map fun s => (U E L s).length)
+    L.length R.length (by rwa [sz]) ?_ (by rw [sz]; exact budget_grid E L R T tn en inside inj allT)
+    (List.length_map) (cross E L R S T ln sn inside allT)
+  intro b hb
+  obtain ⟨t,_,rfl⟩ := List.mem_map.mp hb
+  refine ⟨List.Pairwise.filter _ inc,?_⟩
+  have := row_cap E L ln allL t (A L R t) (List.Pairwise.filter _ ln)
+    (fun _ h => (List.mem_filter.mp h).1)
+  change edges (W E) t (A L R t) ≤ 8
+  omega
 
 end Erdos650PureThree.Profile
