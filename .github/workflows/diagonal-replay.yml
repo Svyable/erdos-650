@@ -28,13 +28,13 @@ jobs:
           cd research/f3-diagonal
           python3 DiagonalCheck.py
           : > "$RUNNER_TEMP/audit.log"
-          for m in Diagonal Count Applications Sharp Profiles; do
+          for m in Diagonal Count Applications Sharp Profiles Grid; do
             if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$m.lean"; then exit 1; fi
             lean -DwarningAsError=true -o "$LEAN_PATH/$m.olean" "$m.lean" | tee -a "$RUNNER_TEMP/audit.log"
           done
-          for module in Diagonal Count Applications Sharp Profiles; do leanchecker "$module"; done
+          for module in Diagonal Count Applications Sharp Profiles Grid; do leanchecker "$module"; done
           leanchecker --fresh Sharp
-          leanchecker --fresh Profiles
+          leanchecker --fresh Grid
           python3 - "$RUNNER_TEMP/audit.log" <<'PY'
           import pathlib, re, sys
           expected = {'arbitrary_holes','seven','of_grid','local_charge','sharp','four_by_five','exact_count','swap_iff','sidon','repeated_iff','unique_pair'}
