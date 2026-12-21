@@ -37,6 +37,8 @@ jobs:
           from pathlib import Path
           allowed = {'propext', 'Classical.choice', 'Quot.sound'}
           expected = {'nine_hit_pair_budget', 'nine_hit_doubled_ratio',
+                      'nine_hit_outer_pair_cut', 'nine_hit_crossed_matching_impossible',
+                      'nine_hit_eight_cap',
                       'pure_steps_cannot_differ_by_anchor_stride', 'sixteen_needs_seven_nonpure'}
           rows = re.findall(r"'Erdos650NineHit\.(\w+)' depends on axioms: \[([^\]]*)\]",
                             Path('audit.log').read_text())

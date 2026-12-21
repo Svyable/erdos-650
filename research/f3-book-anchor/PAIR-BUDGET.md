@@ -49,8 +49,31 @@ is spent**; all three profiles are feasible in the relaxed ledger.
 Those arithmetic controls do not show that the profiles occur in a
 window.
 
-`NineHitPairBudget.lean` proves the ledger, ratio restriction, step
-spacing, and the seven-nonpure consequence at sixteen. The window-to-
-ledger adapter above is a written proof, not a Lean import. Nothing
-here rules out sixteen-label obstructions with seven or more nonpure
-rows, nor does it replace the existing case-split first-failure theorem.
+## Separate the outer budget: nine is impossible
+
+Write `outer` for ordinary triples with exterior endpoints and an
+anchor midpoint. The outer pairs alone give `outer+y <= l*r`, since
+each all-exterior triple needs an outer pair as well.
+
+* In either half-exception profile, the two all-exterior triples
+  spend both outer pairs. But five two-exterior triples need an outer
+  pair: the left-middle and middle-right capacities sum to only four.
+* In the remaining `(2,2,2)` profile, the two anchor-centered pairs
+  form a matching on the four outer marks. The all-exterior triples
+  must use the complementary matching. Rename right endpoints so the
+  anchor pairs are `(a1,b1),(a2,b2)` with centers `c1,c2`. If the
+  crossed pairs have steps `d1=(b2-a1)/2` and `d2=(b1-a2)/2`,
+  then **`d1-d2 = c2-c1`**. Equal centers give the same step.
+  Distinct anchor centers differ by at least `f`, but the two pure
+  steps differ by less than `f`. Both cases are impossible.
+
+Therefore **at most eight pure rows** coexist with a nine-hit anchor
+on at most fifteen union marks. A sixteen-label obstruction needs at
+least eight nonpure rows.
+
+`NineHitPairBudget.lean` checks the two ledgers, the crossed-matching
+contradiction, ratio restriction, spacing, and the conditional
+eight-cap with its final rectangle premise explicit. The application
+to actual real windows above is still written, not a Lean import.
+This cut does not close the eight-nonpure branch or replace the
+existing case-split first-failure theorem.

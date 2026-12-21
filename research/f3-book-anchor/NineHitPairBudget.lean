@@ -61,6 +61,66 @@ theorem nine_hit_pair_budget {l m r x y half full : Nat}
     · omega
     · omega
 
+/-- Keeping the outer-pair ledger separate cuts both half-step equality
+profiles. In those profiles the two all-exterior triples already spend
+every outer pair; the remaining two-exterior rows would need one more. -/
+theorem nine_hit_outer_pair_cut {l m r x y half full outer : Nat}
+    (hmarks : l + m + r ≤ 6)
+    (hhalf : half ≤ 1) (hfull : full ≤ 1) (hcenter : half ≤ m)
+    (htwo : x ≤ twoExteriorCapacity l m r half)
+    (hpairs : x + 3*y ≤ exteriorPairs l m r)
+    (hsplit : x ≤ outer + min (m-half) (2*l) + min (m-half) (2*r))
+    (houter : outer + y ≤ l*r) :
+    x + y + half + full ≤ 9 ∧
+    (x + y + half + full = 9 →
+      half = 0 ∧ full = 1 ∧ l = 2 ∧ m = 2 ∧ r = 2 ∧
+        x = 6 ∧ y = 2 ∧ outer = 2) := by
+  obtain ⟨hcap, heq⟩ := nine_hit_pair_budget hmarks hhalf hfull hcenter htwo hpairs
+  refine ⟨hcap, fun h9 => ?_⟩
+  obtain ⟨hfull', hy, hprofile⟩ := heq h9
+  rcases hprofile with ⟨hh, hl, hm, hr, hx⟩ | ⟨hh, hshape, hm, hx⟩
+  · subst l; subst m; subst r; subst half
+    simp at hsplit houter
+    omega
+  · rcases hshape with ⟨hl, hr⟩ | ⟨hl, hr⟩ <;>
+      subst l <;> subst m <;> subst r <;> subst half <;>
+      simp at hsplit houter <;> omega
+
+/-- In the last ledger shape, the two anchor-centered exterior pairs
+form one matching, and the two all-exterior triples use its complement.
+The difference of the two crossed steps equals the difference of the
+anchor centers. Equal centers give duplicate steps; different anchor
+centers are too far apart for two pure steps. -/
+theorem nine_hit_crossed_matching_impossible
+    {N f a₁ a₂ b₁ b₂ c₁ c₂ d₁ d₂ : Int}
+    (hwidth : 3*N ≤ 10*f) (hf : 0 < f)
+    (hdiag₁ : a₁+b₁ = 2*c₁) (hdiag₂ : a₂+b₂ = 2*c₂)
+    (hcross₁ : b₂-a₁ = 2*d₁) (hcross₂ : b₁-a₂ = 2*d₂)
+    (hcenters : c₁ = c₂ ∨ c₁+f ≤ c₂ ∨ c₂+f ≤ c₁)
+    (hne : d₁ ≠ d₂)
+    (hsteps : 3*N ≤ 4*d₁ ∧ d₁ ≤ N ∧ 3*N ≤ 4*d₂ ∧ d₂ ≤ N) :
+    False := by
+  omega
+
+/-- Arithmetic endpoint once the exterior rectangle is ruled out.
+The final hypothesis is the explicit window-to-ledger bridge. -/
+theorem nine_hit_eight_cap {l m r x y half full outer : Nat}
+    (hmarks : l + m + r ≤ 6)
+    (hhalf : half ≤ 1) (hfull : full ≤ 1) (hcenter : half ≤ m)
+    (htwo : x ≤ twoExteriorCapacity l m r half)
+    (hpairs : x + 3*y ≤ exteriorPairs l m r)
+    (hsplit : x ≤ outer + min (m-half) (2*l) + min (m-half) (2*r))
+    (houter : outer + y ≤ l*r)
+    (hnorect : ¬ (l = 2 ∧ r = 2 ∧ y = 2 ∧ outer = 2)) :
+    x + y + half + full ≤ 8 := by
+  obtain ⟨hcap, heq⟩ :=
+    nine_hit_outer_pair_cut hmarks hhalf hfull hcenter htwo hpairs hsplit houter
+  have hne : x + y + half + full ≠ 9 := by
+    intro h
+    obtain ⟨_, _, hl, _, hr, _, hy, ho⟩ := heq h
+    exact hnorect ⟨hl, hr, hy, ho⟩
+  omega
+
 /-- A pure step with integral doubled ratio to a nine-hit anchor must
 be either 5/2 or 3 times the anchor step. -/
 theorem nine_hit_doubled_ratio {N f d k : Nat}
@@ -106,6 +166,9 @@ example : 5 ≤ twoExteriorCapacity 1 3 2 1 ∧ 5 + 3*2 ≤ exteriorPairs 1 3 2 
 example : 5 ≤ twoExteriorCapacity 2 3 1 1 ∧ 5 + 3*2 ≤ exteriorPairs 2 3 1 := by decide
 
 #print axioms nine_hit_pair_budget
+#print axioms nine_hit_outer_pair_cut
+#print axioms nine_hit_crossed_matching_impossible
+#print axioms nine_hit_eight_cap
 #print axioms nine_hit_doubled_ratio
 #print axioms pure_steps_cannot_differ_by_anchor_stride
 #print axioms sixteen_needs_seven_nonpure
