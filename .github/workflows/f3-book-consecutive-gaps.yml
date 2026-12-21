@@ -51,7 +51,7 @@ jobs:
           import pathlib, re, sys
           expected = {
               'gap_packing', 'real_nine_hit_le_every_positive_step',
-              'real_nine_hit_anchor_unique',
+              'real_nine_hit_anchor_unique', 'two_smaller_force_extra', 'real_eight_hit_exclusion',
           }
           allowed = {'propext', 'Classical.choice', 'Quot.sound'}
           rows = re.findall(r"'Erdos650NineHit\.(\w+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)", pathlib.Path(sys.argv[1]).read_text())
