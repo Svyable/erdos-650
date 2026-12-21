@@ -314,7 +314,7 @@ private theorem pack_blocks {d f g : Nat} (p : 0 < f) (h : f < g) (j : g < d)
   | 1 => exact ⟨[],by simp⟩
   | 2 =>
     obtain ⟨z,l,r,b⟩ := one_bonus (t := t) p h j
-    refine ⟨[z],by simp,by decide,?_⟩
+    refine ⟨[z],by simp,rfl,?_⟩
     intro w hw
     obtain rfl := List.mem_singleton.mp hw
     exact ⟨l,by rw [Nat.mul_add,Nat.mul_comm d 2]; exact r,b⟩
@@ -395,7 +395,14 @@ theorem three_row_attainment (n : Nat) :
       · contradiction
       · exact hz'
       · exact False.elim (ev (Nat.dvd_trans (by decide : 2 ∣ 4) hz'))
-    exact Or.inr (List.mem_map.mpr ⟨z/6-1,List.mem_range.mpr (by omega),by omega⟩)
+    obtain ⟨q,hq⟩ := three
+    have odd : ¬ 2 ∣ q := by
+      intro u
+      apply ev
+      rw [hq]
+      exact Nat.dvd_mul_of_dvd_right u 3
+    have form : z = 6*(q/2)+3 := by omega
+    exact Or.inr (List.mem_map.mpr ⟨q/2-1,List.mem_range.mpr (by omega),by omega⟩)
   have mn : M.Nodup := List.Sublist.nodup List.filter_sublist List.nodup_range
   have up := mn.length_le_of_subset cover
   simp only [E,O,List.length_append,List.length_map,List.length_range] at up
