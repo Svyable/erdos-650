@@ -211,7 +211,7 @@ theorem two_smaller_force_extra {X U d f g k : Nat} {labels : List Nat}
         (fun hij => (ne_of_lt (mono i j hij)) he)
         (fun hji => (ne_of_lt (mono j i hji)) he.symm))
   have good (v : Nat) (hv : v ∈ L) :
-      v ∈ windowUnion X U labels ∧ ¬ d ∣ v ∧ ¬ g ∣ v := by
+      v ∈ windowUnion X U labels ∧ ¬ d ∣ v ∧ (¬ g ∣ v ∨ ∃ u, d ∣ u ∧ u+g < v ∧ v < u+d) := by
     obtain ⟨i, hi', rfl⟩ := List.mem_map.mp hv
     have bound := List.mem_range.mp hi'
     have low := Nat.mul_le_mul_left d (show t ≤ t+2*i by omega)
@@ -248,7 +248,7 @@ private theorem three_gaps {d f g t : Nat} (p : 0 < f) (h : f < g) (j : g < d) :
     by_contra v
     obtain ⟨y,yl,yr,yb⟩ := one_bonus (t := t+1) p h j
     rw [Nat.mul_add,Nat.mul_one] at yl yr
-    exact bad ⟨z,y,l,by unfold a at *; omega,by omega,
+    exact bad ⟨z,y,l,by change z < d*t+d at r; omega,by omega,
       ⟨between_marks da l r,Or.inl ⟨u,v⟩⟩,yb⟩
   have right (z : Nat) (l : a+2*d < z) (r : z < a+3*d) (u : f ∣ z) : g ∣ z := by
     by_contra v
