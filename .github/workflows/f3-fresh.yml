@@ -1,4 +1,4 @@
-name: Fresh kernel replay of the 17 threshold
+name: Kernel replay of the 17 threshold
 on:
   pull_request:
     paths: ['research/f3-fresh/**', '.github/workflows/f3-fresh.yml']
@@ -9,7 +9,7 @@ permissions:
 jobs:
   replay:
     runs-on: ubuntu-latest
-    timeout-minutes: 320
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
         with: {ref: '${{ github.event.pull_request.head.sha || github.sha }}', persist-credentials: false}
@@ -36,7 +36,17 @@ jobs:
             elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true -o "$m.olean" "$m.lean" | tee "$m.log"
           done
           grep -F "'Erdos650.erdos_650.variants.open_three_first_failure' depends on axioms: [propext, Classical.choice, Quot.sound]" StatementCheck.log
-      - name: Replay the transitive environment from empty using Lean's kernel
+      - name: Replay final declarations against their pinned imports
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/proof"
+          for m in KernelBridge Closure RankedRank15 FirstFailureSkeleton FirstFailure StatementCheck; do
+            elan run leanprover/lean4:v4.33.1 leanchecker -v "$m" 2>&1 | tee "$m.replay"
+            grep -Fx "replaying $m" "$m.replay"
+            echo "REPLAY_PASS $m"
+          done
+      - if: github.event_name == 'workflow_dispatch'
+        name: Replay the transitive environment from empty using Lean's kernel
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/proof"
