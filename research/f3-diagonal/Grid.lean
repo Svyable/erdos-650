@@ -1235,4 +1235,153 @@ private theorem far_pair (E : List Cell) (L R T : List Int)
   · have := unique u hu y hy (by omega)
     omega
 
+set_option maxHeartbeats 2000000 in
+private theorem pinch (N a b : Int) (E : List Cell) (L R S : List Int)
+    (en : E.Nodup) (inc : L.Pairwise (· < ·)) (sn : S.Nodup)
+    (inside : ∀ p ∈ E, p.1 ∈ L ∧ p.2 ∈ R)
+    (mid : ∀ p ∈ E, p.1+p.2 ∈ S)
+    (inj : ∀ p ∈ E, ∀ q ∈ E, step p = step q → p = q)
+    (q : E.length = 15) (tight : L.length + S.length + R.length ≤ E.length)
+    (bounds : ∀ p ∈ E, p.1 < N ∧ 2*N < p.2 ∧ N < step p ∧ step p ≤ 2*N)
+    (wide : 3*N ≤ 7*a) (narrow : 2*a < N) (bl : b-a < N) (br : 2*N < b+2*a)
+    (l₀ : b-2*a ∈ L) (l₁ : b-a ∈ L) (r₀ : b+2*a ∈ R) (r₁ : b+3*a ∈ R)
+    (s₀ : 2*b ∈ S) (s₁ : 2*(b+a) ∈ S)
+    (x f : Int) (large : N < 2*f)
+    (xl : x ∈ L) (xr : x+2*f ∈ R) (ul : x-f ∈ L) (ur : x+3*f ∈ R) : False := by
+  let s := 2*b
+  let t := 2*(b+a)
+  have ne : s ≠ t := by unfold s t; omega
+  let B := (S.erase s).erase t
+  have ba := (List.mem_erase_of_ne (Ne.symm ne)).mpr s₁
+  have dn : (s :: t :: B).Nodup := by
+    have na : s ∉ S.erase s := sn.not_mem_erase
+    have nb : t ∉ B := (sn.erase s).not_mem_erase
+    exact List.nodup_cons.mpr ⟨by simp [ne,B,List.mem_erase_of_ne ne,na],
+      List.nodup_cons.mpr ⟨nb,(sn.erase s).erase t⟩⟩
+  have sz : (s :: t :: B).length = S.length := by
+    have z := List.length_pos_of_mem ba
+    rw [List.length_erase_of_mem s₀] at z
+    unfold B
+    rw [List.length_cons,List.length_cons,List.length_erase_of_mem ba,List.length_erase_of_mem s₀]
+    omega
+  obtain ⟨_,T,_,allT,_,bound⟩ := tight_data E L R (s :: t :: B) en inc dn inside (by
+    intro p hp
+    by_cases i : p.1+p.2 = s
+    · simp [i]
+    by_cases j : p.1+p.2 = t
+    · simp [j]
+    exact List.mem_cons.mpr (.inr (List.mem_cons.mpr (.inr
+      ((List.mem_erase_of_ne j).mpr ((List.mem_erase_of_ne i).mpr (mid p hp)))))))
+    inj (by omega) (by omega) (by rwa [sz])
+  obtain ⟨one,unique⟩ := far_pair E L R T en inside inj allT N _ _
+    (fun p hp => (bounds p hp).2.2.2) l₀ r₁ (by omega)
+  have ln : L.Nodup := inc.imp (by intro u v lt e; omega)
+  let F := fun (z u : Int) => u ∈ U E L z
+  have data (z u) (h : F z u) :
+      u ∈ L ∧ z-u ∈ R ∧ u < N ∧ 2*N < z-u ∧ N < z-2*u ∧ z-2*u ≤ 2*N := by
+    simp [F,U] at h
+    have d := bounds (u,z-u) h.2
+    simp only [step] at d
+    exact ⟨h.1,(inside _ h.2).2,d.1,d.2.1,by omega,by omega⟩
+  let k := (U E L s).length + (U E L t).length
+  let freeL := fun w => ∀ z ∈ [s,t], ∀ u, F z u → u ≠ w
+  let freeR := fun w => ∀ z ∈ [s,t], ∀ u, F z u → z-u ≠ w
+  have lc (D : List Int) (nd : D.Nodup) (good : ∀ w ∈ D, w ∈ L ∧ freeL w) :
+      k + D.length ≤ L.length := by
+    apply two_fibers E L L D s t ln nd (fun w hw => (good w hw).1) (fun _ u => u)
+    · intro z hz u hu
+      exact ⟨(data z u hu).1,fun h => (good u h).2 z hz u hu rfl⟩
+    · intro _ _ _ e; exact e
+    · intro u hu v hv
+      have i := data s u hu
+      have j := data t v hv
+      unfold s t at *
+      omega
+  have rc (D : List Int) (nd : D.Nodup) (good : ∀ w ∈ D, w ∈ R ∧ freeR w) :
+      k + D.length ≤ R.length := by
+    apply two_fibers E L R D s t ln nd (fun w hw => (good w hw).1) (fun z u => z-u)
+    · intro z hz u hu
+      exact ⟨(data z u hu).2.1,fun h => (good _ h).2 z hz u hu rfl⟩
+    · intro _ _ _ e; omega
+    · intro u hu v hv
+      have i := data s u hu
+      have j := data t v hv
+      unfold s t at *
+      omega
+  have repeated (z u w v : Int) (h : F z u) (i : F w v) (eq : z-2*u = w-2*v) : u = v := by
+    simp [F,U] at h i
+    have e := inj (u,z-u) h.2 (v,w-v) i.2 (by simp only [step]; omega)
+    exact congrArg Prod.fst e
+  have getL (w) (h : ¬ freeL w) : ∃ z, (z = 2*b ∨ z = 2*(b+a)) ∧ F z w := by
+    unfold freeL at h
+    apply Classical.byContradiction
+    intro e
+    apply h
+    intro z hz u hu eq
+    subst u
+    exact e ⟨z,by simpa [s,t] using hz,hu⟩
+  have getR (w) (h : ¬ freeR w) : ∃ z, (z = 2*b ∨ z = 2*(b+a)) ∧ F z (z-w) := by
+    unfold freeR at h
+    apply Classical.byContradiction
+    intro e
+    apply h
+    intro z hz u hu eq
+    exact e ⟨z,by simpa [s,t] using hz,by rwa [show z-w = u by omega]⟩
+  have left : freeL (b-2*a) ∨ freeL (b-a) := by
+    by_cases h : freeL (b-2*a)
+    · exact .inl h
+    right
+    apply Classical.byContradiction
+    intro j
+    obtain ⟨z,hz,i⟩ := getL _ h
+    obtain ⟨w,hw,o⟩ := getL _ j
+    have di := data _ _ i
+    have := data _ _ o
+    have := repeated _ _ _ _ i o (by omega)
+    omega
+  have right : freeR (b+2*a) ∨ freeR (b+3*a) := by
+    by_cases h : freeR (b+2*a)
+    · exact .inl h
+    right
+    apply Classical.byContradiction
+    intro j
+    obtain ⟨z,hz,i⟩ := getR _ h
+    obtain ⟨w,hw,o⟩ := getR _ j
+    have di := data _ _ i
+    have := data _ _ o
+    have := repeated _ _ _ _ i o (by omega)
+    omega
+  obtain ⟨u,hu,lu,fu⟩ : ∃ u, (u = b-2*a ∨ u = b-a) ∧ u ∈ L ∧ freeL u := by
+    rcases left with h|h
+    · exact ⟨_,.inl rfl,l₀,h⟩
+    · exact ⟨_,.inr rfl,l₁,h⟩
+  obtain ⟨v,hv,rv,fv⟩ : ∃ v, (v = b+2*a ∨ v = b+3*a) ∧ v ∈ R ∧ freeR v := by
+    rcases right with h|h
+    · exact ⟨_,.inl rfl,r₀,h⟩
+    · exact ⟨_,.inr rfl,r₁,h⟩
+  have le := lc [u] (by simp) (by simpa using And.intro lu fu)
+  have re := rc [v] (by simp) (by simpa using And.intro rv fv)
+  simp only [List.length_cons,List.length_nil] at le re
+  obtain ⟨eq,both⟩ := (bound s t B rfl).2 one (by change 2*k+2 ≤ _; omega)
+  change 2*k+2 = _ at both
+  have fixed := unique eq _ ul _ ur (by omega)
+  have leftUsed : ¬ freeL x := by
+    intro h
+    have e : x ≠ u := by omega
+    have := lc [x,u] (by simp [e]) (by simp [xl,h,lu,fu])
+    simp only [List.length_cons,List.length_nil] at this
+    omega
+  have rightUsed : ¬ freeR (x+2*f) := by
+    intro h
+    have e : x+2*f ≠ v := by omega
+    have := rc [x+2*f,v] (by simp [e]) (by simp [xr,h,rv,fv])
+    simp only [List.length_cons,List.length_nil] at this
+    omega
+  obtain ⟨z,hz,i⟩ := getL _ leftUsed
+  obtain ⟨w,hw,o⟩ := getR _ rightUsed
+  have := data _ _ i
+  have := data _ _ o
+  have := repeated _ _ _ _ i o (by omega)
+  omega
+
 end Erdos650PureThree.Profile
