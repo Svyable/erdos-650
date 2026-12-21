@@ -240,14 +240,14 @@ theorem arbitrary_holes (E H : List Cell) (S : List Int) (nd : E.Nodup)
     let a := (p.1,q.2)
     let b := (q.1,p.2)
     have he : step a = step b := by simp only [step,a,b]; omega
-    have ab : a ≠ b := fun e => ne (congrArg Prod.fst e)
+    have ab : a ≠ b := fun e => ne (show a.1 = b.1 from congrArg Prod.fst e)
     have pa : pick a b = p := by
       change (if p = q then q else p) = p
       simp [eq]
     have pb : pick b a = p := by
-      have r : q = rep (q.1+q.2) := by rw [hq.2]; rfl
+      have r : q = rep (q.1+q.2) := by rw [hq.2]
       change (if q = rep (q.1+q.2) then p else q) = p
-      rw [if_pos r]
+      rw [ite_eq_left r]
     have fp : F a b = p := by
       have diff : a.1 ≠ b.1 := ne
       simp [F,diff,f,pa,pb]
