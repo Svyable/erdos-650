@@ -50,7 +50,7 @@ jobs:
           python3 - "$RUNNER_TEMP/NineHitConsecutiveGaps.log" <<'PY'
           import pathlib, re, sys
           expected = {
-              'sharp_three_row_packing', 'gap_packing', 'real_nine_hit_le_every_positive_step',
+              'three_row_attainment', 'sharp_three_row_packing', 'gap_packing', 'real_nine_hit_le_every_positive_step',
               'real_nine_hit_anchor_unique', 'two_smaller_force_extra', 'real_seven_hit_exclusion',
           }
           allowed = {'propext', 'Classical.choice', 'Quot.sound'}
