@@ -506,4 +506,34 @@ theorem seventeen :
 
 #print axioms seventeen
 
+/-- If the exceptional two-hit label N occurs, both cuts are available
+in addition to the inventory needed for the exact-three labels. -/
+theorem aligned_cuts (N : Int) (P : List Cell) (M : List Int)
+    (pos : 0 < N) (inc : M.Pairwise (· < ·))
+    (labels : (P.map Prod.snd).Nodup)
+    (exactly : ∀ p ∈ P, 0 < p.1 ∧ p.1 ≤ p.2 ∧ p.2 ≤ N ∧
+      p.1+2*p.2 < 3*N ∧ 3*N ≤ p.1+3*p.2)
+    (marks : ∀ p ∈ P, p.1 ∈ M ∧ p.1+p.2 ∈ M ∧ p.1+2*p.2 ∈ M)
+    (small : P.length ≤ 16) (first : N ∈ M) (second : 2*N ∈ M) :
+    P.length + 2 ≤ M.length := by
+  let K := M.filter fun x => decide (x ≠ N ∧ x ≠ 2*N)
+  have k : K.Pairwise (· < ·) := List.Pairwise.filter _ inc
+  have bound := pure_three N P K pos k labels exactly (by
+    intro p hp
+    obtain ⟨a,b,c⟩ := marks p hp
+    have := exactly p hp
+    simp [K,a,b,c]; omega) small
+  have m : 2*N ∈ M.erase N := (List.mem_erase_of_ne (by omega : 2*N ≠ N)).mpr second
+  have size := cover (show K.Nodup from k.imp (by intro x y lt e; omega))
+    ((M.erase N).erase (2*N)) (by
+      intro x hx
+      simp [K] at hx
+      exact (List.mem_erase_of_ne hx.2.2).mpr ((List.mem_erase_of_ne hx.2.1).mpr hx.1))
+  have := List.length_pos_of_mem m
+  rw [List.length_erase_of_mem m,List.length_erase_of_mem first] at size
+  rw [List.length_erase_of_mem first] at this
+  omega
+
+#print axioms aligned_cuts
+
 end Erdos650PureThree.Profile
