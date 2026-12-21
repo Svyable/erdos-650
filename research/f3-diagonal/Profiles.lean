@@ -329,7 +329,8 @@ theorem tight_counts (g : Model w S) (D : List Block) (B : List Nat)
     (crossing : twiceCollisions B ≤ 2 * pairs w D)
     (tight : l + S.length + r ≤ B.sum) :
     B.sum = 15 ∧ n ≤ 2 ∧
-    ∀ a b bs, B = a :: b :: bs → n < a ∨ n < b := by
+    ∀ a b bs, B = a :: b :: bs → (n < a ∨ n < b) ∧
+      (1 ≤ n → 2*(a+b)+2 ≤ l+r → n = 1 ∧ 2*(a+b)+2 = l+r) := by
   have z : l+r ≤ B.sum-S.length := by omega
   have box := Nat.le_trans (Nat.mul_le_mul_left 4 budget)
     (Nat.le_trans (area l r) (Nat.mul_le_mul z z))
@@ -352,7 +353,7 @@ theorem tight_counts (g : Model w S) (D : List Block) (B : List Nat)
   have t5 := tangent bs 5
   have bounds := ch hi
   unfold charge at bounds
-  rw [q] at box
+  rw [q] at box tight
   change a*(a-1) + (b*(b-1) + twiceCollisions bs) ≤ _ at crossing
   simp only [twiceCollisions,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil] at ha hb
   simp only [List.sum_cons,List.length_cons,List.length_nil] at ha hb q length box
