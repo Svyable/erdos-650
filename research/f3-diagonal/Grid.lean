@@ -536,4 +536,96 @@ theorem aligned_cuts (N : Int) (P : List Cell) (M : List Int)
 
 #print axioms aligned_cuts
 
+
+private theorem exact_area (L R T : List Int) (tn : T.Nodup)
+    (realized : ∀ t ∈ T, ∃ x ∈ L, x+t ∈ R) :
+    cost (T.map fun t => (t,A L R t)) + T.length ≤ L.length * R.length := by
+  unfold cost
+  rw [List.map_map]
+  change tot T (fun t => (A L R t).length - 1) + _ ≤ _
+  have z : T.length = tot T (fun _ => 1) := by rw [constSum,Nat.mul_one]
+  rw [z,← add]
+  refine Nat.le_trans (show _ ≤ tot T (fun t => (A L R t).length) from ?_) ?_
+  · apply mono
+    intro t ht
+    obtain ⟨x,hx,hy⟩ := realized t ht
+    have := List.length_pos_of_mem (show x ∈ A L R t by simp [A,hx,hy])
+    omega
+  · unfold A
+    simp only [← card]
+    rw [swap,← constSum L R.length]
+    apply mono
+    intro x _
+    rw [card]
+    exact image (List.Pairwise.filter _ tn) (fun t => x+t) R
+      (by intro a b h; omega) (by intro t h; simpa using (List.mem_filter.mp h).2)
+
+
+private theorem tight_data (E : List Cell) (L R S : List Int)
+    (en : E.Nodup) (inc : L.Pairwise (· < ·)) (sn : S.Nodup)
+    (inside : ∀ p ∈ E, p.1 ∈ L ∧ p.2 ∈ R)
+    (mid : ∀ p ∈ E, p.1+p.2 ∈ S)
+    (inj : ∀ p ∈ E, ∀ q ∈ E, step p = step q → p = q)
+    (q : E.length ≤ 15) (pos : 1 ≤ E.length)
+    (tight : L.length + S.length + R.length ≤ E.length) :
+    E.length = 15 ∧ ∃ T : List Int, T.Nodup ∧
+      (∀ x ∈ L, ∀ y ∈ R, y-x ∈ T) ∧ T.length ≤ E.length + 2 ∧
+      ∀ a b bs, S = a :: b :: bs →
+        T.length < E.length + (U E L a).length ∨
+        T.length < E.length + (U E L b).length := by
+  obtain ⟨T,tn,spec⟩ := distinct_list (L.flatMap fun x => R.map fun y => y-x)
+  have allT (x) (hx : x ∈ L) (y) (hy : y ∈ R) : y-x ∈ T :=
+    (spec _).mpr (List.mem_flatMap.mpr ⟨x,hx,List.mem_map.mpr ⟨y,hy,rfl⟩⟩)
+  have real (t) (ht : t ∈ T) : ∃ x ∈ L, x+t ∈ R := by
+    obtain ⟨x,hx,h⟩ := List.mem_flatMap.mp ((spec _).mp ht)
+    obtain ⟨y,hy,rfl⟩ := List.mem_map.mp h
+    exact ⟨x,hx,by rwa [show x+(y-x) = y by omega]⟩
+  have nd : (E.map step).Nodup := by
+    apply List.pairwise_map.mpr
+    apply List.Pairwise.imp_of_mem _ en
+    exact fun p q hp hq ne eq => ne (inj p hp q hq eq)
+  have le := cover nd T (by
+    intro t ht
+    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp ht
+    exact allT _ (inside p hp).1 _ (inside p hp).2)
+  rw [List.length_map] at le
+  have ln : L.Nodup := inc.imp (by intro a b h e; omega)
+  have allL := fun x hx => (inside x hx).1
+  have g : Model (W E) S := by
+    constructor
+    · intro t x y; unfold W; split <;> omega
+    · intro t x y h
+      simp [W] at h
+      have z := mid (x,y+t) h.2.1
+      change x+(y+t) ∈ S at z
+      rwa [Int.add_assoc]
+    · intro t x y u v h k eq
+      simp [W] at h k
+      have e := inj (x,y+t) h.2.1 (u,v+t) k.2.1 (by simp only [step]; omega)
+      exact congrArg Prod.fst e
+  have sz := sum_count E L S en ln sn allL mid
+
+  have rows : ∀ b ∈ T.map (fun t => (t,A L R t)),
+      b.2.Pairwise (· < ·) ∧ edges (W E) b.1 b.2 ≤ 8 := by
+    intro b hb
+    obtain ⟨t,_,rfl⟩ := List.mem_map.mp hb
+    refine ⟨List.Pairwise.filter _ inc,?_⟩
+    have := row_cap E L ln allL t (A L R t) (List.Pairwise.filter _ ln)
+      (fun _ h => (List.mem_filter.mp h).1)
+    change edges (W E) t (A L R t) ≤ 8
+    omega
+  obtain ⟨a,b,c⟩ := tight_counts g (T.map fun t => (t,A L R t)) (S.map fun s => (U E L s).length)
+    L.length R.length (T.length-E.length) (by rwa [sz]) (by rwa [sz]) rows
+    (by rw [sz,Nat.add_assoc,Nat.add_sub_of_le le]; exact exact_area L R T tn real)
+    (List.length_map _) (cross E L R S T ln sn inside allT) (by rwa [sz])
+  rw [sz] at a
+  refine ⟨a,T,tn,allT,by omega,?_⟩
+  intro x y ys eq
+  have := c (U E L x).length (U E L y).length (ys.map fun s => (U E L s).length)
+    (by rw [eq]; rfl)
+  omega
+
+
+
+
 end Erdos650PureThree.Profile
