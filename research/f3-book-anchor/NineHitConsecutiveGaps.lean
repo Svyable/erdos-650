@@ -114,7 +114,8 @@ private theorem gap_data {X U d f k : Nat} {labels : List Nat}
     intro z hz he
     obtain ⟨i, _, rfl⟩ := List.mem_map.mp he
     exact (good _ hz).2.2 ⟨a i / f + 1, rfl⟩
-  have allnod := List.nodup_append.mpr ⟨nod,hbNodup,dis⟩
+  have allnod := List.nodup_append.mpr ⟨nod,hbNodup,
+    fun _ hx _ hy eq => dis hx (eq.symm ▸ hy)⟩
   have sub : L ++ (List.range (k-1)).map b ⊆ marks.filter (fun v => !divisibleBy d v) := by
     intro v hv
     rcases List.mem_append.mp hv with h | h
