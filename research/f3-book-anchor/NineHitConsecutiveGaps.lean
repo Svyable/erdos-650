@@ -9,9 +9,10 @@ private theorem gap_data {X U d f k : Nat} {labels : List Nat}
     (hf : f ∈ labels) (hfpos : 0 < f) (hlt : f < d)
     (hk : k ≤ (hitRow (windowUnion X U labels) d).length) :
     k + (k - 1) ≤ (windowUnion X U labels).length ∧
-    (4 ≤ k → (windowUnion X U labels).length < 2*k →
-      ∃ t, X < d*t ∧ d*t + 3*d < U ∧
-        ∀ z ∈ windowUnion X U labels, ¬ d ∣ z → f ∣ z) := by
+    ∃ t, X < d*t ∧ (∀ i, i < k → d*(t+i) < U) ∧
+      ∀ L : List Nat, L.Nodup →
+        (∀ z ∈ L, z ∈ windowUnion X U labels ∧ ¬ d ∣ z ∧ ¬ f ∣ z) →
+        k + (k-1) + L.length ≤ (windowUnion X U labels).length := by
   let marks := windowUnion X U labels
   change k ≤ (hitRow marks d).length at hk
   let start := X / d + 1
@@ -107,25 +108,21 @@ private theorem gap_data {X U d f k : Nat} {labels : List Nat}
   constructor
   · change k + (k - 1) ≤ marks.length
     omega
-  intro hk4 cap
-  change marks.length < 2*k at cap
-  refine ⟨start, by simpa [a] using hleft 0, ?_, ?_⟩
-  · simpa [a, Nat.mul_add, Nat.mul_comm 3] using hanchor 3 (by omega)
-  intro z hz hn
-  by_contra hnf
-  let L := (List.range (k-1)).map b
-  have fresh : z ∉ L := by
-    intro h
-    obtain ⟨i, _, rfl⟩ := List.mem_map.mp h
-    exact hnf ⟨a i / f + 1, rfl⟩
-  have nod : (z :: L).Nodup := List.nodup_cons.mpr ⟨fresh,hbNodup⟩
-  have sub : z :: L ⊆ marks.filter (fun v => !divisibleBy d v) := by
+  refine ⟨start, by simpa [a] using hleft 0, hanchor, ?_⟩
+  intro L nod good
+  have dis : List.Disjoint L ((List.range (k-1)).map b) := by
+    intro z hz he
+    obtain ⟨i, _, rfl⟩ := List.mem_map.mp he
+    exact (good _ hz).2.2 ⟨a i / f + 1, rfl⟩
+  have allnod := List.nodup_append.mpr ⟨nod,hbNodup,dis⟩
+  have sub : L ++ (List.range (k-1)).map b ⊆ marks.filter (fun v => !divisibleBy d v) := by
     intro v hv
-    rcases List.mem_cons.mp hv with rfl | h
-    · exact List.mem_filter.mpr ⟨hz, by simp [divisibleBy, hn]⟩
+    rcases List.mem_append.mp hv with h | h
+    · exact List.mem_filter.mpr ⟨(good v h).1, by simp [divisibleBy, (good v h).2.1]⟩
     · exact hbsubset h
-  have count := nod.length_le_of_subset sub
-  simp only [List.length_cons, L, List.length_map, List.length_range] at count
+  have count := allnod.length_le_of_subset sub
+  simp only [List.length_append, List.length_map, List.length_range] at count
+  change k + (k-1) + L.length ≤ marks.length
   omega
 
 /-- Each consecutive anchor gap contains a different smaller-row mark. -/
@@ -135,17 +132,11 @@ theorem gap_packing {X U d f k : Nat} {labels : List Nat}
     k + (k - 1) ≤ (windowUnion X U labels).length := by
   exact (gap_data hf hfpos hlt hk).1
 
-/-- Saturation allows at most one smaller positive step. Three consecutive
-multiples of f after an anchor force g to divide f or twice f. In the
-latter case the middle multiple is an anchor, forcing d ≤ 2*f. -/
-theorem two_smaller_force_extra {X U d f g k : Nat} {labels : List Nat}
-    (hf : f ∈ labels) (hg : g ∈ labels) (hfpos : 0 < f)
-    (hfg : f < g) (hgd : g < d) (hk4 : 4 ≤ k)
-    (hk : k ≤ (hitRow (windowUnion X U labels) d).length) :
-    2*k ≤ (windowUnion X U labels).length := by
-  by_contra h
-  obtain ⟨t,lo,hi,cover⟩ :=
-    (gap_data hg (by omega) hgd hk).2 hk4 (by omega)
+/-- Two successive gaps contain a mark missed by both the anchor and g. -/
+private theorem extra {d f g t : Nat} (hfpos : 0 < f) (hfg : f < g) (hgd : g < d) :
+    ∃ z, d*t < z ∧ z < d*t + 2*d ∧ f ∣ z ∧ ¬ d ∣ z ∧ ¬ g ∣ z := by
+  apply Classical.byContradiction
+  intro bad
   let b := f * (d*t / f + 1)
   have base : f ∣ b := ⟨_, rfl⟩
   have bounds : d*t < b ∧ b ≤ d*t + f := by
@@ -158,8 +149,8 @@ theorem two_smaller_force_extra {X U d f g k : Nat} {labels : List Nat}
     intro hv
     have hle := Nat.le_of_dvd (show 0 < v-u by omega) (Nat.dvd_sub hv hu)
     omega
-  have force (z : Nat) (hz : f ∣ z) (l : X < z) (r : z < U) (no : ¬ d ∣ z) :
-      g ∣ z := cover z (mem_windowUnion.mpr ⟨l,r,f,hf,hz⟩) no
+  have force (z : Nat) (hz : f ∣ z) (l : d*t < z) (r : z < d*t+2*d) (no : ¬ d ∣ z) :
+      g ∣ z := Classical.byContradiction fun hn => bad ⟨z,l,r,hz,no,hn⟩
   have gb := force b base (by omega) (by omega)
     (off (Nat.dvd_mul_right d t) bounds.1 (by omega))
   have mid : d ∣ b+f := by
@@ -169,6 +160,10 @@ theorem two_smaller_force_extra {X U d f g k : Nat} {labels : List Nat}
     exact (Nat.not_le_of_lt hfg) (Nat.le_of_dvd hfpos gf)
   have le := Nat.le_of_dvd (show 0 < b+f-d*t by omega)
     (Nat.dvd_sub mid (Nat.dvd_mul_right d t))
+  have eq : b+f = d*t+d := by
+    by_contra hn
+    exact off (Nat.dvd_add (Nat.dvd_mul_right d t) (Nat.dvd_refl d))
+      (by omega) (by omega) mid
   have gl := force (b+f+f) (Nat.dvd_add (Nat.dvd_add base (Nat.dvd_refl f)) (Nat.dvd_refl f))
     (by omega) (by omega) (off mid (by omega) (by omega))
   have gg := Nat.dvd_sub gl gb
@@ -180,6 +175,39 @@ theorem two_smaller_force_extra {X U d f g k : Nat} {labels : List Nat}
     omega
   have hle := Nat.mul_le_mul_left g q2
   omega
+
+/-- Pack one g mark per gap and one additional f mark per disjoint gap pair. -/
+theorem two_smaller_force_extra {X U d f g k : Nat} {labels : List Nat}
+    (hf : f ∈ labels) (hg : g ∈ labels) (hfpos : 0 < f)
+    (hfg : f < g) (hgd : g < d)
+    (hk : k ≤ (hitRow (windowUnion X U labels) d).length) :
+    k + (k-1) + (k-1)/2 ≤ (windowUnion X U labels).length := by
+  obtain ⟨t,lo,hi,pack⟩ := (gap_data hg (by omega) hgd hk).2
+  let z (i : Nat) := Classical.choose (extra (t := t+2*i) hfpos hfg hgd)
+  have spec (i : Nat) : d*(t+2*i) < z i ∧ z i < d*(t+2*i)+2*d ∧
+      f ∣ z i ∧ ¬ d ∣ z i ∧ ¬ g ∣ z i :=
+    Classical.choose_spec (extra (t := t+2*i) hfpos hfg hgd)
+  have sep (i j : Nat) (h : i < j) : z i < d*(t+2*j) := by
+    have hm := Nat.mul_le_mul_left d (show t+2*i+2 ≤ t+2*j by omega)
+    rw [Nat.mul_add d (t+2*i) 2, Nat.mul_comm d 2] at hm
+    exact Nat.lt_of_lt_of_le (spec i).2.1 hm
+  have mono (i j : Nat) (h : i < j) : z i < z j :=
+    Nat.lt_trans (sep i j h) (spec j).1
+  let L := (List.range ((k-1)/2)).map z
+  have nod : L.Nodup :=
+    List.nodup_range.map z (fun i j h he =>
+      (Nat.lt_or_gt_of_ne h).elim
+        (fun hij => (ne_of_lt (mono i j hij)) he)
+        (fun hji => (ne_of_lt (mono j i hji)) he.symm))
+  have good (v : Nat) (hv : v ∈ L) :
+      v ∈ windowUnion X U labels ∧ ¬ d ∣ v ∧ ¬ g ∣ v := by
+    obtain ⟨i, hi', rfl⟩ := List.mem_map.mp hv
+    have bound := List.mem_range.mp hi'
+    have low := Nat.mul_le_mul_left d (show t ≤ t+2*i by omega)
+    have top := Nat.lt_trans (sep i (i+1) (by omega)) (hi (2*(i+1)) (by omega))
+    obtain ⟨hl,_,hdvd,hn,hg'⟩ := spec i
+    exact ⟨mem_windowUnion.mpr ⟨by omega,top,f,hf,hdvd⟩,hn,hg'⟩
+  simpa only [L, List.length_map, List.length_range] using pack L nod good
 
 /-- Cap-free minimum-step conclusion for the actual strict real window. -/
 theorem real_nine_hit_le_every_positive_step {x : ℝ} {N d : Nat}
@@ -216,21 +244,25 @@ example : (windowUnion 1 17 [1, 2]).length = 15 ∧
     8 ≤ (hitRow (windowUnion 1 17 [1, 2]) 2).length := by decide
 
 /-- Among three distinct positive selected steps, the largest cannot
-hit eight marks in a strict real window with at most fifteen marks. -/
-theorem real_eight_hit_exclusion {x : ℝ} {N d f g : Nat} {labels : List Nat}
+hit seven marks in a strict real window with at most fifteen marks. -/
+theorem real_seven_hit_exclusion {x : ℝ} {N d f g : Nat} {labels : List Nat}
     (cap : (realWindowUnion x N labels).length ≤ 15)
     (hf : f ∈ labels) (hg : g ∈ labels) (hp : 0 < f)
     (hfg : f < g) (hgd : g < d) :
-    (hitRow (realWindowUnion x N labels) d).length ≤ 7 := by
+    (hitRow (realWindowUnion x N labels) d).length ≤ 6 := by
   by_contra hn
-  have hk : 8 ≤ (hitRow (realWindowUnion x N labels) d).length := by omega
+  have hk : 7 ≤ (hitRow (realWindowUnion x N labels) d).length := by omega
   have h := two_smaller_force_extra (X := Nat.floor x)
-    (U := Nat.ceil (x+3*(N : ℝ))) (k := 8) hf hg hp hfg hgd (by decide) hk
-  change 2*8 ≤ (realWindowUnion x N labels).length at h
+    (U := Nat.ceil (x+3*(N : ℝ))) (k := 7) hf hg hp hfg hgd hk
+  change 16 ≤ (realWindowUnion x N labels).length at h
   omega
 
+-- The open interval (3.5,24.5) has length 3*7. Six hits are possible.
+example : (windowUnion 3 25 [2,3,4]).length = 14 ∧
+    (hitRow (windowUnion 3 25 [2,3,4]) 4).length = 6 := by decide
+
 #print axioms two_smaller_force_extra
-#print axioms real_eight_hit_exclusion
+#print axioms real_seven_hit_exclusion
 #print axioms gap_packing
 #print axioms real_nine_hit_le_every_positive_step
 #print axioms real_nine_hit_anchor_unique
