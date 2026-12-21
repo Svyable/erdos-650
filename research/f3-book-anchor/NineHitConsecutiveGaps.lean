@@ -362,6 +362,52 @@ theorem sharp_three_row_packing {X U d f g k : Nat} {labels : List Nat}
 example : (windowUnion 3 29 [2,3,4]).length = 17 ∧
     (hitRow (windowUnion 3 29 [2,3,4]) 4).length = 7 := by decide
 
+/-- Equality for every positive number n+1 of anchor hits. -/
+theorem three_row_attainment (n : Nat) :
+    let M := windowUnion 3 (4*n+5) [2,3,4]
+    (hitRow M 4).length = n+1 ∧ M.length = 2*n+1+(2*n)/3 := by
+  let M := windowUnion 3 (4*n+5) [2,3,4]
+  let A := (List.range (n+1)).map (fun i => 4*(i+1))
+  have nod : A.Nodup := List.nodup_range.map (fun i => 4*(i+1)) (by
+    intro i j h e
+    change 4*(i+1) = 4*(j+1) at e
+    omega)
+  have sub : A ⊆ hitRow M 4 := by
+    intro z hz
+    obtain ⟨i,hi,rfl⟩ := List.mem_map.mp hz
+    have := List.mem_range.mp hi
+    have d : 4 ∣ 4*(i+1) := Nat.dvd_mul_right _ _
+    exact List.mem_filter.mpr ⟨mem_windowUnion.mpr ⟨by omega,by omega,4,by decide,d⟩,
+      divisibleBy_eq_true.mpr d⟩
+  have low := nod.length_le_of_subset sub
+  simp only [A,List.length_map,List.length_range] at low
+  let E := (List.range (2*n+1)).map (fun i => 2*i+4)
+  let O := (List.range ((2*n)/3)).map (fun i => 6*i+9)
+  have cover : M ⊆ E ++ O := by
+    intro z hz
+    obtain ⟨l,r,f,hf,hz'⟩ := mem_windowUnion.mp hz
+    simp only [List.mem_cons,List.not_mem_nil,or_false] at hf
+    apply List.mem_append.mpr
+    by_cases ev : 2 ∣ z
+    · exact Or.inl (List.mem_map.mpr ⟨z/2-2,List.mem_range.mpr (by omega),by omega⟩)
+    have three : 3 ∣ z := by
+      rcases hf with rfl | rfl | rfl
+      · contradiction
+      · exact hz'
+      · exact False.elim (ev (Nat.dvd_trans (by decide : 2 ∣ 4) hz'))
+    exact Or.inr (List.mem_map.mpr ⟨z/6-1,List.mem_range.mpr (by omega),by omega⟩)
+  have mn : M.Nodup := List.Sublist.nodup List.filter_sublist List.nodup_range
+  have up := mn.length_le_of_subset cover
+  simp only [E,O,List.length_append,List.length_map,List.length_range] at up
+  have bound := sharp_three_row_packing (labels := [2,3,4]) (f := 2) (g := 3)
+    (X := 3) (U := 4*n+5) (d := 4) (k := (hitRow M 4).length)
+    (by decide) (by decide) (by decide) (by decide) (by decide) (Nat.le_refl _)
+  change _ ≤ M.length at bound
+  change (hitRow M 4).length = n+1 ∧ M.length = _
+  omega
+
+#print axioms three_row_attainment
+
 #print axioms sharp_three_row_packing
 
 /-- Cap-free minimum-step conclusion for the actual strict real window. -/
