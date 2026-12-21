@@ -54,7 +54,7 @@ jobs:
           pin=leanprover/lean4:v4.33.1
           elan run "$pin" lean --version | grep -F 'version 4.33.1'
           if grep -En '\b(sorry|admit|native_decide)\b|^[[:space:]]*(axiom|constant)[[:space:]]' *.lean; then exit 1; fi
-          for mod in PureThreeCore WindowGlue CollisionBound Apex; do
+          for mod in PureThreeCore WindowGlue CollisionBound HoleEnergy Apex; do
             elan run "$pin" lean -DwarningAsError=true -o "$mod.olean" "$mod.lean" 2>&1 | tee "$mod.log"
           done
           python3 - <<'PY'
@@ -62,6 +62,7 @@ jobs:
           wanted={
               'WindowGlue':{'cut_spec','one_middle_triple','endpoint_gap','endpoint_inj','bands_card','regular_middle_glue'},
               'CollisionBound':{'offPairs_card','fiber_total','collisions_total','cross_inj','cross_count','diff_fiber_le','selected_fiber_le_one','fiber_charge','collision_upper','convex_nat','collision_sieve'},
+              'HoleEnergy':{'hole_energy','hole_sieve'},
               'Apex':{'pair_capacities','actual_middle_sieve'}}
           allowed={'propext','Classical.choice','Quot.sound'}
           for mod,names in wanted.items():
