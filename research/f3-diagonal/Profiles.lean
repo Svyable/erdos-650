@@ -216,6 +216,91 @@ theorem seven (g : Model w S) (D : List Block) (B : List Nat)
   rcases profile with p|p|p|p|p|p|p <;>
     obtain ⟨_,rfl,_,rfl⟩ := p <;> omega
 
+
+private theorem coarse (g : Model w S) (D : List Block)
+    (rows : ∀ b ∈ D, b.2.Pairwise (· < ·) ∧ edges w b.1 b.2 ≤ 8) :
+    pairs w D ≤ 2 * cost D := by
+  induction D with
+  | nil => simp [cost,pairs]
+  | cons b ds ih =>
+    have rest := ih (fun x hx => rows x (by simp [hx]))
+    have cap := (rows b (by simp)).2
+    change edges w b.1 b.2 + pairs w ds ≤ 2 * (b.2.length - 1 + cost ds)
+    rw [Nat.mul_add]
+    refine Nat.add_le_add ?_ rest
+    generalize b.2 = A at cap ⊢
+    match A with
+    | [] => simp [edges]
+    | [_] => simp [edges]
+    | [x,y] =>
+      have := g.unit b.1 x y
+      simp [edges]; omega
+    | [x,y,z] =>
+      have := g.unit b.1 x y
+      have := g.unit b.1 x z
+      have := g.unit b.1 y z
+      simp [edges]; omega
+    | [x,y,z,u] =>
+      have := g.unit b.1 x y
+      have := g.unit b.1 x z
+      have := g.unit b.1 x u
+      have := g.unit b.1 y z
+      have := g.unit b.1 y u
+      have := g.unit b.1 z u
+      simp [edges]; omega
+    | _::_::_::_::_::_ => simp only [List.length_cons]; omega
+
+private theorem area (l r : Nat) : 4*(l*r) ≤ (l+r)*(l+r) := by
+  have a (x y : Nat) (le : x ≤ y) : 4*(x*y) ≤ (x+y)*(x+y) := by
+    have u := Nat.mul_le_mul_left x le
+    have v := Nat.mul_le_mul_left y le
+    have k := Nat.mul_le_mul_right (y-x) le
+    rw [Nat.mul_sub,Nat.mul_sub,Nat.mul_comm y x] at k
+    rw [Nat.mul_comm y x] at v
+    rw [Nat.add_mul,Nat.mul_add,Nat.mul_add,Nat.mul_comm y x]
+    omega
+  by_cases h : l ≤ r
+  · exact a l r h
+  · rw [Nat.mul_comm l r,Nat.add_comm l r]
+    exact a r l (by omega)
+
+set_option maxHeartbeats 3000000 in
+private theorem arithmetic (q m h c k : Nat)
+    (size : q ≤ 16) (loss : k + m = q) (pos : 1 ≤ k)
+    (box : 4*(h+q) ≤ (k-1)*(k-1))
+    (a : c ≤ 2*h) (b : m ≤ 5 → charge m h c)
+    (t1 : 2*q ≤ 2*c + 2*m)
+    (t2 : 4*q ≤ 2*c + 6*m)
+    (t3 : 6*q ≤ 2*c + 12*m)
+    (t4 : 8*q ≤ 2*c + 20*m)
+    (t5 : 10*q ≤ 2*c + 30*m) : False := by
+  have bounds : k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8 ∨ k = 9 ∨ k = 10 ∨ k = 11 ∨ k = 12 ∨ k = 13 ∨ k = 14 ∨ k = 15 ∨ k = 16 := by omega
+  by_cases small : m ≤ 5
+  · have ch := b small
+    unfold charge at ch
+    rcases bounds with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> omega
+  · rcases bounds with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> omega
+
+theorem all_counts (g : Model w S) (D : List Block) (B : List Nat)
+    (l r : Nat) (size : B.sum ≤ 16)
+    (rows : ∀ b ∈ D, b.2.Pairwise (· < ·) ∧ edges w b.1 b.2 ≤ 8)
+    (budget : cost D + B.sum ≤ l*r) (length : B.length = S.length)
+    (crossing : twiceCollisions B ≤ 2 * pairs w D) :
+    B.sum ≤ l + S.length + r := by
+  by_cases h : B.sum ≤ l + S.length + r
+  · exact h
+  have z : l+r ≤ B.sum-S.length-1 := by omega
+  have box := Nat.le_trans (Nat.mul_le_mul_left 4 budget)
+    (Nat.le_trans (area l r) (Nat.mul_le_mul z z))
+  have := tangent B 1
+  have := tangent B 2
+  have := tangent B 3
+  have := tangent B 4
+  have := tangent B 5
+  exact False.elim (arithmetic B.sum S.length (cost D) (pairs w D) (B.sum-S.length)
+    size (by omega) (by omega) box (coarse g D rows) (fun sm => total g sm D rows)
+    (by omega) (by omega) (by omega) (by omega) (by omega))
+
 #print axioms of_grid
 #print axioms local_charge
 #print axioms seven
