@@ -475,4 +475,146 @@ example : (windowUnion 3 25 [2,3,4]).length = 14 ∧
 #print axioms real_nine_hit_le_every_positive_step
 #print axioms real_nine_hit_anchor_unique
 
+
+/-- Exact feasibility in a genuine open 3N window. For n+1 ≥ 4 hits,
+    the minimum budget is attained with legal steps 6, 9, 12. -/
+theorem real_three_row_threshold (n m : Nat) (hn : 3 ≤ n) :
+    (∃ (x : ℝ) (N f g d : Nat), 1 ≤ x ∧ 0 < f ∧ f < g ∧ g < d ∧ d ≤ N ∧
+      n+1 ≤ (hitRow (realWindowUnion x N [f,g,d]) d).length ∧
+      (realWindowUnion x N [f,g,d]).length ≤ m) ↔ 8*n < 3*m := by
+  constructor
+  · rintro ⟨x,N,f,g,d,_,p,h,j,_,hits,cap⟩
+    unfold realWindowUnion at hits cap
+    have b := sharp_three_row_packing (f := f) (g := g) (by simp) (by simp) p h j hits
+    omega
+  intro budget
+  let N := 4*n+2
+  let W := windowUnion 9 (12*n+15) [6,9,12]
+  have phase : realWindowUnion ((9 : Nat) : ℝ) N [6,9,12] = W := by
+    unfold realWindowUnion
+    rw [realWindow_phase _ _ (Nat.cast_nonneg _), Nat.floor_natCast, if_pos rfl]
+    rw [show 9+3*N+0 = 12*n+15 by unfold N; omega]
+  refine ⟨((9 : Nat) : ℝ),N,6,9,12,?_,by decide,by decide,by decide,
+    by unfold N; omega,?_⟩
+  · exact_mod_cast (by decide : (1 : Nat) ≤ 9)
+  rw [phase]
+  constructor
+  · let A := (List.range (n+1)).map (fun i => 12*(i+1))
+    have nod : A.Nodup := List.nodup_range.map (fun i => 12*(i+1)) (by
+      intro i j h e
+      change 12*(i+1) = 12*(j+1) at e
+      omega)
+    have sub : A ⊆ hitRow W 12 := by
+      intro z hz
+      obtain ⟨i,hi,rfl⟩ := List.mem_map.mp hz
+      have := List.mem_range.mp hi
+      have d : 12 ∣ 12*(i+1) := Nat.dvd_mul_right _ _
+      exact List.mem_filter.mpr ⟨mem_windowUnion.mpr ⟨by omega,by omega,12,by decide,d⟩,
+        divisibleBy_eq_true.mpr d⟩
+    simpa only [A,List.length_map,List.length_range] using nod.length_le_of_subset sub
+  · let M := windowUnion 3 (4*n+5) [2,3,4]
+    have cover : W ⊆ M.map (fun i => 3*i) := by
+      intro z hz
+      obtain ⟨l,r,f,hf,hz'⟩ := mem_windowUnion.mp hz
+      simp only [List.mem_cons,List.not_mem_nil,or_false] at hf
+      obtain ⟨q,rfl⟩ := hz'
+      rcases hf with rfl | rfl | rfl
+      · exact List.mem_map.mpr ⟨2*q,mem_windowUnion.mpr
+          ⟨by omega,by omega,2,by decide,Nat.dvd_mul_right _ _⟩,by omega⟩
+      · exact List.mem_map.mpr ⟨3*q,mem_windowUnion.mpr
+          ⟨by omega,by omega,3,by decide,Nat.dvd_mul_right _ _⟩,by omega⟩
+      · exact List.mem_map.mpr ⟨4*q,mem_windowUnion.mpr
+          ⟨by omega,by omega,4,by decide,Nat.dvd_mul_right _ _⟩,by omega⟩
+    have nod : W.Nodup := List.Sublist.nodup List.filter_sublist List.nodup_range
+    have up := nod.length_le_of_subset cover
+    rw [List.length_map] at up
+    have count : M.length = 2*n+1+(2*n)/3 := (three_row_attainment n).2
+    omega
+
+#print axioms real_three_row_threshold
+
+
+private theorem anchors_from {X U f g d a k : Nat}
+    (p : 0 < f) (h : f < g) (j : g < d) (da : d ∣ a)
+    (l : X < a) (r : a + (k-1)*d < U) :
+    k+(k-1)+2*(k-1)/3 ≤ (windowUnion X U [f,g,d]).length := by
+  apply sharp_three_row_packing (f := f) (g := g) (d := d)
+    (by simp) (by simp) p h j
+  let A := (List.range k).map (fun i => a+i*d)
+  have nod : A.Nodup := List.nodup_range.map (fun i => a+i*d) (by
+    intro i t ne e
+    change a+i*d = a+t*d at e
+    have hd : 0 < d := by omega
+    rcases Nat.lt_or_gt_of_ne ne with u | u
+    · have := Nat.mul_lt_mul_of_pos_right u hd
+      omega
+    · have := Nat.mul_lt_mul_of_pos_right u hd
+      omega)
+  have sub : A ⊆ hitRow (windowUnion X U [f,g,d]) d := by
+    intro z hz
+    obtain ⟨i,hi,rfl⟩ := List.mem_map.mp hz
+    have := List.mem_range.mp hi
+    have le := Nat.mul_le_mul_right d (show i ≤ k-1 by omega)
+    have dv := Nat.dvd_add da (Nat.dvd_mul_left d i)
+    exact List.mem_filter.mpr ⟨mem_windowUnion.mpr ⟨by omega,by omega,d,by simp,dv⟩,
+      divisibleBy_eq_true.mpr dv⟩
+  simpa only [A,List.length_map,List.length_range] using nod.length_le_of_subset sub
+
+-- The aligned case can lose both boundary hits. Restore the two endpoints
+-- temporarily and charge them against the four-hit lower bound.
+private theorem six_floor {X U f g d : Nat} (pos : 1 ≤ X) (width : X+3*d ≤ U)
+    (p : 0 < f) (h : f < g) (j : g < d) :
+    6 ≤ (windowUnion X U [f,g,d]).length := by
+  by_cases eq : d ∣ X
+  · have b := anchors_from (X := X-1) (U := U+1) (k := 4) p h j eq
+      (by omega) (by omega)
+    have nod : (windowUnion (X-1) (U+1) [f,g,d]).Nodup :=
+      List.Sublist.nodup List.filter_sublist List.nodup_range
+    have sub : windowUnion (X-1) (U+1) [f,g,d] ⊆ X :: U :: windowUnion X U [f,g,d] := by
+      intro z hz
+      obtain ⟨l,r,w⟩ := mem_windowUnion.mp hz
+      by_cases a : z = X
+      · exact List.mem_cons.mpr (Or.inl a)
+      by_cases c : z = U
+      · exact List.mem_cons.mpr (Or.inr (List.mem_cons.mpr (Or.inl c)))
+      exact List.mem_cons.mpr (Or.inr (List.mem_cons.mpr
+        (Or.inr (mem_windowUnion.mpr ⟨by omega,by omega,w⟩))))
+    have up := nod.length_le_of_subset sub
+    simp only [List.length_cons] at up
+    omega
+  have mod := Nat.mod_lt X (show 0 < d by omega)
+  have nz : X % d ≠ 0 := fun e => eq (Nat.dvd_of_mod_eq_zero e)
+  have div := Nat.div_add_mod X d
+  have a := Nat.dvd_add (Nat.dvd_mul_right d (X/d)) (Nat.dvd_refl d)
+  exact anchors_from (k := 3) p h j a (by omega) (by omega)
+
+/-- All positive hit targets, including the small-window boundary cases. -/
+theorem real_three_row_exact (n m : Nat) :
+    (∃ (x : ℝ) (N f g d : Nat), 1 ≤ x ∧ 0 < f ∧ f < g ∧ g < d ∧ d ≤ N ∧
+      n+1 ≤ (hitRow (realWindowUnion x N [f,g,d]) d).length ∧
+      (realWindowUnion x N [f,g,d]).length ≤ m) ↔ 6 ≤ m ∧ 8*n < 3*m := by
+  by_cases hn : 3 ≤ n
+  · rw [real_three_row_threshold n m hn]
+    omega
+  constructor
+  · rintro ⟨x,N,f,g,d,hx,p,h,j,hd,_,cap⟩
+    have pos : 1 ≤ Nat.floor x := Nat.le_floor (by simpa using hx)
+    have width := (realWindow_phase_bounds x N (by linarith)).1
+    unfold realWindowUnion at cap
+    have b := six_floor (X := Nat.floor x) (U := Nat.ceil (x+3*(N : ℝ)))
+      pos (by omega) p h j
+    omega
+  rintro ⟨hm,_⟩
+  refine ⟨((36 : Nat) : ℝ),8,6,7,8,?_,by decide,by decide,by decide,by decide,?_⟩
+  · exact_mod_cast (by decide : (1 : Nat) ≤ 36)
+  unfold realWindowUnion
+  rw [realWindow_phase _ _ (Nat.cast_nonneg _), Nat.floor_natCast, if_pos rfl]
+  change n+1 ≤ (hitRow (windowUnion 36 60 [6,7,8]) 8).length ∧
+    (windowUnion 36 60 [6,7,8]).length ≤ m
+  have a : (hitRow (windowUnion 36 60 [6,7,8]) 8).length = 3 := by decide
+  have b : (windowUnion 36 60 [6,7,8]).length = 6 := by decide
+  omega
+
+#print axioms real_three_row_exact
+
 end Erdos650NineHit
