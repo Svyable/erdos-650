@@ -37,8 +37,10 @@ jobs:
           leanchecker --fresh Grid
           python3 - "$RUNNER_TEMP/audit.log" <<'PY'
           import pathlib, re, sys
-          expected = {'arbitrary_holes','pure_three','grid','seven','of_grid','local_charge','sharp','four_by_five','exact_count','swap_iff','sidon','repeated_iff','unique_pair'}
+          expected = {'arbitrary_holes','seventeen','pure_three','grid','seven','of_grid','local_charge','sharp','four_by_five','exact_count','swap_iff','sidon','repeated_iff','unique_pair'}
           rows = re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]", pathlib.Path(sys.argv[1]).read_text())
+          for n in re.findall(r"'([^']+)' does not depend on any axioms", pathlib.Path(sys.argv[1]).read_text()):
+              rows.append((n, ''))
           assert len(rows)==len(expected) and {n.split('.')[-1] for n,_ in rows}==expected, rows
-          assert all(set(a.split(', ')) <= {'propext','Classical.choice','Quot.sound'} for _,a in rows), rows
+          assert all(not a or set(a.split(', ')) <= {'propext','Classical.choice','Quot.sound'} for _,a in rows), rows
           PY
