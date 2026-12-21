@@ -583,7 +583,8 @@ private theorem tight_data (E : List Cell) (L R S : List Int)
   have nd : (E.map step).Nodup := by
     apply List.pairwise_map.mpr
     apply List.Pairwise.imp_of_mem _ en
-    exact fun p q hp hq ne eq => ne (inj p hp q hq eq)
+    intro p q hp hq ne eq
+    exact ne (inj p hp q hq eq)
   have le := cover nd T (by
     intro t ht
     obtain ⟨p,hp,rfl⟩ := List.mem_map.mp ht
@@ -643,7 +644,8 @@ private theorem outside (E : List Cell) (L R T : List Int) (en : E.Nodup)
   have dn : (E.map step).Nodup := by
     apply List.pairwise_map.mpr
     apply List.Pairwise.imp_of_mem _ en
-    exact fun x y hx hy ne e => ne (inj x hx y hy e)
+    intro x y hx hy ne e
+    exact ne (inj x hx y hy e)
   have un : (U E L a).Nodup := List.Pairwise.filter _ ln
   have fn : ((U E L a).map f).Nodup :=
     List.pairwise_map.mpr (un.imp (by intro x y ne e; exact ne (injf x y e)))
