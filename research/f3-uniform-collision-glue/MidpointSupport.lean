@@ -102,6 +102,76 @@ theorem support_sieve {E : Finset Cell} {L R T : Finset ℤ}
   rw [Finset.sum_const, nsmul_eq_mul] at total
   exact total
 
+/-- A full antidiagonal in a k by k square attains both bounds for every k ≥ 2.
+The two extreme differences occur only at its endpoints. -/
+theorem support_sharp (k : ℕ) (hk : 2 ≤ k) :
+    ∃ (L : Finset ℤ) (E : Finset Cell), L.card = k ∧ E ⊆ L ×ˢ L ∧
+      Set.InjOn diffKey (↑E : Set Cell) ∧ E.card = k ∧
+      (∀ p ∈ E, sumKey p = (k : ℤ) - 1) ∧
+      (((L ×ˢ L) \ E).image diffKey).card = 2 * k - 3 := by
+  let L := (Finset.range k).image (fun i : ℕ => (i : ℤ))
+  let a := (k : ℤ) - 1
+  let f := fun x : ℤ => (x, a - x)
+  let E := L.image f
+  have size : L.card = k := by
+    unfold L
+    rw [Finset.card_image_of_injective _ (by intro i j h; omega), Finset.card_range]
+  have inside (x : ℤ) : x ∈ L ↔ 0 ≤ x ∧ x ≤ a := by
+    unfold L a
+    constructor
+    · intro hx
+      obtain ⟨i,hi,rfl⟩ := Finset.mem_image.mp hx
+      have := Finset.mem_range.mp hi
+      omega
+    · intro hx
+      exact Finset.mem_image.mpr ⟨x.toNat, Finset.mem_range.mpr (by omega), by omega⟩
+  have sub : E ⊆ L ×ˢ L := by
+    intro p hp
+    obtain ⟨x,hx,rfl⟩ := Finset.mem_image.mp hp
+    have := (inside x).mp hx
+    exact Finset.mem_product.mpr ⟨hx, (inside (a-x)).mpr (by omega)⟩
+  have inj : Set.InjOn diffKey (↑E : Set Cell) := by
+    intro p hp q hq he
+    obtain ⟨x,_,rfl⟩ := Finset.mem_image.mp hp
+    obtain ⟨y,_,rfl⟩ := Finset.mem_image.mp hq
+    change a - x - x = a - y - y at he
+    exact congrArg f (show x = y by omega)
+  have count : E.card = k := by
+    unfold E
+    rw [Finset.card_image_of_injective _ (fun _ _ h => congrArg Prod.fst h), size]
+  have sums : ∀ p ∈ E, sumKey p = a := by
+    intro p hp
+    obtain ⟨x,_,rfl⟩ := Finset.mem_image.mp hp
+    change x + (a - x) = a
+    omega
+  refine ⟨L, E, size, sub, inj, count, sums, ?_⟩
+  have full : fiber E sumKey a = E := by
+    ext p
+    exact ⟨fun h => (Finset.mem_filter.mp h).1, fun h => Finset.mem_filter.mpr ⟨h, sums p h⟩⟩
+  have low := midpoint_support sub inj a
+  rw [full, count] at low
+  let g := fun i : ℕ => (i : ℤ) + 1 - a
+  have inc : ((L ×ˢ L) \ E).image diffKey ⊆ (Finset.range (2*k-3)).image g := by
+    intro d hd
+    obtain ⟨⟨x,y⟩,hp,rfl⟩ := Finset.mem_image.mp hd
+    obtain ⟨hp',hn⟩ := Finset.mem_sdiff.mp hp
+    obtain ⟨hx,hy⟩ := Finset.mem_product.mp hp'
+    have bx := (inside x).mp hx
+    have by' := (inside y).mp hy
+    have ne : a - x ≠ y := by
+      intro eq
+      exact hn (Finset.mem_image.mpr ⟨x,hx,Prod.ext rfl eq⟩)
+    change y - x ∈ (Finset.range (2*k-3)).image g
+    refine Finset.mem_image.mpr ⟨(y-x+a-1).toNat, Finset.mem_range.mpr ?_, ?_⟩
+    · have ha : a = (k : ℤ) - 1 := rfl
+      omega
+    · unfold g
+      omega
+  have high := (Finset.card_le_card inc).trans Finset.card_image_le
+  rw [Finset.card_range] at high
+  omega
+
+#print axioms support_sharp
 #print axioms midpoint_support
 #print axioms support_sieve
 end Erdos650PureThree
