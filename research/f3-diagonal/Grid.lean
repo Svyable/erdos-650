@@ -791,7 +791,7 @@ private theorem inventory (N : Int) (P : List Cell) (M : List Int)
   intro size nonempty tight lo hi range
   obtain ⟨q,w⟩ := tight_span (P.map f) L R S en (List.Pairwise.filter _ inc) sn inside mid inj
     (by rw [List.length_map]; omega) (by rw [List.length_map]; omega)
-    (by rw [List.length_map]; omega) (2*lo) (2*hi) (by
+    (by rw [List.length_map f]; omega) (2*lo) (2*hi) (by
       intro x hx
       obtain ⟨p,hp,rfl⟩ := List.mem_map.mp hx
       have := range p hp
@@ -816,5 +816,110 @@ theorem through_bound (N : Int) (P : List Cell) (M : List Int)
 
 #print axioms through_bound
 
+
+/-- A further step in a deficient family must have two middle hits.
+Their span is limited by the range of the other steps. -/
+theorem extra_obstruction (X N a : Int) (P : List Cell) (M : List Int)
+    (inc : M.Pairwise (· < ·)) (labels : (P.map Prod.snd).Nodup)
+    (tr : Through N P M) (steps : ∀ p ∈ P, 0 < p.2 ∧ p.2 ≤ N) (small : P.length ≤ 15)
+    (pa : 0 < a) (an : a ≤ N) (fresh : a ∉ P.map Prod.snd)
+    (hits : ∀ i : Int, 0 < i*a-X → i*a-X < 3*N → i*a-X ∈ M)
+    (deficit : M.length < P.length + 1) :
+    P.length = 15 ∧ ∃ b ∈ M, ∃ c ∈ M, N < b ∧ c < 2*N ∧
+      a ≤ c-b ∧ N < c-b+2*a ∧
+      ∀ lo hi : Int, (∀ p ∈ P, lo ≤ p.2 ∧ p.2 ≤ hi) → c-b ≤ hi-lo := by
+  have pos : 0 < N := by omega
+  have noCut (z : Int) (cut : z = N ∨ z = 2*N) : z ∉ M := by
+    intro hz
+    let K := M.filter fun x => decide (x ≠ z)
+    have k : K.Pairwise (· < ·) := List.Pairwise.filter _ inc
+    have bound := through_bound N P K pos k labels (by
+      intro p hp
+      obtain ⟨l,i,j,r,u,v,w⟩ := tr p hp
+      refine ⟨l,i,j,r,?_,?_,?_⟩ <;> simp [K,u,v,w] <;> omega) (by omega)
+    have size := cover (show K.Nodup from k.imp (by intro x y lt e; omega))
+      (M.erase z) (by
+        intro x hx
+        simp [K] at hx
+        exact (List.mem_erase_of_ne hx.2).mpr hx.1)
+    rw [List.length_erase_of_mem hz] at size
+    have := List.length_pos_of_mem hz
+    omega
+  let i := (X+N)/a+1
+  let j := (X+2*N)/a
+  let b := i*a-X
+  let c := j*a-X
+  have div (z : Int) : (z/a)*a ≤ z ∧ z < (z/a)*a+a := by
+    have h := Int.emod_add_ediv z a
+    rw [Int.mul_comm a] at h
+    have := Int.emod_nonneg z (by omega : a ≠ 0)
+    have := Int.emod_lt_of_pos z pa
+    omega
+  have bi : N < b ∧ b-a ≤ N := by
+    have := div (X+N)
+    unfold b i
+    rw [Int.add_mul,Int.one_mul]
+    omega
+  have cj : c ≤ 2*N ∧ 2*N < c+a := by
+    have := div (X+2*N)
+    unfold c j
+    omega
+  have hb : b ∈ M := hits i (by change 0 < b; omega) (by change b < 3*N; omega)
+  have hc : c ∈ M := hits j (by change 0 < c; omega) (by change c < 3*N; omega)
+  have ub : b < 2*N := by
+    have h : b ≠ 2*N := fun e => noCut b (.inr e) hb
+    omega
+  have uc : c < 2*N := by
+    have h : c ≠ 2*N := fun e => noCut c (.inr e) hc
+    omega
+  have gap : a ≤ c-b := by
+    by_cases lt : i < j
+    · have h := Int.mul_le_mul_of_nonneg_right (show i+1 ≤ j by omega) (show 0 ≤ a by omega)
+      rw [Int.add_mul,Int.one_mul] at h
+      unfold b c
+      omega
+    have h := Int.mul_le_mul_of_nonneg_right (show j ≤ i by omega) (show 0 ≤ a by omega)
+    have le : c ≤ b := by unfold b c; omega
+    have left : b-a ∈ M := by
+      have e : (i-1)*a-X = b-a := by unfold b; rw [Int.sub_mul,Int.one_mul]; omega
+      rw [← e]
+      exact hits _ (by omega) (by omega)
+    have right : b+a ∈ M := by
+      have e : (i+1)*a-X = b+a := by unfold b; rw [Int.add_mul,Int.one_mul]; omega
+      rw [← e]
+      exact hits _ (by omega) (by omega)
+    have strict : b-a ≠ N := fun e => noCut (b-a) (.inl e) left
+    have z := through_bound N ((b-a,a) :: P) M pos inc
+      (List.nodup_cons.mpr ⟨fresh,labels⟩) (by
+        intro p hp
+        rcases List.mem_cons.mp hp with rfl|hp
+        · simp only [show b-a+a = b by omega,show b-a+2*a = b+a by omega]
+          exact ⟨by omega,bi.1,ub,by omega,left,hb,right⟩
+        · exact tr p hp) (by rw [List.length_cons]; omega)
+    rw [List.length_cons] at z
+    omega
+  have live := List.length_pos_of_mem hb
+  have t := (inventory N P M pos inc labels tr (by omega)).2 small (by omega) (by omega)
+  obtain ⟨q,_⟩ := t 0 N (by intro p hp; have := steps p hp; omega)
+  exact ⟨q,b,hb,c,hc,bi.1,uc,gap,by omega,
+    fun lo hi h => (t lo hi h).2 b hb c hc bi.1 uc⟩
+
+/-- One unrestricted label above a family whose chosen triples have
+steps at least two thirds of N. This includes every exact-three core. -/
+theorem one_extra (X N a : Int) (P : List Cell) (M : List Int)
+    (inc : M.Pairwise (· < ·)) (labels : (P.map Prod.snd).Nodup)
+    (tr : Through N P M) (steps : ∀ p ∈ P, 2*N ≤ 3*p.2 ∧ p.2 ≤ N)
+    (small : P.length ≤ 15) (pa : 0 < a) (an : a ≤ N) (fresh : a ∉ P.map Prod.snd)
+    (hits : ∀ i : Int, 0 < i*a-X → i*a-X < 3*N → i*a-X ∈ M) :
+    P.length + 1 ≤ M.length := by
+  by_cases h : M.length < P.length+1
+  · obtain ⟨_,b,_,c,_,_,_,gap,span,cap⟩ := extra_obstruction X N a P M inc labels tr
+      (by intro p hp; have := steps p hp; omega) small pa an fresh hits h
+    have := cap ((2*N+2)/3) N (by intro p hp; have := steps p hp; omega)
+    omega
+  · omega
+
+#print axioms extra_obstruction
+#print axioms one_extra
 
 end Erdos650PureThree.Profile
