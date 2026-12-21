@@ -358,9 +358,8 @@ theorem grid_with_steps (E : List Cell) (L R S T : List Int)
     (mid : ∀ p ∈ E, p.1+p.2 ∈ S)
     (inj : ∀ p ∈ E, ∀ q ∈ E, step p = step q → p = q)
     (allT : ∀ x ∈ L, ∀ y ∈ R, y-x ∈ T) :
-    ¬ residual E.length L.length S.length R.length := by
-  intro p
-  have q : E.length ≤ 16 := by unfold residual at p; omega
+    E.length ≤ 16 → E.length ≤ L.length + S.length + R.length := by
+  intro q
   have ln : L.Nodup := inc.imp (by intro a b h e; omega)
   have allL := fun x hx => (inside x hx).1
   have g : Model (W E) S := by
@@ -376,7 +375,8 @@ theorem grid_with_steps (E : List Cell) (L R S T : List Int)
       have e := inj (x,y+t) h.2.1 (u,v+t) k.2.1 (by simp only [step]; omega)
       exact congrArg Prod.fst e
   have sz := sum_count E L S en ln sn allL mid
-  refine seven g (T.map fun t => (t,A L R t)) (S.map fun s => (U E L s).length)
+  rw [← sz]
+  refine all_counts g (T.map fun t => (t,A L R t)) (S.map fun s => (U E L s).length)
     L.length R.length (by rwa [sz]) ?_ (by rw [sz]; exact budget_grid E L R T tn en inside inj allT)
     (List.length_map _) (cross E L R S T ln sn inside allT)
   intro b hb
@@ -386,5 +386,34 @@ theorem grid_with_steps (E : List Cell) (L R S T : List Int)
     (fun _ h => (List.mem_filter.mp h).1)
   change edges (W E) t (A L R t) ≤ 8
   omega
+
+private theorem distinct_list {α : Type} [DecidableEq α] (l : List α) :
+    ∃ u : List α, u.Nodup ∧ ∀ a, a ∈ u ↔ a ∈ l := by
+  induction l with
+  | nil => exact ⟨[],by simp⟩
+  | cons a l ih =>
+    obtain ⟨u,nd,spec⟩ := ih
+    by_cases h : a ∈ u
+    · refine ⟨u,nd,?_⟩
+      intro b
+      rw [List.mem_cons,← spec]
+      exact ⟨Or.inr,fun t => t.elim (fun e => e.symm ▸ h) id⟩
+    · exact ⟨a :: u,List.nodup_cons.mpr ⟨h,nd⟩,by simp [spec]⟩
+
+
+/-- Every occupied integer grid through sixteen cells has sufficient
+combined left, sum and right inventory. There are no magnitude bounds. -/
+theorem grid (E : List Cell) (L R S : List Int)
+    (en : E.Nodup) (inc : L.Pairwise (· < ·)) (sn : S.Nodup)
+    (inside : ∀ p ∈ E, p.1 ∈ L ∧ p.2 ∈ R)
+    (mid : ∀ p ∈ E, p.1+p.2 ∈ S)
+    (inj : ∀ p ∈ E, ∀ q ∈ E, step p = step q → p = q)
+    (q : E.length ≤ 16) : E.length ≤ L.length + S.length + R.length := by
+  obtain ⟨T,tn,spec⟩ := distinct_list (L.flatMap fun x => R.map fun y => y-x)
+  apply grid_with_steps E L R S T en inc sn tn inside mid inj _ q
+  intro x hx y hy
+  exact (spec _).mpr (List.mem_flatMap.mpr ⟨x,hx,List.mem_map.mpr ⟨y,hy,rfl⟩⟩)
+
+#print axioms grid
 
 end Erdos650PureThree.Profile
