@@ -33,7 +33,7 @@ theorem hole_energy {E : Finset Cell} {L R : Finset ℤ}
   generalize (fiber H diffKey d).card = n
   cases n with
   | zero => simp
-  | succ k => simp only [Nat.succ_sub_one, Nat.succ_eq_add_one]; nlinarith
+  | succ k => simp only [Nat.succ_sub_one]; nlinarith
 
 theorem hole_sieve {E : Finset Cell} {L R T : Finset ℤ}
     (sub : E ⊆ L ×ˢ R) (inj : Set.InjOn diffKey (↑E : Set Cell))
