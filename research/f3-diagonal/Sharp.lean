@@ -86,7 +86,7 @@ theorem sharp (h : Nat) :
       · subst x
         simp [H,an.not_mem_erase]
       · simp [H,List.mem_erase_of_ne t,t]
-    · simp [H,e]
+    · simp [H,e,Ne.symm e]
   obtain ⟨S,sd,ss⟩ := enumerate (E.map fun p => p.1+p.2)
   have sums (s) : s ∈ S ↔ ∃ x y, (x,y) ∈ E ∧ x+y = s := by
     rw [ss,List.mem_map]
