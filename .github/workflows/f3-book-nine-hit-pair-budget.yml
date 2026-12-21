@@ -1,8 +1,9 @@
-name: Open 3N nine-hit pair budget
+name: Open 3N nine-hit structural cuts
 on:
   push:
     paths:
       - 'research/f3-book-anchor/NineHitPairBudget.lean'
+      - 'research/f3-book-anchor/NineHitQuarterGrid.lean'
       - '.github/workflows/f3-book-nine-hit-pair-budget.yml'
   workflow_dispatch:
 permissions:
@@ -30,8 +31,12 @@ jobs:
         working-directory: research/f3-book-anchor
         run: |
           set -euo pipefail
-          lean -DwarningAsError=true -o NineHitPairBudget.olean NineHitPairBudget.lean | tee audit.log
-          LEAN_PATH=. leanchecker -v NineHitPairBudget
+          : > audit.log
+          for module in NineHitPairBudget NineHitQuarterGrid; do
+            if grep -nE '\b(sorry|admit|sorryAx|native_decide)\b' "$module.lean"; then exit 1; fi
+            lean -DwarningAsError=true -o "$module.olean" "$module.lean" | tee -a audit.log
+            LEAN_PATH=. leanchecker -v "$module"
+          done
           python3 - <<'PY'
           import re
           from pathlib import Path
@@ -39,7 +44,9 @@ jobs:
           expected = {'nine_hit_pair_budget', 'nine_hit_doubled_ratio',
                       'nine_hit_outer_pair_cut', 'nine_hit_crossed_matching_impossible',
                       'nine_hit_eight_cap',
-                      'pure_steps_cannot_differ_by_anchor_stride', 'sixteen_needs_seven_nonpure'}
+                      'pure_steps_cannot_differ_by_anchor_stride', 'sixteen_needs_seven_nonpure',
+                      'quarter_off_three', 'quarter_grid_saturation', 'three_half_grid_marks',
+                      'quarter_grid_step_cap', 'quarter_grid_two_long_cap', 'five_four_or_five_rows'}
           rows = re.findall(r"'Erdos650NineHit\.(\w+)' depends on axioms: \[([^\]]*)\]",
                             Path('audit.log').read_text())
           if len(rows) != len(expected) or {name for name, _ in rows} != expected:
