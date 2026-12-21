@@ -178,7 +178,12 @@ private theorem tangent (B : List Nat) (t : Nat) :
         have k := Nat.mul_le_mul_right (t-b) le
         rw [Nat.mul_sub,Nat.mul_sub,Nat.mul_comm b t] at k
         omega
-      · have k := Nat.mul_le_mul_right (b-(t+1)) (show t+1 ≤ b by omega)
+      · have lt : t+1 ≤ b := by omega
+        have v := Nat.mul_le_mul_left (t+1) lt
+        simp only [Nat.add_mul,Nat.mul_add,Nat.one_mul,Nat.mul_one] at v
+        have u := Nat.mul_le_mul_left b lt
+        rw [Nat.mul_add,Nat.mul_one,Nat.mul_comm b t] at u
+        have k := Nat.mul_le_mul_right (b-(t+1)) lt
         rw [Nat.mul_sub,Nat.mul_sub,Nat.add_mul,Nat.add_mul,Nat.mul_add b t 1,
           Nat.mul_comm b t,Nat.mul_add t t 1,Nat.one_mul,Nat.one_mul,Nat.mul_one,Nat.mul_one] at k
         omega
