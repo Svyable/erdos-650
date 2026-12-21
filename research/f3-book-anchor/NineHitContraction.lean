@@ -9,7 +9,7 @@ def centeredFloorCount (L R s : Nat) : Nat := 1 + L/s + R/s
 private theorem side_mono {B f d : Nat} (hf : 0 < f) (hfd : f ≤ d) :
     B/d ≤ B/f := by
   apply (Nat.le_div_iff_mul_le hf).mpr
-  exact (Nat.mul_le_mul_left (B/d) hfd).trans (Nat.div_mul_le_self B d)
+  exact Nat.le_trans (Nat.mul_le_mul_left (B/d) hfd) (Nat.div_mul_le_self B d)
 
 /-- A second common hit forces a strictly larger count on its side of
 the center when the row step decreases. -/
@@ -17,10 +17,11 @@ theorem common_side_strict {B f d p q : Nat} (hf : 0 < f) (hfd : f < d)
     (hp : 0 < p) (hgap : p*d = q*f) (hin : p*d ≤ B) : B/d < B/f := by
   have hd : 0 < d := by omega
   have hpq : p < q := by
-    by_contra h
-    have hle := Nat.mul_le_mul_right f (show q ≤ p by omega)
-    have hlt := Nat.mul_lt_mul_of_pos_left hfd hp
-    omega
+    by_cases h : p < q
+    · exact h
+    · have hle := Nat.mul_le_mul_right f (show q ≤ p by omega)
+      have hlt := Nat.mul_lt_mul_of_pos_left hfd hp
+      omega
   let k := B/d
   have hpk : p ≤ k := (Nat.le_div_iff_mul_le hd).mpr hin
   let t := k-p
@@ -38,7 +39,7 @@ theorem common_side_strict {B f d p q : Nat} (hf : 0 < f) (hfd : f < d)
       _ ≤ p*d+t*d := Nat.add_le_add hfirst htail
       _ = k*d := by rw [hkt, Nat.add_mul]
   have hfit : k+1 ≤ B/f := (Nat.le_div_iff_mul_le hf).mpr
-    (hbound.trans (Nat.div_mul_le_self B d))
+    (Nat.le_trans hbound (Nat.div_mul_le_self B d))
   exact Nat.lt_of_succ_le hfit
 
 /-- Contraction about a common center gains at least one mark if there is
@@ -64,12 +65,16 @@ theorem centered_no_second_common {L R f d : Nat} (hf : 0 < f) (hfd : f < d)
     {p q : Nat} (hp : 0 < p) (heq : p*d = q*f) :
     L < p*d ∧ R < p*d := by
   constructor
-  · by_contra hn
-    exact (Nat.not_lt_of_ge hcap)
-      (centered_contraction_strict hf hfd ⟨p,q,hp,heq,Or.inl (by omega)⟩)
-  · by_contra hn
-    exact (Nat.not_lt_of_ge hcap)
-      (centered_contraction_strict hf hfd ⟨p,q,hp,heq,Or.inr (by omega)⟩)
+  · by_cases hn : L < p*d
+    · exact hn
+    · have h := centered_contraction_strict (L := L) (R := R) hf hfd
+        ⟨p,q,hp,heq,Or.inl (by omega)⟩
+      omega
+  · by_cases hn : R < p*d
+    · exact hn
+    · have h := centered_contraction_strict (L := L) (R := R) hf hfd
+        ⟨p,q,hp,heq,Or.inr (by omega)⟩
+      omega
 
 #print axioms common_side_strict
 #print axioms centered_contraction_strict
