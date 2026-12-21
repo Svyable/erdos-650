@@ -212,7 +212,7 @@ theorem arbitrary_holes (E H : List Cell) (S : List Int) (nd : E.Nodup)
   let owner := fun d : Int => Classical.epsilon (fun p : Cell => p ∈ E ∧ step p = d)
   have own (p : Cell) (hp : p ∈ E) : owner (step p) = p := by
     have h : owner (step p) ∈ E ∧ step (owner (step p)) = step p :=
-      Classical.epsilon_spec ⟨p,hp,rfl⟩
+      Classical.epsilon_spec (show ∃ z : Cell, z ∈ E ∧ step z = step p from ⟨p,hp,rfl⟩)
     exact unique _ h.1 _ hp h.2
   let pick := fun a b : Cell =>
     if (a.1,b.2) = rep (a.1+b.2) then (b.1,a.2) else (a.1,b.2)
@@ -232,7 +232,8 @@ theorem arbitrary_holes (E H : List Cell) (S : List Int) (nd : E.Nodup)
     apply cover_length nd
     intro p hp
     let q := rep (p.1+p.2)
-    have hq : q ∈ E ∧ q.1 + q.2 = p.1+p.2 := Classical.epsilon_spec ⟨p,hp,rfl⟩
+    have hq : q ∈ E ∧ q.1 + q.2 = p.1+p.2 :=
+      Classical.epsilon_spec (show ∃ z : Cell, z ∈ E ∧ z.1 + z.2 = p.1+p.2 from ⟨p,hp,rfl⟩)
     by_cases eq : p = q
     · exact List.mem_append.mpr (.inl (List.mem_map.mpr ⟨_,sums p hp,eq.symm⟩))
     have ne : p.1 ≠ q.1 := fun e => eq (Prod.ext e (by omega))
