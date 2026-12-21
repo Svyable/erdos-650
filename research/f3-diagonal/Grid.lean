@@ -536,4 +536,703 @@ theorem aligned_cuts (N : Int) (P : List Cell) (M : List Int)
 
 #print axioms aligned_cuts
 
+
+private theorem exact_area (L R T : List Int) (tn : T.Nodup)
+    (realized : ∀ t ∈ T, ∃ x ∈ L, x+t ∈ R) :
+    cost (T.map fun t => (t,A L R t)) + T.length ≤ L.length * R.length := by
+  unfold cost
+  rw [List.map_map]
+  change tot T (fun t => (A L R t).length - 1) + _ ≤ _
+  have z : T.length = tot T (fun _ => 1) := by rw [constSum,Nat.mul_one]
+  rw [z,← add]
+  refine Nat.le_trans (show _ ≤ tot T (fun t => (A L R t).length) from ?_) ?_
+  · apply mono
+    intro t ht
+    obtain ⟨x,hx,hy⟩ := realized t ht
+    have := List.length_pos_of_mem (show x ∈ A L R t by simp [A,hx,hy])
+    omega
+  · unfold A
+    simp only [← card]
+    rw [swap,← constSum L R.length]
+    apply mono
+    intro x _
+    rw [card]
+    exact image (List.Pairwise.filter _ tn) (fun t => x+t) R
+      (by intro a b h; omega) (by intro t h; simpa using (List.mem_filter.mp h).2)
+
+
+private theorem tight_data (E : List Cell) (L R S : List Int)
+    (en : E.Nodup) (inc : L.Pairwise (· < ·)) (sn : S.Nodup)
+    (inside : ∀ p ∈ E, p.1 ∈ L ∧ p.2 ∈ R)
+    (mid : ∀ p ∈ E, p.1+p.2 ∈ S)
+    (inj : ∀ p ∈ E, ∀ q ∈ E, step p = step q → p = q)
+    (q : E.length ≤ 15) (pos : 1 ≤ E.length)
+    (tight : L.length + S.length + R.length ≤ E.length) :
+    E.length = 15 ∧ ∃ T : List Int, T.Nodup ∧
+      (∀ x ∈ L, ∀ y ∈ R, y-x ∈ T) ∧ T.length ≤ E.length + 2 ∧
+      ∀ a b bs, S = a :: b :: bs →
+        (T.length < E.length + (U E L a).length ∨
+        T.length < E.length + (U E L b).length) ∧
+        (E.length < T.length →
+          2*((U E L a).length+(U E L b).length)+2 ≤ L.length+R.length →
+          T.length = E.length+1 ∧
+          2*((U E L a).length+(U E L b).length)+2 = L.length+R.length) := by
+  obtain ⟨T,tn,spec⟩ := distinct_list (L.flatMap fun x => R.map fun y => y-x)
+  have allT (x) (hx : x ∈ L) (y) (hy : y ∈ R) : y-x ∈ T :=
+    (spec _).mpr (List.mem_flatMap.mpr ⟨x,hx,List.mem_map.mpr ⟨y,hy,rfl⟩⟩)
+  have real (t) (ht : t ∈ T) : ∃ x ∈ L, x+t ∈ R := by
+    obtain ⟨x,hx,h⟩ := List.mem_flatMap.mp ((spec _).mp ht)
+    obtain ⟨y,hy,rfl⟩ := List.mem_map.mp h
+    exact ⟨x,hx,by rwa [show x+(y-x) = y by omega]⟩
+  have nd : (E.map step).Nodup := by
+    apply List.pairwise_map.mpr
+    apply List.Pairwise.imp_of_mem _ en
+    intro p q hp hq ne eq
+    exact ne (inj p hp q hq eq)
+  have le := cover nd T (by
+    intro t ht
+    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp ht
+    exact allT _ (inside p hp).1 _ (inside p hp).2)
+  rw [List.length_map] at le
+  have ln : L.Nodup := inc.imp (by intro a b h e; omega)
+  have allL := fun x hx => (inside x hx).1
+  have g : Model (W E) S := by
+    constructor
+    · intro t x y; unfold W; split <;> omega
+    · intro t x y h
+      simp [W] at h
+      have z := mid (x,y+t) h.2.1
+      change x+(y+t) ∈ S at z
+      rwa [Int.add_assoc]
+    · intro t x y u v h k eq
+      simp [W] at h k
+      have e := inj (x,y+t) h.2.1 (u,v+t) k.2.1 (by simp only [step]; omega)
+      exact congrArg Prod.fst e
+  have sz := sum_count E L S en ln sn allL mid
+
+  have rows : ∀ b ∈ T.map (fun t => (t,A L R t)),
+      b.2.Pairwise (· < ·) ∧ edges (W E) b.1 b.2 ≤ 8 := by
+    intro b hb
+    obtain ⟨t,_,rfl⟩ := List.mem_map.mp hb
+    refine ⟨List.Pairwise.filter _ inc,?_⟩
+    have := row_cap E L ln allL t (A L R t) (List.Pairwise.filter _ ln)
+      (fun _ h => (List.mem_filter.mp h).1)
+    change edges (W E) t (A L R t) ≤ 8
+    omega
+  obtain ⟨a,b,c⟩ := tight_counts g (T.map fun t => (t,A L R t)) (S.map fun s => (U E L s).length)
+    L.length R.length (T.length-E.length) (by rwa [sz]) (by rwa [sz]) rows
+    (by rw [sz,Nat.add_assoc,Nat.add_sub_of_le le]; exact exact_area L R T tn real)
+    (List.length_map _) (cross E L R S T ln sn inside allT) (by rwa [sz])
+  rw [sz] at a
+  refine ⟨a,T,tn,allT,by omega,?_⟩
+  intro x y ys eq
+  have := c (U E L x).length (U E L y).length (ys.map fun s => (U E L s).length)
+    (by rw [eq]; rfl)
+  omega
+
+
+private theorem outside (E : List Cell) (L R T : List Int) (en : E.Nodup)
+    (ln : L.Nodup) (inside : ∀ p ∈ E, p.1 ∈ L ∧ p.2 ∈ R)
+    (inj : ∀ p ∈ E, ∀ q ∈ E, step p = step q → p = q)
+    (allT : ∀ x ∈ L, ∀ y ∈ R, y-x ∈ T)
+    (lo hi a b : Int) (range : ∀ p ∈ E, lo ≤ step p ∧ step p ≤ hi)
+    (gap : hi-lo < b-a ∨ hi-lo < a-b)
+    (other : ∃ p ∈ E, p.1+p.2 = b) :
+    E.length + (U E L a).length ≤ T.length := by
+  obtain ⟨p,hp,eq⟩ := other
+  let f := fun x : Int => if hi < max a b - p.1 - x then max a b - p.1 - x else min a b - p.1 - x
+  have out (x) : hi < f x ∨ f x < lo := by unfold f; split <;> omega
+  have injf (x y) (e : f x = f y) : x = y := by
+    unfold f at e
+    split at e <;> split at e <;> omega
+  have dn : (E.map step).Nodup := by
+    apply List.pairwise_map.mpr
+    apply List.Pairwise.imp_of_mem _ en
+    intro x y hx hy ne e
+    exact ne (inj x hx y hy e)
+  have un : (U E L a).Nodup := List.Pairwise.filter _ ln
+  have fn : ((U E L a).map f).Nodup :=
+    List.pairwise_map.mpr (un.imp (by intro x y ne e; exact ne (injf x y e)))
+  have nd := List.nodup_append.mpr (show (E.map step).Nodup ∧
+      ((U E L a).map f).Nodup ∧ ∀ x ∈ E.map step, ∀ y ∈ (U E L a).map f, x ≠ y from by
+    refine ⟨dn,fn,?_⟩
+    intro x hx y hy
+    obtain ⟨u,hu,rfl⟩ := List.mem_map.mp hx
+    obtain ⟨v,_,rfl⟩ := List.mem_map.mp hy
+    have := range u hu
+    have := out v
+    omega)
+  have z := cover nd T (by
+    intro t ht
+    rcases List.mem_append.mp ht with h|h
+    · obtain ⟨u,hu,rfl⟩ := List.mem_map.mp h
+      exact allT _ (inside u hu).1 _ (inside u hu).2
+    obtain ⟨x,hx,rfl⟩ := List.mem_map.mp h
+    simp [U] at hx
+    have h1 := allT x hx.1 p.2 (inside p hp).2
+    have h2 := allT p.1 (inside p hp).1 (a-x) (inside (x,a-x) hx.2).2
+    have e : f x = p.2-x ∨ f x = a-x-p.1 := by unfold f; split <;> omega
+    rcases e with e|e <;> rw [e] <;> assumption)
+  rwa [List.length_append,List.length_map,List.length_map] at z
+
+/-- Equality below sixteen forces every pair of sums into an interval
+no wider than the occupied differences. -/
+theorem tight_span (E : List Cell) (L R S : List Int)
+    (en : E.Nodup) (inc : L.Pairwise (· < ·)) (sn : S.Nodup)
+    (inside : ∀ p ∈ E, p.1 ∈ L ∧ p.2 ∈ R)
+    (mid : ∀ p ∈ E, p.1+p.2 ∈ S)
+    (inj : ∀ p ∈ E, ∀ q ∈ E, step p = step q → p = q)
+    (q : E.length ≤ 15) (pos : 1 ≤ E.length)
+    (tight : L.length + S.length + R.length ≤ E.length)
+    (lo hi : Int) (range : ∀ p ∈ E, lo ≤ step p ∧ step p ≤ hi) :
+    E.length = 15 ∧ ∀ a ∈ S, ∀ b ∈ S, b-a ≤ hi-lo := by
+  refine ⟨(tight_data E L R S en inc sn inside mid inj q pos tight).1,?_⟩
+  intro a ha b hb
+  by_cases gap : hi-lo < b-a
+  · have ne : a ≠ b := by
+      have h : E ≠ [] := by intro h; simp [h] at pos
+      obtain ⟨p,hp⟩ := List.exists_mem_of_ne_nil _ h
+      have := range p hp
+      omega
+    have used (s) (hs : s ∈ S) : ∃ p ∈ E, p.1+p.2 = s := by
+      apply Classical.byContradiction
+      intro h
+      have z := grid E L R (S.erase s) en inc (sn.erase s) inside (by
+        intro p hp
+        exact (List.mem_erase_of_ne (fun e => h ⟨p,hp,e⟩)).mpr (mid p hp)) inj (by omega)
+      rw [List.length_erase_of_mem hs] at z
+      have := List.length_pos_of_mem hs
+      omega
+    let B := (S.erase a).erase b
+    have ba := (List.mem_erase_of_ne (Ne.symm ne)).mpr hb
+    have dn : (a :: b :: B).Nodup := by
+      have na : a ∉ S.erase a := sn.not_mem_erase
+      have nb : b ∉ B := (sn.erase a).not_mem_erase
+      exact List.nodup_cons.mpr ⟨by simp [ne,B,List.mem_erase_of_ne ne,na],
+        List.nodup_cons.mpr ⟨nb,(sn.erase a).erase b⟩⟩
+    have sz : (a :: b :: B).length = S.length := by
+      have z := List.length_pos_of_mem ba
+      rw [List.length_erase_of_mem ha] at z
+      unfold B
+      rw [List.length_cons,List.length_cons,List.length_erase_of_mem ba,List.length_erase_of_mem ha]
+      omega
+    obtain ⟨_,T,_,allT,_,bound⟩ := tight_data E L R (a :: b :: B) en inc dn inside (by
+      intro p hp
+      by_cases x : p.1+p.2 = a
+      · simp [x]
+      by_cases y : p.1+p.2 = b
+      · simp [y]
+      exact List.mem_cons.mpr (.inr (List.mem_cons.mpr (.inr
+        ((List.mem_erase_of_ne y).mpr ((List.mem_erase_of_ne x).mpr (mid p hp))))))) inj q pos
+      (by rwa [sz])
+    have ln : L.Nodup := inc.imp (by intro x y lt e; omega)
+    have x := outside E L R T en ln inside inj allT lo hi a b range (.inl gap) (used b hb)
+    have y := outside E L R T en ln inside inj allT lo hi b a range (.inr gap) (used a ha)
+    have := (bound a b B rfl).1
+    omega
+  · omega
+
+#print axioms tight_span
+
+
+/-- One triple traversing the open bands per step suffices. Other hits,
+including extra outer hits of long rows, are unrestricted. -/
+def Through (N : Int) (P : List Cell) (M : List Int) : Prop :=
+  ∀ p ∈ P, p.1 < N ∧ N < p.1+p.2 ∧ p.1+p.2 < 2*N ∧ 2*N < p.1+2*p.2 ∧
+    p.1 ∈ M ∧ p.1+p.2 ∈ M ∧ p.1+2*p.2 ∈ M
+
+private theorem inventory (N : Int) (P : List Cell) (M : List Int)
+    (pos : 0 < N) (inc : M.Pairwise (· < ·))
+    (labels : (P.map Prod.snd).Nodup)
+    (tr : Through N P M) (small : P.length ≤ 16) :
+    P.length ≤ M.length ∧
+    (P.length ≤ 15 → 0 < P.length → M.length ≤ P.length →
+      ∀ lo hi : Int, (∀ p ∈ P, lo ≤ p.2 ∧ p.2 ≤ hi) →
+      P.length = 15 ∧ ∀ b ∈ M, ∀ c ∈ M, N < b → c < 2*N → c-b ≤ hi-lo) := by
+  let f := fun p : Cell => (p.1,p.1+2*p.2)
+  let L := M.filter fun x => decide (x < N)
+  let B := M.filter fun x => decide (N < x ∧ x < 2*N)
+  let R := M.filter fun x => decide (2*N < x)
+  let S := B.map fun x => 2*x
+  have en : (P.map f).Nodup := by
+    apply List.pairwise_map.mpr
+    apply (List.pairwise_map.mp labels).imp
+    intro p q ne e
+    simp only [f,Prod.mk.injEq] at e
+    exact ne (by omega)
+  have sn : S.Nodup := by
+    have bi : B.Pairwise (· < ·) := List.Pairwise.filter _ inc
+    apply List.pairwise_map.mpr
+    exact bi.imp (by intro a b h e; omega)
+
+  have inside : ∀ x ∈ P.map f, x.1 ∈ L ∧ x.2 ∈ R := by
+    intro x hx
+    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp hx
+    obtain ⟨a,_,_,b,m,_,r⟩ := tr p hp
+    simp [L,R,f,m,r,a,b]
+  have mid : ∀ x ∈ P.map f, x.1+x.2 ∈ S := by
+    intro x hx
+    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp hx
+    obtain ⟨_,a,b,_,_,m,_⟩ := tr p hp
+    refine List.mem_map.mpr ⟨p.1+p.2,?_,?_⟩
+    · exact List.mem_filter.mpr ⟨m,decide_eq_true (And.intro a b)⟩
+    · simp only [f]; omega
+  have inj : ∀ x ∈ P.map f, ∀ y ∈ P.map f, step x = step y → x = y := by
+    intro x hx y hy eq
+    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp hx
+    obtain ⟨q,hq,rfl⟩ := List.mem_map.mp hy
+    simp only [step,f] at eq
+    rw [by_step P labels p q hp hq (by omega)]
+  have band : L.length + S.length + R.length ≤ M.length := by
+    unfold S
+    rw [List.length_map]
+    exact bands N M pos
+  constructor
+  · have z := grid (P.map f) L R S en (List.Pairwise.filter _ inc) sn inside mid inj
+      (by rw [List.length_map]; exact small)
+    rw [List.length_map] at z
+    omega
+  intro size nonempty tight lo hi range
+  obtain ⟨q,w⟩ := tight_span (P.map f) L R S en (List.Pairwise.filter _ inc) sn inside mid inj
+    (by rw [List.length_map]; omega) (by rw [List.length_map]; omega)
+    (by rw [List.length_map f]; omega) (2*lo) (2*hi) (by
+      intro x hx
+      obtain ⟨p,hp,rfl⟩ := List.mem_map.mp hx
+      have := range p hp
+      simp only [step,f]; omega)
+  rw [List.length_map] at q
+  refine ⟨q,?_⟩
+  intro b hb c hc lb uc
+  by_cases h : b ≤ c
+  · have := w (2*b) (List.mem_map.mpr ⟨b,List.mem_filter.mpr ⟨hb,decide_eq_true (by omega)⟩,rfl⟩)
+      (2*c) (List.mem_map.mpr ⟨c,List.mem_filter.mpr ⟨hc,decide_eq_true (by omega)⟩,rfl⟩)
+    omega
+  · have ne : P ≠ [] := by intro e; simp [e] at nonempty
+    obtain ⟨p,hp⟩ := List.exists_mem_of_ne_nil _ ne
+    have := range p hp
+    omega
+
+theorem through_bound (N : Int) (P : List Cell) (M : List Int)
+    (pos : 0 < N) (inc : M.Pairwise (· < ·))
+    (labels : (P.map Prod.snd).Nodup)
+    (tr : Through N P M) (small : P.length ≤ 16) :
+    P.length ≤ M.length := (inventory N P M pos inc labels tr small).1
+
+#print axioms through_bound
+
+
+/-- A further step in a deficient family must have two middle hits.
+Their span is limited by the range of the other steps. -/
+theorem extra_obstruction (X N a : Int) (P : List Cell) (M : List Int)
+    (inc : M.Pairwise (· < ·)) (labels : (P.map Prod.snd).Nodup)
+    (tr : Through N P M) (steps : ∀ p ∈ P, 0 < p.2 ∧ p.2 ≤ N) (small : P.length ≤ 15)
+    (pa : 0 < a) (an : a ≤ N) (fresh : a ∉ P.map Prod.snd)
+    (hits : ∀ i : Int, 0 < i*a-X → i*a-X < 3*N → i*a-X ∈ M)
+    (deficit : M.length < P.length + 1) :
+    P.length = 15 ∧ ∃ b ∈ M, ∃ c ∈ M, N < b ∧ c < 2*N ∧
+      a ≤ c-b ∧ N < c-b+2*a ∧ b-a < N ∧ 2*N < c+a ∧ (∃ i j : Int, i*a-X = b ∧ j*a-X = c) ∧
+      ∀ lo hi : Int, (∀ p ∈ P, lo ≤ p.2 ∧ p.2 ≤ hi) → c-b ≤ hi-lo := by
+  have pos : 0 < N := by omega
+  have noCut (z : Int) (cut : z = N ∨ z = 2*N) : z ∉ M := by
+    intro hz
+    let K := M.filter fun x => decide (x ≠ z)
+    have k : K.Pairwise (· < ·) := List.Pairwise.filter _ inc
+    have bound := through_bound N P K pos k labels (by
+      intro p hp
+      obtain ⟨l,i,j,r,u,v,w⟩ := tr p hp
+      refine ⟨l,i,j,r,?_,?_,?_⟩ <;> simp [K,u,v,w] <;> omega) (by omega)
+    have size := cover (show K.Nodup from k.imp (by intro x y lt e; omega))
+      (M.erase z) (by
+        intro x hx
+        simp [K] at hx
+        exact (List.mem_erase_of_ne hx.2).mpr hx.1)
+    rw [List.length_erase_of_mem hz] at size
+    have := List.length_pos_of_mem hz
+    omega
+  let i := (X+N)/a+1
+  let j := (X+2*N)/a
+  let b := i*a-X
+  let c := j*a-X
+  have div (z : Int) : (z/a)*a ≤ z ∧ z < (z/a)*a+a := by
+    have h := Int.emod_add_mul_ediv z a
+    rw [Int.mul_comm a] at h
+    have := Int.emod_nonneg z (by omega : a ≠ 0)
+    have := Int.emod_lt_of_pos z pa
+    omega
+  have bi : N < b ∧ b-a ≤ N := by
+    have := div (X+N)
+    unfold b i
+    rw [Int.add_mul,Int.one_mul]
+    omega
+  have cj : c ≤ 2*N ∧ 2*N < c+a := by
+    have := div (X+2*N)
+    unfold c j
+    omega
+  have hb : b ∈ M := hits i (by change 0 < b; omega) (by change b < 3*N; omega)
+  have hc : c ∈ M := hits j (by change 0 < c; omega) (by change c < 3*N; omega)
+  have ub : b < 2*N := by
+    have h : b ≠ 2*N := fun e => noCut b (.inr e) hb
+    omega
+  have uc : c < 2*N := by
+    have h : c ≠ 2*N := fun e => noCut c (.inr e) hc
+    omega
+  have gap : a ≤ c-b := by
+    by_cases lt : i < j
+    · have h := Int.mul_le_mul_of_nonneg_right (show i+1 ≤ j by omega) (show 0 ≤ a by omega)
+      rw [Int.add_mul,Int.one_mul] at h
+      unfold b c
+      omega
+    have h := Int.mul_le_mul_of_nonneg_right (show j ≤ i by omega) (show 0 ≤ a by omega)
+    have le : c ≤ b := by unfold b c; omega
+    have left : b-a ∈ M := by
+      have e : (i-1)*a-X = b-a := by unfold b; rw [Int.sub_mul,Int.one_mul]; omega
+      rw [← e]
+      exact hits _ (by omega) (by omega)
+    have right : b+a ∈ M := by
+      have e : (i+1)*a-X = b+a := by unfold b; rw [Int.add_mul,Int.one_mul]; omega
+      rw [← e]
+      exact hits _ (by omega) (by omega)
+    have strict : b-a ≠ N := fun e => noCut (b-a) (.inl e) left
+    have z := through_bound N ((b-a,a) :: P) M pos inc
+      (List.nodup_cons.mpr ⟨fresh,labels⟩) (by
+        intro p hp
+        rcases List.mem_cons.mp hp with rfl|hp
+        · simp only [show b-a+a = b by omega,show b-a+2*a = b+a by omega]
+          exact ⟨by omega,bi.1,ub,by omega,left,hb,right⟩
+        · exact tr p hp) (by rw [List.length_cons]; omega)
+    rw [List.length_cons] at z
+    omega
+  have live := List.length_pos_of_mem hb
+  have t := (inventory N P M pos inc labels tr (by omega)).2 small (by omega) (by omega)
+  obtain ⟨q,_⟩ := t 0 N (by intro p hp; have := steps p hp; omega)
+  have ha : b-a ∈ M := by
+    have e : (i-1)*a-X = b-a := by unfold b; rw [Int.sub_mul,Int.one_mul]; omega
+    rw [← e]
+    exact hits _ (by omega) (by omega)
+  have strict : b-a ≠ N := fun e => noCut (b-a) (.inl e) ha
+  exact ⟨q,b,hb,c,hc,bi.1,uc,gap,by omega,by omega,cj.2,⟨i,j,rfl,rfl⟩,
+    fun lo hi h => (t lo hi h).2 b hb c hc bi.1 uc⟩
+
+/-- One unrestricted label above a family whose chosen triples have
+steps at least two thirds of N. This includes every exact-three core. -/
+theorem one_extra (X N a : Int) (P : List Cell) (M : List Int)
+    (inc : M.Pairwise (· < ·)) (labels : (P.map Prod.snd).Nodup)
+    (tr : Through N P M) (steps : ∀ p ∈ P, 2*N ≤ 3*p.2 ∧ p.2 ≤ N)
+    (small : P.length ≤ 15) (pa : 0 < a) (an : a ≤ N) (fresh : a ∉ P.map Prod.snd)
+    (hits : ∀ i : Int, 0 < i*a-X → i*a-X < 3*N → i*a-X ∈ M) :
+    P.length + 1 ≤ M.length := by
+  by_cases h : M.length < P.length+1
+  · obtain ⟨_,b,_,c,_,_,_,gap,span,_,_,_,cap⟩ := extra_obstruction X N a P M inc labels tr
+      (by intro p hp; have := steps p hp; omega) small pa an fresh hits h
+    have := cap ((2*N+2)/3) N (by intro p hp; have := steps p hp; omega)
+    omega
+  · omega
+
+#print axioms extra_obstruction
+#print axioms one_extra
+
+/-- The least strictly positive offset of a multiple after X. -/
+def firstHit (X a : Int) : Int := a - X % a
+
+/-- The entire open integer-offset menu is covered by M. -/
+def Covers (X N : Int) (A M : List Int) : Prop :=
+  ∀ a ∈ A, ∀ i : Int, 0 < i*a-X → i*a-X < 3*N → i*a-X ∈ M
+
+private theorem offset_hits {X N a : Int} {M : List Int}
+    (hits : ∀ i : Int, 0 < i*a-X → i*a-X < 3*N → i*a-X ∈ M)
+    (pa : 0 < a) (j : Int) (pj : 0 ≤ j) (upper : firstHit X a+j*a < 3*N) :
+    firstHit X a+j*a ∈ M := by
+  have div := Int.emod_add_mul_ediv X a
+  rw [Int.mul_comm a] at div
+  have e : (X/a+1+j)*a-X = firstHit X a+j*a := by
+    rw [Int.add_mul,Int.add_mul,Int.one_mul]
+    unfold firstHit
+    omega
+  have p : 0 < firstHit X a := by
+    have := Int.emod_lt_of_pos X pa
+    unfold firstHit; omega
+  have := Int.mul_nonneg pj (show 0 ≤ a by omega)
+  rw [← e]
+  exact hits _ (by omega) (by omega)
+
+private theorem core_data (X N : Int) (A M : List Int) (nd : A.Nodup)
+    (good : ∀ a ∈ A, 0 < a ∧ a ≤ N) (covering : Covers X N A M)
+    (short : ∀ a ∈ A, 3*N ≤ firstHit X a+3*a)
+    (reg : ∀ a ∈ A, firstHit X a+2*a < 3*N) :
+    let P := A.map fun a => (firstHit X a,a)
+    (P.map Prod.snd).Nodup ∧ Through N P M ∧
+    (∀ p ∈ P, 0 < p.1 ∧ p.1 ≤ p.2 ∧ p.2 ≤ N ∧
+      p.1+2*p.2 < 3*N ∧ 3*N ≤ p.1+3*p.2) ∧
+    (∀ p ∈ P, p.1 ∈ M ∧ p.1+p.2 ∈ M ∧ p.1+2*p.2 ∈ M) := by
+  let P := A.map fun a => (firstHit X a,a)
+  have ex (p : Cell) (hp : p ∈ P) : 0 < p.1 ∧ p.1 ≤ p.2 ∧ p.2 ≤ N ∧
+      p.1+2*p.2 < 3*N ∧ 3*N ≤ p.1+3*p.2 := by
+    obtain ⟨a,ha,rfl⟩ := List.mem_map.mp hp
+    obtain ⟨pa,an⟩ := good a ha
+    have := short a ha
+    have := reg a ha
+    have := Int.emod_nonneg X (by omega : a ≠ 0)
+    have := Int.emod_lt_of_pos X pa
+    simp only [firstHit] at *
+    omega
+  have marks (p : Cell) (hp : p ∈ P) :
+      p.1 ∈ M ∧ p.1+p.2 ∈ M ∧ p.1+2*p.2 ∈ M := by
+    obtain ⟨a,ha,rfl⟩ := List.mem_map.mp hp
+    have hit := offset_hits (covering a ha) (good a ha).1
+    have := reg a ha
+    have := good a ha
+    refine ⟨?_,?_,hit 2 (by omega) (reg a ha)⟩
+    · simpa using hit 0 (by omega) (by simp; omega)
+    · simpa using hit 1 (by omega) (by simp; omega)
+  refine ⟨?_,?_,ex,marks⟩
+  · simpa [List.map_map,Function.comp_def] using nd
+  · intro p hp
+    have := ex p hp
+    exact ⟨by omega,by omega,by omega,by omega,marks p hp⟩
+
+/-- A deficient cover through sixteen must have two distinct labels with
+four hits. The two-hit boundary label is allowed alongside a long label. -/
+theorem two_long (X N : Int) (A M : List Int) (pos : 0 < N)
+    (nd : A.Nodup) (inc : M.Pairwise (· < ·))
+    (good : ∀ a ∈ A, 0 < a ∧ a ≤ N) (covering : Covers X N A M)
+    (small : A.length ≤ 16) (deficit : M.length < A.length) :
+    ∃ a ∈ A, ∃ b ∈ A, a ≠ b ∧ firstHit X a+3*a < 3*N ∧ firstHit X b+3*b < 3*N := by
+  apply Classical.byContradiction
+  intro no
+  have nonempty : A ≠ [] := by intro h; simp [h] at deficit
+  have choose : ∃ a ∈ A, ∀ b ∈ A.erase a, 3*N ≤ firstHit X b+3*b := by
+    by_cases h : ∃ a ∈ A, firstHit X a+3*a < 3*N
+    · obtain ⟨a,ha,t⟩ := h
+      refine ⟨a,ha,?_⟩
+      intro b hb
+      have ne : a ≠ b := by intro e; subst b; exact nd.not_mem_erase hb
+      have mem := (List.mem_erase_of_ne (Ne.symm ne)).mp hb
+      exact Int.le_of_not_gt (fun u => no ⟨a,ha,b,mem,ne,t,u⟩)
+    · obtain ⟨a,ha⟩ := List.exists_mem_of_ne_nil _ nonempty
+      refine ⟨a,ha,?_⟩
+      intro b hb
+      have ne : b ≠ a := by intro e; subst b; exact nd.not_mem_erase hb
+      exact Int.le_of_not_gt (fun u => h ⟨b,(List.mem_erase_of_ne ne).mp hb,u⟩)
+  obtain ⟨a,ha,short⟩ := choose
+  let B := A.erase a
+  have sub (b) (hb : b ∈ B) : b ∈ A := by
+    have ne : b ≠ a := by intro e; subst b; exact nd.not_mem_erase hb
+    exact (List.mem_erase_of_ne ne).mp hb
+  have bn : B.Nodup := nd.erase a
+  have size : B.length = A.length-1 := List.length_erase_of_mem ha
+  have reg (b) (hb : b ∈ B) (ne : b ≠ N ∨ firstHit X N ≠ N) :
+      firstHit X b+2*b < 3*N := by
+    obtain ⟨pb,ub⟩ := good b (sub b hb)
+    have rem := Int.emod_nonneg X (by omega : b ≠ 0)
+    have ub' : firstHit X b ≤ b := by unfold firstHit; omega
+    by_cases e : b = N
+    · subst b; omega
+    · omega
+  by_cases aligned : N ∈ B ∧ firstHit X N = N
+  · let C := B.erase N
+    have s (b) (hb : b ∈ C) : b ∈ B ∧ b ≠ N := by
+      have ne : b ≠ N := by intro e; subst b; exact bn.not_mem_erase hb
+      exact ⟨(List.mem_erase_of_ne ne).mp hb,ne⟩
+    obtain ⟨d,_,ex,m⟩ := core_data X N C M (bn.erase N)
+      (fun b hb => good b (sub b (s b hb).1))
+      (fun b hb => covering b (sub b (s b hb).1))
+      (fun b hb => short b (s b hb).1)
+      (fun b hb => reg b (s b hb).1 (.inl (s b hb).2))
+    have hit := offset_hits (covering N (sub N aligned.1)) pos
+    have first : N ∈ M := by simpa [aligned.2] using hit 0 (by omega) (by simp [aligned.2]; omega)
+    have second : 2*N ∈ M := by
+      have hh := hit 1 (by omega) (by simp [aligned.2]; omega)
+      rwa [show firstHit X N+1*N = 2*N by omega] at hh
+    have cs : C.length = B.length-1 := List.length_erase_of_mem aligned.1
+    have z := aligned_cuts N _ M pos inc d ex m (by rw [List.length_map]; omega) first second
+    rw [List.length_map] at z
+    omega
+  · obtain ⟨d,tr,ex,_⟩ := core_data X N B M bn
+      (fun b hb => good b (sub b hb)) (fun b hb => covering b (sub b hb)) short (by
+        intro b hb
+        apply reg b hb
+        by_cases e : b = N
+        · subst b; exact .inr (fun f => aligned ⟨hb,f⟩)
+        · exact .inl e)
+    have z := one_extra X N a _ M inc d tr (by intro p hp; have := ex p hp; omega)
+      (by rw [List.length_map]; omega) (good a ha).1 (good a ha).2
+      (by simpa [List.map_map,Function.comp_def,B] using (show a ∉ A.erase a from nd.not_mem_erase))
+      (covering a ha)
+    rw [List.length_map] at z
+    omega
+
+#print axioms two_long
+
+
+/-- A mixed row above fifteen through-rows can survive the diameter test
+only with six hits. Its doubled step must already occur in the core. -/
+theorem six_hit_trap (X N a : Int) (P : List Cell) (M : List Int)
+    (inc : M.Pairwise (· < ·)) (labels : (P.map Prod.snd).Nodup)
+    (tr : Through N P M) (steps : ∀ p ∈ P, 0 < p.2 ∧ p.2 ≤ N)
+    (small : P.length ≤ 15) (pa : 0 < a) (an : a ≤ N)
+    (fresh : a ∉ P.map Prod.snd)
+    (hits : ∀ i : Int, 0 < i*a-X → i*a-X < 3*N → i*a-X ∈ M)
+    (deficit : M.length < P.length + 1) :
+    P.length = 15 ∧ 3*N ≤ 7*a ∧ 2*a < N ∧ 2*a ∈ P.map Prod.snd ∧
+    (∃ p ∈ P, N < 2*p.2 ∧ p.2+a ≤ N) ∧
+    ∃ i : Int, N < i*a-X ∧ (i+1)*a-X < 2*N ∧ (i-1)*a-X < N ∧ 2*N < (i+2)*a-X ∧
+      0 < (i-2)*a-X ∧ (i+3)*a-X < 3*N ∧
+      (i-3)*a-X ≤ 0 ∧ 3*N ≤ (i+4)*a-X := by
+  obtain ⟨size,b,hb,c,hc,lb,uc,gap,span,pre,post,indices,cap⟩ :=
+    extra_obstruction X N a P M inc labels tr steps small pa an fresh hits deficit
+  have half (p) (hp : p ∈ P) : N < 2*p.2 := by have := tr p hp; omega
+  have width := cap (N/2+1) N (by intro p hp; have := half p hp; have := steps p hp; omega)
+  obtain ⟨i,j,ei,ej⟩ := indices
+  have one : j = i+1 := by
+    by_cases le : j ≤ i
+    · have := Int.mul_le_mul_of_nonneg_right le (show 0 ≤ a by omega)
+      omega
+    by_cases ge : i+2 ≤ j
+    · have h := Int.mul_le_mul_of_nonneg_right ge (show 0 ≤ a by omega)
+      rw [Int.add_mul,Int.two_mul] at h
+      omega
+    omega
+  rw [one,Int.add_mul,Int.one_mul] at ej
+  have close : c = b+a := by omega
+  have hit (u : Int) (h : 0 < b+u*a) (k : b+u*a < 3*N) : b+u*a ∈ M := by
+    have e : (i+u)*a-X = b+u*a := by rw [Int.add_mul]; omega
+    rw [← e]
+    exact hits _ (by omega) (by omega)
+  have forbid (z d : Int) (hz : z ∈ M) (h : N < z) (k : z < 2*N)
+      (l : z-d < N) (r : 2*N < z+d)
+      (left : z-d ∈ M) (right : z+d ∈ M) : d ∈ P.map Prod.snd := by
+    by_cases hd : d ∈ P.map Prod.snd
+    · exact hd
+    have t := through_bound N ((z-d,d) :: P) M (by omega) inc
+      (List.nodup_cons.mpr ⟨hd,labels⟩) (by
+        intro p hp
+        rcases List.mem_cons.mp hp with rfl|hp
+        · simp only [show z-d+d = z by omega,show z-d+2*d = z+d by omega]
+          exact ⟨l,h,k,r,left,hz,right⟩
+        · exact tr p hp) (by rw [List.length_cons]; omega)
+    rw [List.length_cons] at t
+    omega
+  have no3 : 3*a ∉ P.map Prod.snd := by
+    intro e
+    obtain ⟨p,hp,t⟩ := List.mem_map.mp e
+    have := steps p hp
+    omega
+  have left : b-2*a ∈ M := by
+    rw [show b-2*a = b+(-2)*a by omega]
+    exact hit _ (by omega) (by omega)
+  have right : c+2*a ∈ M := by
+    rw [show c+2*a = b+3*a by omega]
+    exact hit _ (by omega) (by omega)
+  have double := forbid b (2*a) hb lb (by omega) (by omega) (by omega)
+    left (hit 2 (by omega) (by omega))
+  have low : b ≤ 3*a := by
+    by_cases e : 3*a < b
+    · apply False.elim
+      apply no3
+      apply forbid b (3*a) hb lb (by omega) (by omega) (by omega)
+      · rw [show b-3*a = b+(-3)*a by omega]
+        exact hit _ (by omega) (by omega)
+      · rwa [show b+3*a = c+2*a by omega]
+    · omega
+  have high : 3*N ≤ c+3*a := by
+    by_cases e : c+3*a < 3*N
+    · apply False.elim
+      apply no3
+      apply forbid c (3*a) hc (by omega) uc (by omega) (by omega)
+      · rwa [show c-3*a = b-2*a by omega]
+      · rw [show c+3*a = b+4*a by omega]
+        exact hit _ (by omega) (by omega)
+    · omega
+  refine ⟨size,by omega,by omega,double,?_,i,?_⟩
+  · apply Classical.byContradiction
+    intro none
+    have := cap (N-a+1) N (by
+      intro p hp
+      have h : ¬ p.2+a ≤ N := fun e => none ⟨p,hp,half p hp,e⟩
+      have := steps p hp
+      omega)
+    omega
+  · simp only [Int.sub_mul,Int.add_mul]
+    omega
+
+#print axioms six_hit_trap
+
+private theorem two_fibers (E : List Cell) (L J D : List Int) (s t : Int)
+    (ln : L.Nodup) (dn : D.Nodup) (sub : ∀ z ∈ D, z ∈ J)
+    (f : Int → Int → Int)
+    (within : ∀ a ∈ [s,t], ∀ x ∈ U E L a, f a x ∈ J ∧ f a x ∉ D)
+    (inj : ∀ a x y, f a x = f a y → x = y)
+    (sep : ∀ x ∈ U E L s, ∀ y ∈ U E L t, f s x ≠ f t y) :
+    (U E L s).length + (U E L t).length + D.length ≤ J.length := by
+  have nd (a) : ((U E L a).map (f a)).Nodup := by
+    have u : (U E L a).Nodup := List.Pairwise.filter _ ln
+    exact List.pairwise_map.mpr (u.imp (by intro x y ne e; exact ne (inj a x y e)))
+  let K := (U E L s).map (f s) ++ (U E L t).map (f t)
+  have kn : K.Nodup := by
+    refine List.nodup_append.mpr ⟨nd s,nd t,?_⟩
+    intro x hx y hy
+    obtain ⟨u,hu,rfl⟩ := List.mem_map.mp hx
+    obtain ⟨v,hv,rfl⟩ := List.mem_map.mp hy
+    exact sep u hu v hv
+  have ok (x) (hx : x ∈ K) : x ∈ J ∧ x ∉ D := by
+    rcases List.mem_append.mp hx with h|h
+    · obtain ⟨y,hy,rfl⟩ := List.mem_map.mp h
+      exact within s (by simp) y hy
+    · obtain ⟨y,hy,rfl⟩ := List.mem_map.mp h
+      exact within t (by simp) y hy
+  have n : (K ++ D).Nodup := List.nodup_append.mpr ⟨kn,dn,
+    fun x hx y hy e => (ok x hx).2 (e.symm ▸ hy)⟩
+  have z := cover n J (by
+    intro x hx
+    exact (List.mem_append.mp hx).elim (fun h => (ok x h).1) (sub x))
+  unfold K at z
+  rwa [List.length_append,List.length_append,List.length_map,List.length_map] at z
+
+private theorem far_pair (E : List Cell) (L R T : List Int)
+    (en : E.Nodup) (inside : ∀ p ∈ E, p.1 ∈ L ∧ p.2 ∈ R)
+    (inj : ∀ p ∈ E, ∀ q ∈ E, step p = step q → p = q)
+    (allT : ∀ x ∈ L, ∀ y ∈ R, y-x ∈ T)
+    (N u v : Int) (cap : ∀ p ∈ E, step p ≤ 2*N)
+    (hu : u ∈ L) (hv : v ∈ R) (big : 2*N < v-u) :
+    E.length < T.length ∧ (T.length = E.length+1 →
+      ∀ x ∈ L, ∀ y ∈ R, 2*N < y-x → x = u ∧ y = v) := by
+  have dn : (E.map step).Nodup := by
+    apply List.pairwise_map.mpr
+    apply List.Pairwise.imp_of_mem _ en
+    intro p q hp hq ne eq
+    exact ne (inj p hp q hq eq)
+  have absent (d) (h : 2*N < d) : d ∉ E.map step := by
+    intro e
+    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp e
+    have := cap p hp
+    omega
+  have sub (d) (hd : d ∈ (v-u) :: E.map step) : d ∈ T := by
+    rcases List.mem_cons.mp hd with rfl|h
+    · exact allT _ hu _ hv
+    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp h
+    exact allT _ (inside p hp).1 _ (inside p hp).2
+  have n := List.nodup_cons.mpr ⟨absent _ big,dn⟩
+  have le := cover n T sub
+  rw [List.length_cons,List.length_map] at le
+  refine ⟨by omega,?_⟩
+  intro eq x hx y hy h
+  have unique (a) (ha : a ∈ L) (b) (hb : b ∈ R) (z : 2*N < b-a) : b-a = v-u := by
+    by_cases e : b-a = v-u
+    · exact e
+    have nd := List.nodup_cons.mpr (show (b-a) ∉ (v-u) :: E.map step ∧ ((v-u) :: E.map step).Nodup from
+      ⟨by simp [e,absent _ z],n⟩)
+    have len := cover nd T (by
+      intro t ht
+      rcases List.mem_cons.mp ht with rfl|w
+      · exact allT _ ha _ hb
+      exact sub t w)
+    rw [List.length_cons,List.length_cons,List.length_map] at len
+    omega
+  have := unique x hx y hy h
+  by_cases lt : x < u
+  · have := unique x hx v hv (by omega)
+    omega
+  · have := unique u hu y hy (by omega)
+    omega
+
 end Erdos650PureThree.Profile

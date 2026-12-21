@@ -25,14 +25,16 @@ jobs:
           export LEAN_PATH="$RUNNER_TEMP/proofs"
           cd research/f3-diagonal/
           python3 residue_check.py
-          for m in Diagonal Count Profiles Grid Residue; do
+          python3 bands_check.py
+          for m in Diagonal Count Profiles Grid Residue Bands; do
             if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$m.lean"; then exit 1; fi
-            lean -DwarningAsError=true -o "$LEAN_PATH/$m.olean" "$m.lean" | tee "$RUNNER_TEMP/audit.log"
+            lean -DwarningAsError=true -o "$LEAN_PATH/$m.olean" "$m.lean" | tee "$RUNNER_TEMP/$m.log"
           done
-          leanchecker --fresh Residue
+          leanchecker --fresh Bands
+          cat "$RUNNER_TEMP/Residue.log" "$RUNNER_TEMP/Bands.log" > "$RUNNER_TEMP/audit.log"
           python3 - "$RUNNER_TEMP/audit.log" <<'PY'
           import pathlib, re, sys
-          expected = {'routed_grid','odd_four','third_five'}
+          expected = {'routed_grid','odd_four','third_five','strip','mixed_bands','mixed_reserve','uniform_hits'}
           rows = re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]", pathlib.Path(sys.argv[1]).read_text())
           assert len(rows) == len(expected) and {n.split('.')[-1] for n,_ in rows} == expected, rows
           assert all(set(a.split(', ')) <= {'propext','Classical.choice','Quot.sound'} for _,a in rows), rows
