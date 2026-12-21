@@ -46,7 +46,8 @@ private theorem pay (L : List (Int × Nat)) (S : List Int)
     · rw [List.length_erase_of_mem h] at b
       have := List.length_pos_of_mem h
       omega
-    · rw [List.erase_of_not_mem h] at b
+    · have ne : p.2 ≠ 1 := fun t => h (a.2 t)
+      rw [List.erase_of_not_mem h] at b
       omega
 
 variable {w : Int → Int → Int → Nat} {S : List Int}
@@ -126,13 +127,91 @@ theorem local_charge (g : Model w S) (m : S.length ≤ 5) (t : Int) (A : List In
     omega
   | [a,b,c,d,e] =>
     simp [List.pairwise_cons] at inc
-    have := five g t a b c d e (by omega) (by omega) (by omega) (by omega)
-    simp only [List.length_cons,List.length_nil]
+    have bound := five g t a b c d e (by omega) (by omega) (by omega) (by omega)
+    change charge S.length 4 (edges w t [a,b,c,d,e])
+    refine ⟨?_,cap,fun _ => rfl⟩
+    intro sm
+    rw [show max 4 S.length = 4 by omega] at bound
+    have h : edges w t [a,b,c,d,e] ≤ 6 := by omega
     omega
   | _::_::_::_::_::_::_ =>
     simp only [List.length_cons]
     omega
 
+
+abbrev Block := Int × List Int
+
+def cost (D : List Block) := (D.map (fun b => b.2.length - 1)).sum
+def pairs (w : Int → Int → Int → Nat) (D : List Block) :=
+  (D.map (fun b => edges w b.1 b.2)).sum
+
+theorem total (g : Model w S) (m : S.length ≤ 5) (D : List Block)
+    (rows : ∀ b ∈ D, b.2.Pairwise (· < ·) ∧ edges w b.1 b.2 ≤ 8) :
+    charge S.length (cost D) (pairs w D) := by
+  induction D with
+  | nil => simp [cost,pairs,charge]
+  | cons b ds ih =>
+    obtain ⟨inc,cap⟩ := rows b (by simp)
+    have a := local_charge g m b.1 b.2 inc cap
+    have z := ih (fun x hx => rows x (by simp [hx]))
+    change charge S.length (b.2.length - 1 + cost ds) (edges w b.1 b.2 + pairs w ds)
+    unfold charge at a z ⊢
+    omega
+
+def twiceCollisions (B : List Nat) := (B.map (fun b => b * (b-1))).sum
+
+private theorem tangent (B : List Nat) (t : Nat) :
+    2*t*B.sum ≤ twiceCollisions B + t*(t+1)*B.length := by
+  induction B with
+  | nil => simp [twiceCollisions]
+  | cons b bs ih =>
+    have h : 2*t*b ≤ b*(b-1) + t*(t+1) := by
+      have e : b*b = b*(b-1)+b := by
+        cases b with
+        | zero => rfl
+        | succ b => rw [Nat.succ_sub_one,Nat.mul_succ]
+      rw [Nat.mul_assoc,Nat.mul_add t t 1,Nat.mul_one]
+      by_cases le : b ≤ t
+      · have u := Nat.mul_le_mul_left b le
+        have v := Nat.mul_le_mul_left t le
+        rw [Nat.mul_comm b t] at u
+        have k := Nat.mul_le_mul_right (t-b) le
+        rw [Nat.mul_sub,Nat.mul_sub,Nat.mul_comm b t] at k
+        omega
+      · have k := Nat.mul_le_mul_right (b-(t+1)) (show t+1 ≤ b by omega)
+        rw [Nat.mul_sub,Nat.mul_sub,Nat.add_mul,Nat.add_mul,Nat.mul_add b t 1,
+          Nat.mul_comm b t,Nat.mul_add t t 1,Nat.one_mul,Nat.one_mul,Nat.mul_one,Nat.mul_one] at k
+        omega
+    rw [List.sum_cons,List.length_cons,Nat.mul_add (2*t),Nat.mul_succ (t*(t+1))]
+    change 2*t*b + 2*t*bs.sum ≤ b*(b-1) + twiceCollisions bs + _
+    omega
+
+def residual (q l m r : Nat) : Prop :=
+  (q = 14 ∧ l = 5 ∧ m = 3 ∧ r = 5) ∨
+  (q = 15 ∧ l = 5 ∧ m = 3 ∧ r = 6) ∨
+  (q = 15 ∧ l = 5 ∧ m = 4 ∧ r = 5) ∨
+  (q = 16 ∧ l = 4 ∧ m = 4 ∧ r = 7) ∨
+  (q = 16 ∧ l = 5 ∧ m = 4 ∧ r = 6) ∨
+  (q = 16 ∧ l = 5 ∧ m = 5 ∧ r = 5) ∨
+  (q = 16 ∧ l = 6 ∧ m = 3 ∧ r = 6)
+
+/-- The seven residual profiles are impossible given the difference-block
+and sum-fiber accounting identities. B includes empty sum fibers. -/
+theorem seven (g : Model w S) (D : List Block) (B : List Nat)
+    (l r : Nat) (profile : residual B.sum l S.length r)
+    (rows : ∀ b ∈ D, b.2.Pairwise (· < ·) ∧ edges w b.1 b.2 ≤ 8)
+    (budget : cost D + B.sum ≤ l*r) (size : B.length = S.length)
+    (crossing : twiceCollisions B ≤ 2 * pairs w D) : False := by
+  unfold residual at profile
+  have ch := total g (by omega) D rows
+  unfold charge at ch
+  have h3 := tangent B 3
+  have h4 := tangent B 4
+  have h5 := tangent B 5
+  rcases profile with p|p|p|p|p|p|p <;>
+    obtain ⟨_,rfl,_,rfl⟩ := p <;> omega
+
 #print axioms of_grid
 #print axioms local_charge
+#print axioms seven
 end Erdos650PureThree.Profile
