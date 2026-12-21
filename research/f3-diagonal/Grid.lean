@@ -1219,7 +1219,7 @@ private theorem far_pair (E : List Cell) (L R T : List Int)
   have unique (a) (ha : a ∈ L) (b) (hb : b ∈ R) (z : 2*N < b-a) : b-a = v-u := by
     by_cases e : b-a = v-u
     · exact e
-    have nd := List.nodup_cons.mpr (show (b-a) ∉ (v-u) :: E.map step ∧ ((v-u) :: E.map step).Nodup from
+    have nd := List.nodup_cons.mpr (show b-a ∉ (v-u) :: E.map step ∧ ((v-u) :: E.map step).Nodup from
       ⟨by simp [e,absent _ z],n⟩)
     have len := cover nd T (by
       intro t ht
@@ -1234,5 +1234,246 @@ private theorem far_pair (E : List Cell) (L R T : List Int)
     omega
   · have := unique u hu y hy (by omega)
     omega
+
+set_option maxHeartbeats 2000000 in
+private theorem pinch (N a b : Int) (E : List Cell) (L R S : List Int)
+    (en : E.Nodup) (inc : L.Pairwise (· < ·)) (sn : S.Nodup)
+    (inside : ∀ p ∈ E, p.1 ∈ L ∧ p.2 ∈ R)
+    (mid : ∀ p ∈ E, p.1+p.2 ∈ S)
+    (inj : ∀ p ∈ E, ∀ q ∈ E, step p = step q → p = q)
+    (q : E.length = 15) (tight : L.length + S.length + R.length ≤ E.length)
+    (bounds : ∀ p ∈ E, p.1 < N ∧ 2*N < p.2 ∧ N < step p ∧ step p ≤ 2*N)
+    (wide : 3*N ≤ 7*a) (narrow : 2*a < N) (bl : b-a < N) (br : 2*N < b+2*a)
+    (l₀ : b-2*a ∈ L) (l₁ : b-a ∈ L) (r₀ : b+2*a ∈ R) (r₁ : b+3*a ∈ R)
+    (s₀ : 2*b ∈ S) (s₁ : 2*(b+a) ∈ S)
+    (x f : Int) (large : N < 2*f)
+    (xl : x ∈ L) (xr : x+2*f ∈ R) (ul : x-f ∈ L) (ur : x+3*f ∈ R) : False := by
+  let s := 2*b
+  let t := 2*(b+a)
+  have ne : s ≠ t := by unfold s t; omega
+  let B := (S.erase s).erase t
+  have ba := (List.mem_erase_of_ne (Ne.symm ne)).mpr s₁
+  have dn : (s :: t :: B).Nodup := by
+    have na : s ∉ S.erase s := sn.not_mem_erase
+    have nb : t ∉ B := (sn.erase s).not_mem_erase
+    exact List.nodup_cons.mpr ⟨by simp [ne,B,List.mem_erase_of_ne ne,na],
+      List.nodup_cons.mpr ⟨nb,(sn.erase s).erase t⟩⟩
+  have sz : (s :: t :: B).length = S.length := by
+    have z := List.length_pos_of_mem ba
+    rw [List.length_erase_of_mem s₀] at z
+    unfold B
+    rw [List.length_cons,List.length_cons,List.length_erase_of_mem ba,List.length_erase_of_mem s₀]
+    omega
+  obtain ⟨_,T,_,allT,_,bound⟩ := tight_data E L R (s :: t :: B) en inc dn inside (by
+    intro p hp
+    by_cases i : p.1+p.2 = s
+    · simp [i]
+    by_cases j : p.1+p.2 = t
+    · simp [j]
+    exact List.mem_cons.mpr (.inr (List.mem_cons.mpr (.inr
+      ((List.mem_erase_of_ne j).mpr ((List.mem_erase_of_ne i).mpr (mid p hp)))))))
+    inj (by omega) (by omega) (by rwa [sz])
+  obtain ⟨one,unique⟩ := far_pair E L R T en inside inj allT N _ _
+    (fun p hp => (bounds p hp).2.2.2) l₀ r₁ (by omega)
+  have ln : L.Nodup := inc.imp (by intro u v lt e; omega)
+  let F := fun (z u : Int) => u ∈ U E L z
+  have data (z u) (h : F z u) :
+      u ∈ L ∧ z-u ∈ R ∧ u < N ∧ 2*N < z-u ∧ N < z-2*u ∧ z-2*u ≤ 2*N := by
+    simp [F,U] at h
+    have d := bounds (u,z-u) h.2
+    simp only [step] at d
+    exact ⟨h.1,(inside _ h.2).2,d.1,d.2.1,by omega,by omega⟩
+  let k := (U E L s).length + (U E L t).length
+  let freeL := fun w => ∀ z ∈ [s,t], ∀ u, F z u → u ≠ w
+  let freeR := fun w => ∀ z ∈ [s,t], ∀ u, F z u → z-u ≠ w
+  have lc (D : List Int) (nd : D.Nodup) (good : ∀ w ∈ D, w ∈ L ∧ freeL w) :
+      k + D.length ≤ L.length := by
+    apply two_fibers E L L D s t ln nd (fun w hw => (good w hw).1) (fun _ u => u)
+    · intro z hz u hu
+      exact ⟨(data z u hu).1,fun h => (good u h).2 z hz u hu rfl⟩
+    · intro _ _ _ e; exact e
+    · intro u hu v hv
+      have i := data s u hu
+      have j := data t v hv
+      unfold s t at *
+      omega
+  have rc (D : List Int) (nd : D.Nodup) (good : ∀ w ∈ D, w ∈ R ∧ freeR w) :
+      k + D.length ≤ R.length := by
+    apply two_fibers E L R D s t ln nd (fun w hw => (good w hw).1) (fun z u => z-u)
+    · intro z hz u hu
+      exact ⟨(data z u hu).2.1,fun h => (good _ h).2 z hz u hu rfl⟩
+    · intro _ _ _ e; omega
+    · intro u hu v hv
+      have i := data s u hu
+      have j := data t v hv
+      unfold s t at *
+      omega
+  have repeated (z u w v : Int) (h : F z u) (i : F w v) (eq : z-2*u = w-2*v) : u = v := by
+    simp [F,U] at h i
+    have e := inj (u,z-u) h.2 (v,w-v) i.2 (by simp only [step]; omega)
+    exact congrArg Prod.fst e
+  have getL (w) (h : ¬ freeL w) : ∃ z, (z = 2*b ∨ z = 2*(b+a)) ∧ F z w := by
+    unfold freeL at h
+    apply Classical.byContradiction
+    intro e
+    apply h
+    intro z hz u hu eq
+    subst u
+    exact e ⟨z,by simpa [s,t] using hz,hu⟩
+  have getR (w) (h : ¬ freeR w) : ∃ z, (z = 2*b ∨ z = 2*(b+a)) ∧ F z (z-w) := by
+    unfold freeR at h
+    apply Classical.byContradiction
+    intro e
+    apply h
+    intro z hz u hu eq
+    exact e ⟨z,by simpa [s,t] using hz,by rwa [show z-w = u by omega]⟩
+  have left : freeL (b-2*a) ∨ freeL (b-a) := by
+    by_cases h : freeL (b-2*a)
+    · exact .inl h
+    right
+    apply Classical.byContradiction
+    intro j
+    obtain ⟨z,hz,i⟩ := getL _ h
+    obtain ⟨w,hw,o⟩ := getL _ j
+    have di := data _ _ i
+    have := data _ _ o
+    have := repeated _ _ _ _ i o (by omega)
+    omega
+  have right : freeR (b+2*a) ∨ freeR (b+3*a) := by
+    by_cases h : freeR (b+2*a)
+    · exact .inl h
+    right
+    apply Classical.byContradiction
+    intro j
+    obtain ⟨z,hz,i⟩ := getR _ h
+    obtain ⟨w,hw,o⟩ := getR _ j
+    have di := data _ _ i
+    have := data _ _ o
+    have := repeated _ _ _ _ i o (by omega)
+    omega
+  obtain ⟨u,hu,lu,fu⟩ : ∃ u, (u = b-2*a ∨ u = b-a) ∧ u ∈ L ∧ freeL u := by
+    rcases left with h|h
+    · exact ⟨_,.inl rfl,l₀,h⟩
+    · exact ⟨_,.inr rfl,l₁,h⟩
+  obtain ⟨v,hv,rv,fv⟩ : ∃ v, (v = b+2*a ∨ v = b+3*a) ∧ v ∈ R ∧ freeR v := by
+    rcases right with h|h
+    · exact ⟨_,.inl rfl,r₀,h⟩
+    · exact ⟨_,.inr rfl,r₁,h⟩
+  have le := lc [u] (by simp) (by simpa using And.intro lu fu)
+  have re := rc [v] (by simp) (by simpa using And.intro rv fv)
+  simp only [List.length_cons,List.length_nil] at le re
+  obtain ⟨eq,both⟩ := (bound s t B rfl).2 one (by change 2*k+2 ≤ _; omega)
+  change 2*k+2 = _ at both
+  have fixed := unique eq _ ul _ ur (by omega)
+  have leftUsed : ¬ freeL x := by
+    intro h
+    have e : x ≠ u := by omega
+    have := lc [x,u] (by simp [e]) (by simp [xl,h,lu,fu])
+    simp only [List.length_cons,List.length_nil] at this
+    omega
+  have rightUsed : ¬ freeR (x+2*f) := by
+    intro h
+    have e : x+2*f ≠ v := by omega
+    have := rc [x+2*f,v] (by simp [e]) (by simp [xr,h,rv,fv])
+    simp only [List.length_cons,List.length_nil] at this
+    omega
+  obtain ⟨z,hz,i⟩ := getL _ leftUsed
+  obtain ⟨w,hw,o⟩ := getR _ rightUsed
+  have := data _ _ i
+  have := data _ _ o
+  have := repeated _ _ _ _ i o (by omega)
+  omega
+
+set_option maxHeartbeats 1200000 in
+/-- One arbitrary row in addition to through-rows of any length. The
+neighbor premise records actual hits on either side of a chosen triple. -/
+theorem one_mixed (X N a : Int) (P : List Cell) (M : List Int)
+    (inc : M.Pairwise (· < ·)) (labels : (P.map Prod.snd).Nodup)
+    (tr : Through N P M) (steps : ∀ p ∈ P, 0 < p.2 ∧ p.2 ≤ N)
+    (neighbors : ∀ p ∈ P, (0 < p.1-p.2 → p.1-p.2 ∈ M) ∧
+      (p.1+3*p.2 < 3*N → p.1+3*p.2 ∈ M))
+    (small : P.length ≤ 15) (pa : 0 < a) (an : a ≤ N)
+    (fresh : a ∉ P.map Prod.snd)
+    (hits : ∀ i : Int, 0 < i*a-X → i*a-X < 3*N → i*a-X ∈ M) :
+    P.length + 1 ≤ M.length := by
+  by_cases deficit : M.length < P.length+1
+  · exfalso
+    obtain ⟨size,wide,narrow,_,⟨p,hp,large,short⟩,i,lo,hi,bl,br,left,right,_,_⟩ :=
+      six_hit_trap X N a P M inc labels tr steps small pa an fresh hits deficit
+    let b := i*a-X
+    change N < b at lo
+    simp only [Int.add_mul,Int.sub_mul,Int.one_mul] at hi bl br left right
+    have pos : 0 < N := by omega
+    have hit (j : Int) (low : 0 < b+j*a) (high : b+j*a < 3*N) : b+j*a ∈ M := by
+      have e : (i+j)*a-X = b+j*a := by unfold b; rw [Int.add_mul]; omega
+      rw [← e]
+      exact hits _ (by omega) (by omega)
+    let f := fun p : Cell => (p.1,p.1+2*p.2)
+    let L := M.filter fun x => decide (x < N)
+    let B := M.filter fun x => decide (N < x ∧ x < 2*N)
+    let R := M.filter fun x => decide (2*N < x)
+    let S := B.map fun x => 2*x
+    have en : (P.map f).Nodup := by
+      apply List.pairwise_map.mpr
+      apply (List.pairwise_map.mp labels).imp
+      intro p q ne e
+      simp only [f,Prod.mk.injEq] at e
+      exact ne (by omega)
+    have sn : S.Nodup := by
+      have bi : B.Pairwise (· < ·) := List.Pairwise.filter _ inc
+      apply List.pairwise_map.mpr
+      exact bi.imp (by intro a b h e; omega)
+  
+    have inside : ∀ x ∈ P.map f, x.1 ∈ L ∧ x.2 ∈ R := by
+      intro x hx
+      obtain ⟨v,hv,rfl⟩ := List.mem_map.mp hx
+      obtain ⟨a,_,_,b,m,_,r⟩ := tr v hv
+      simp [L,R,f,m,r,a,b]
+    have mid : ∀ x ∈ P.map f, x.1+x.2 ∈ S := by
+      intro x hx
+      obtain ⟨v,hv,rfl⟩ := List.mem_map.mp hx
+      obtain ⟨_,a,b,_,_,m,_⟩ := tr v hv
+      refine List.mem_map.mpr ⟨v.1+v.2,?_,?_⟩
+      · exact List.mem_filter.mpr ⟨m,decide_eq_true (And.intro a b)⟩
+      · simp only [f]; omega
+    have inj : ∀ x ∈ P.map f, ∀ y ∈ P.map f, step x = step y → x = y := by
+      intro x hx y hy eq
+      obtain ⟨v,hv,rfl⟩ := List.mem_map.mp hx
+      obtain ⟨q,hq,rfl⟩ := List.mem_map.mp hy
+      simp only [step,f] at eq
+      rw [by_step P labels v q hv hq (by omega)]
+  
+    have band : L.length + S.length + R.length ≤ M.length := by
+      unfold S
+      rw [List.length_map]
+      exact bands N M pos
+    have bound (z) (hz : z ∈ P.map f) :
+        z.1 < N ∧ 2*N < z.2 ∧ N < step z ∧ step z ≤ 2*N := by
+      obtain ⟨v,hv,rfl⟩ := List.mem_map.mp hz
+      have := tr v hv
+      have := steps v hv
+      simp only [f,step]; omega
+    have tp := tr p hp
+    have np := neighbors p hp
+    have lm (x) (hx : x < N) (h : x ∈ M) : x ∈ L := by simp [L,h,hx]
+    have rm (x) (hx : 2*N < x) (h : x ∈ M) : x ∈ R := by simp [R,h,hx]
+    have sm (x) (hx : N < x ∧ x < 2*N) (h : x ∈ M) : 2*x ∈ S :=
+      List.mem_map.mpr ⟨x,List.mem_filter.mpr ⟨h,decide_eq_true hx⟩,rfl⟩
+    refine pinch N a b (P.map f) L R S en (List.Pairwise.filter _ inc) sn inside mid inj
+      (by rw [List.length_map]; omega) (by rw [List.length_map f]; omega)
+      bound wide narrow (by omega) (by omega)
+      (lm _ (by omega) ?_) (lm _ (by omega) ?_) (rm _ (by omega) ?_) (rm _ (by omega) ?_)
+      (sm _ (by omega) ?_) (sm _ (by omega) ?_) p.1 p.2 large
+      (lm _ (by omega) tp.2.2.2.2.1) (rm _ (by omega) tp.2.2.2.2.2.2)
+      (lm _ (by omega) (np.1 (by omega))) (rm _ (by omega) (np.2 (by omega)))
+    · rw [show b-2*a = b+(-2)*a by omega]; exact hit _ (by omega) (by omega)
+    · rw [show b-a = b+(-1)*a by omega]; exact hit _ (by omega) (by omega)
+    · exact hit _ (by omega) (by omega)
+    · exact hit _ (by omega) (by omega)
+    · exact hits i (by omega) (by omega)
+    · simpa using hit 1 (by omega) (by omega)
+  · omega
+
+#print axioms one_mixed
 
 end Erdos650PureThree.Profile
