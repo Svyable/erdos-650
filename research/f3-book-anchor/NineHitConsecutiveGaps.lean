@@ -6,10 +6,11 @@ namespace Erdos650NineHit
 
 /-- Each consecutive anchor gap contains a different smaller-row mark. -/
 theorem gap_packing {X U d f k : Nat} {labels : List Nat}
-    (hd : d ∈ labels) (hf : f ∈ labels) (hfpos : 0 < f) (hlt : f < d)
+    (hf : f ∈ labels) (hfpos : 0 < f) (hlt : f < d)
     (hk : k ≤ (hitRow (windowUnion X U labels) d).length) :
     k + (k - 1) ≤ (windowUnion X U labels).length := by
   let marks := windowUnion X U labels
+  change k ≤ (hitRow marks d).length at hk
   let start := X / d + 1
   let a (i : Nat) := d * (start + i)
   have hdpos : 0 < d := by omega
@@ -100,19 +101,18 @@ theorem gap_packing {X U d f k : Nat} {labels : List Nat}
         (xs.filter (fun v => !divisibleBy d v)).length = xs.length) at ih
       cases hv : divisibleBy d v <;> simp [hitRow, hv] <;> omega
   have hp := partition marks
-  change k ≤ (hitRow marks d).length at hk
   change k + (k - 1) ≤ marks.length
   omega
 
 /-- Cap-free minimum-step conclusion for the actual strict real window. -/
 theorem real_nine_hit_le_every_positive_step {x : ℝ} {N d : Nat}
-    {labels : List Nat} (hd : d ∈ labels)
+    {labels : List Nat}
     (hcard : (realWindowUnion x N labels).length ≤ 15)
     (h9 : 9 ≤ (hitRow (realWindowUnion x N labels) d).length) :
     ∀ f ∈ labels, 0 < f → d ≤ f := by
   intro f hf hfpos
   by_contra h
-  have hgap := gap_packing (X := Nat.floor x) (U := Nat.ceil (x+3*(N : ℝ))) hd hf hfpos (show f < d by omega) h9
+  have hgap := gap_packing (X := Nat.floor x) (U := Nat.ceil (x+3*(N : ℝ))) hf hfpos (show f < d by omega) h9
   change 17 ≤ (realWindowUnion x N labels).length at hgap
   omega
 
