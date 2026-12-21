@@ -115,7 +115,11 @@ theorem support_sharp (k : ℕ) (hk : 2 ≤ k) :
   let E := L.image f
   have size : L.card = k := by
     unfold L
-    rw [Finset.card_image_of_injective _ (by intro i j h; omega), Finset.card_range]
+    have castInj : Function.Injective (fun i : ℕ => (i : ℤ)) := by
+      intro i j hij
+      change (i : ℤ) = (j : ℤ) at hij
+      omega
+    rw [Finset.card_image_of_injective _ castInj, Finset.card_range]
   have inside (x : ℤ) : x ∈ L ↔ 0 ≤ x ∧ x ≤ a := by
     unfold L a
     constructor
