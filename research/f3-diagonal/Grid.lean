@@ -1476,4 +1476,96 @@ theorem one_mixed (X N a : Int) (P : List Cell) (M : List Int)
 
 #print axioms one_mixed
 
+/-- Two consecutive multiples in the closed middle band, in offset
+coordinates. In a regular window both inequalities are strict. -/
+def Mixed (X N a : Int) : Prop :=
+  ∃ i : Int, N ≤ i*a-X ∧ (i+1)*a-X ≤ 2*N
+
+private def turn (X N a : Int) := ((X+N)/a)*a-X
+
+private theorem regular_turn (X N a : Int) (pa : 0 < a) (an : a ≤ N)
+    (pure : ¬ Mixed X N a) :
+    0 < turn X N a ∧ turn X N a < N ∧ N < turn X N a+a ∧
+    turn X N a+a < 2*N ∧ 2*N < turn X N a+2*a ∧ turn X N a+2*a < 3*N := by
+  let i := (X+N)/a
+  have h := Int.emod_add_mul_ediv (X+N) a
+  rw [Int.mul_comm a] at h
+  have := Int.emod_nonneg (X+N) (by omega : a ≠ 0)
+  have := Int.emod_lt_of_pos (X+N) pa
+  have p : ¬ (N ≤ i*a-X ∧ (i+1)*a-X ≤ 2*N) := fun t => pure ⟨i,t⟩
+  have q : ¬ (N ≤ (i+1)*a-X ∧ (i+1+1)*a-X ≤ 2*N) := fun t => pure ⟨i+1,t⟩
+  simp only [Int.add_mul,Int.one_mul] at p q
+  unfold turn
+  unfold i at p q
+  omega
+
+/-- In a deficient integer-window cover at least two labels have
+consecutive multiples in the middle band, including possible cut marks. -/
+theorem two_mixed (X N : Int) (A M : List Int)
+    (nd : A.Nodup) (inc : M.Pairwise (· < ·))
+    (good : ∀ a ∈ A, 0 < a ∧ a ≤ N) (covering : Covers X N A M)
+    (small : A.length ≤ 16) (deficit : M.length < A.length) :
+    ∃ a ∈ A, ∃ b ∈ A, a ≠ b ∧ Mixed X N a ∧ Mixed X N b := by
+  apply Classical.byContradiction
+  intro no
+  have nonempty : A ≠ [] := by intro h; simp [h] at deficit
+  have choose : ∃ a ∈ A, ∀ b ∈ A.erase a, ¬ Mixed X N b := by
+    by_cases h : ∃ a ∈ A, Mixed X N a
+    · obtain ⟨a,ha,t⟩ := h
+      refine ⟨a,ha,?_⟩
+      intro b hb mixed
+      have ne : a ≠ b := by intro e; subst b; exact nd.not_mem_erase hb
+      have mem := (List.mem_erase_of_ne (Ne.symm ne)).mp hb
+      exact no ⟨a,ha,b,mem,ne,t,mixed⟩
+    · obtain ⟨a,ha⟩ := List.exists_mem_of_ne_nil _ nonempty
+      refine ⟨a,ha,?_⟩
+      intro b hb mixed
+      have ne : b ≠ a := by intro e; subst b; exact nd.not_mem_erase hb
+      exact h ⟨b,(List.mem_erase_of_ne ne).mp hb,mixed⟩
+  obtain ⟨a,ha,pure⟩ := choose
+  let B := A.erase a
+  let P := B.map fun b => (turn X N b,b)
+  have sub (b) (hb : b ∈ B) : b ∈ A := by
+    have ne : b ≠ a := by intro e; subst b; exact nd.not_mem_erase hb
+    exact (List.mem_erase_of_ne ne).mp hb
+  have sz : P.length = A.length-1 := by unfold P; rw [List.length_map]; exact List.length_erase_of_mem ha
+  have map : P.map Prod.snd = B := by simp [P,Function.comp_def]
+  have steps (p : Cell) (hp : p ∈ P) : 0 < p.2 ∧ p.2 ≤ N := by
+    obtain ⟨b,hb,rfl⟩ := List.mem_map.mp hp
+    exact good b (sub b hb)
+  have hit (p : Cell) (hp : p ∈ P) (j : Int) (l : 0 < p.1+j*p.2)
+      (r : p.1+j*p.2 < 3*N) : p.1+j*p.2 ∈ M := by
+    obtain ⟨b,hb,rfl⟩ := List.mem_map.mp hp
+    have e : ((X+N)/b+j)*b-X = turn X N b+j*b := by
+      rw [Int.add_mul]; unfold turn; omega
+    change turn X N b+j*b ∈ M
+    change 0 < turn X N b+j*b at l
+    change turn X N b+j*b < 3*N at r
+    rw [← e]
+    exact covering b (sub b hb) _ (by omega) (by omega)
+  have tr : Through N P M := by
+    intro p hp
+    have info : 0 < p.1 ∧ p.1 < N ∧ N < p.1+p.2 ∧ p.1+p.2 < 2*N ∧
+        2*N < p.1+2*p.2 ∧ p.1+2*p.2 < 3*N := by
+      obtain ⟨b,hb,rfl⟩ := List.mem_map.mp hp
+      obtain ⟨pb,bn⟩ := good b (sub b hb)
+      exact regular_turn X N b pb bn (pure b hb)
+    have := steps p hp
+    refine ⟨by omega,by omega,by omega,by omega,?_,?_,hit p hp 2 (by omega) (by omega)⟩
+    · simpa using hit p hp 0 (by simp; omega) (by simp; omega)
+    · simpa using hit p hp 1 (by simp; omega) (by simp; omega)
+  have z := one_mixed X N a P M inc (by rw [map]; exact nd.erase a) tr steps (by
+    intro p hp
+    have := steps p hp
+    have := tr p hp
+    constructor
+    · intro h
+      rw [show p.1-p.2 = p.1+(-1)*p.2 by omega]
+      exact hit p hp _ (by omega) (by omega)
+    · intro h; exact hit p hp 3 (by omega) h)
+    (by omega) (good a ha).1 (good a ha).2 (by rw [map]; exact nd.not_mem_erase) (covering a ha)
+  omega
+
+#print axioms two_mixed
+
 end Erdos650PureThree.Profile
