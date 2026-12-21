@@ -232,6 +232,13 @@ private theorem cross (E : List Cell) (L R S T : List Int) (ln : L.Nodup) (sn : 
   intro x hx
   rw [swap S L,swap T L]
   exact mono _ _ _ (fun y _ => transport E L R S T sn inside allT x hx y)
+private theorem perm_sum {l r : List Nat} (p : l.Perm r) : l.sum = r.sum := by
+  induction p with
+  | nil => rfl
+  | cons _ _ ih => simp [ih]
+  | swap => simp only [List.sum_cons]; omega
+  | trans _ _ h k => exact h.trans k
+
 
 private theorem row_cap (E : List Cell) (L : List Int) (ln : L.Nodup)
     (allL : ∀ p ∈ E, p.1 ∈ L) (t : Int) (B : List Int)
@@ -247,7 +254,7 @@ private theorem row_cap (E : List Cell) (L : List Int) (ln : L.Nodup)
       simp [p]
       exact fun hx => sub x hx
     unfold tot
-    rw [(perm.map f).sum_eq]
+    rw [perm_sum (perm.map f)]
     have h : tot L (fun x => if p x then f x else 0) = tot (L.filter p) f := by
       rw [restrict L p _ (by intro x _ e; simp [e])]
       apply congrArg List.sum
@@ -267,7 +274,8 @@ private theorem row_cap (E : List Cell) (L : List Int) (ln : L.Nodup)
     (E.filter fun p => p.1 == x) (by intro a b e; simp at e; omega)
     (by intro y hy; simp [k] at hy; simp [hy.2.2.1])
   rw [← card] at h
-  simpa [k,W,f] using h
+  simp only [k,decide_eq_true_eq] at h
+  exact h
 
 private theorem budget_grid (E : List Cell) (L R T : List Int)
     (tn : T.Nodup) (en : E.Nodup)
@@ -281,7 +289,7 @@ private theorem budget_grid (E : List Cell) (L R T : List Int)
   rw [List.map_map]
   change tot T (fun t => (A L R t).length - 1) + _ ≤ _
   rw [← add]
-  apply Nat.le_trans (b := tot T (fun t => (A L R t).length))
+  refine Nat.le_trans (show _ ≤ tot T (fun t => (A L R t).length) from ?_) ?_
   · apply mono
     intro t _
     let F := E.filter fun p => step p == t
@@ -333,13 +341,12 @@ private theorem sum_count (E : List Cell) (L S : List Int) (en : E.Nodup)
     rintro ⟨x,y⟩
     simp [U,F]
     constructor
-    · rintro ⟨⟨_,he⟩,e⟩
+    · rintro ⟨z,⟨_,he⟩,rfl,e⟩
       subst y
       exact ⟨he,by omega⟩
     · rintro ⟨he,e⟩
       have a := allL (x,y) he
-      rw [show s-x = y by omega]
-      exact ⟨⟨a,he⟩,rfl⟩
+      exact ⟨x,⟨a,by rwa [show s-x = y by omega]⟩,rfl,by omega⟩
   have := h.length_eq
   rwa [List.length_map] at this
 
@@ -371,7 +378,7 @@ theorem grid_with_steps (E : List Cell) (L R S T : List Int)
   have sz := sum_count E L S en ln sn allL mid
   refine seven g (T.map fun t => (t,A L R t)) (S.map fun s => (U E L s).length)
     L.length R.length (by rwa [sz]) ?_ (by rw [sz]; exact budget_grid E L R T tn en inside inj allT)
-    (List.length_map) (cross E L R S T ln sn inside allT)
+    (List.length_map _) (cross E L R S T ln sn inside allT)
   intro b hb
   obtain ⟨t,_,rfl⟩ := List.mem_map.mp hb
   refine ⟨List.Pairwise.filter _ inc,?_⟩
