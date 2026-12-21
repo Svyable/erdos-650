@@ -830,7 +830,7 @@ theorem extra_obstruction (X N a : Int) (P : List Cell) (M : List Int)
     (hits : ∀ i : Int, 0 < i*a-X → i*a-X < 3*N → i*a-X ∈ M)
     (deficit : M.length < P.length + 1) :
     P.length = 15 ∧ ∃ b ∈ M, ∃ c ∈ M, N < b ∧ c < 2*N ∧
-      a ≤ c-b ∧ N < c-b+2*a ∧ (∃ i j : Int, i*a-X = b ∧ j*a-X = c) ∧
+      a ≤ c-b ∧ N < c-b+2*a ∧ b-a < N ∧ 2*N < c+a ∧ (∃ i j : Int, i*a-X = b ∧ j*a-X = c) ∧
       ∀ lo hi : Int, (∀ p ∈ P, lo ≤ p.2 ∧ p.2 ≤ hi) → c-b ≤ hi-lo := by
   have pos : 0 < N := by omega
   have noCut (z : Int) (cut : z = N ∨ z = 2*N) : z ∉ M := by
@@ -905,7 +905,12 @@ theorem extra_obstruction (X N a : Int) (P : List Cell) (M : List Int)
   have live := List.length_pos_of_mem hb
   have t := (inventory N P M pos inc labels tr (by omega)).2 small (by omega) (by omega)
   obtain ⟨q,_⟩ := t 0 N (by intro p hp; have := steps p hp; omega)
-  exact ⟨q,b,hb,c,hc,bi.1,uc,gap,by omega,⟨i,j,rfl,rfl⟩,
+  have ha : b-a ∈ M := by
+    have e : (i-1)*a-X = b-a := by unfold b; rw [Int.sub_mul,Int.one_mul]; omega
+    rw [← e]
+    exact hits _ (by omega) (by omega)
+  have strict : b-a ≠ N := fun e => noCut (b-a) (.inl e) ha
+  exact ⟨q,b,hb,c,hc,bi.1,uc,gap,by omega,by omega,cj.2,⟨i,j,rfl,rfl⟩,
     fun lo hi h => (t lo hi h).2 b hb c hc bi.1 uc⟩
 
 /-- One unrestricted label above a family whose chosen triples have
@@ -917,7 +922,7 @@ theorem one_extra (X N a : Int) (P : List Cell) (M : List Int)
     (hits : ∀ i : Int, 0 < i*a-X → i*a-X < 3*N → i*a-X ∈ M) :
     P.length + 1 ≤ M.length := by
   by_cases h : M.length < P.length+1
-  · obtain ⟨_,b,_,c,_,_,_,gap,span,_,cap⟩ := extra_obstruction X N a P M inc labels tr
+  · obtain ⟨_,b,_,c,_,_,_,gap,span,_,_,_,cap⟩ := extra_obstruction X N a P M inc labels tr
       (by intro p hp; have := steps p hp; omega) small pa an fresh hits h
     have := cap ((2*N+2)/3) N (by intro p hp; have := steps p hp; omega)
     omega
@@ -1070,9 +1075,10 @@ theorem six_hit_trap (X N a : Int) (P : List Cell) (M : List Int)
     (deficit : M.length < P.length + 1) :
     P.length = 15 ∧ 3*N ≤ 7*a ∧ 2*a < N ∧ 2*a ∈ P.map Prod.snd ∧
     (∃ p ∈ P, N < 2*p.2 ∧ p.2+a ≤ N) ∧
-    ∃ i : Int, 0 < (i-2)*a-X ∧ (i+3)*a-X < 3*N ∧
+    ∃ i : Int, N < i*a-X ∧ (i+1)*a-X < 2*N ∧ (i-1)*a-X < N ∧ 2*N < (i+2)*a-X ∧
+      0 < (i-2)*a-X ∧ (i+3)*a-X < 3*N ∧
       (i-3)*a-X ≤ 0 ∧ 3*N ≤ (i+4)*a-X := by
-  obtain ⟨size,b,hb,c,hc,lb,uc,gap,span,indices,cap⟩ :=
+  obtain ⟨size,b,hb,c,hc,lb,uc,gap,span,pre,post,indices,cap⟩ :=
     extra_obstruction X N a P M inc labels tr steps small pa an fresh hits deficit
   have half (p) (hp : p ∈ P) : N < 2*p.2 := by have := tr p hp; omega
   have width := cap (N/2+1) N (by intro p hp; have := half p hp; have := steps p hp; omega)
