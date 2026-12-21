@@ -11,7 +11,7 @@ private theorem gap_data {X U d f k : Nat} {labels : List Nat}
     k + (k - 1) ≤ (windowUnion X U labels).length ∧
     ∃ t, X < d*t ∧ (∀ i, i < k → d*(t+i) < U) ∧
       ∀ L : List Nat, L.Nodup →
-        (∀ z ∈ L, z ∈ windowUnion X U labels ∧ ¬ d ∣ z ∧ ¬ f ∣ z) →
+        (∀ z ∈ L, z ∈ windowUnion X U labels ∧ ¬ d ∣ z ∧ (¬ f ∣ z ∨ ∃ u, d ∣ u ∧ u+f < z ∧ z < u+d)) →
         k + (k-1) + L.length ≤ (windowUnion X U labels).length := by
   let marks := windowUnion X U labels
   change k ≤ (hitRow marks d).length at hk
@@ -113,7 +113,17 @@ private theorem gap_data {X U d f k : Nat} {labels : List Nat}
   have dis : List.Disjoint L ((List.range (k-1)).map b) := by
     intro z hz he
     obtain ⟨i, _, rfl⟩ := List.mem_map.mp he
-    exact (good _ hz).2.2 ⟨a i / f + 1, rfl⟩
+    rcases (good _ hz).2.2 with no | ⟨u,du,ul,ur⟩
+    · exact no ⟨a i / f + 1, rfl⟩
+    have ai : d ∣ a i := ⟨_,rfl⟩
+    have bound : b i ≤ a i + f := by
+      have := Nat.div_add_mod (a i) f
+      unfold b
+      rw [Nat.mul_add,Nat.mul_one]
+      omega
+    have sep := Nat.le_of_dvd (show 0 < a i-u by omega) (Nat.dvd_sub ai du)
+    have := (hgap i).1
+    omega
   have allnod := List.nodup_append.mpr ⟨nod,hbNodup,
     fun _ hx _ hy eq => dis hx (eq.symm ▸ hy)⟩
   have sub : L ++ (List.range (k-1)).map b ⊆ marks.filter (fun v => !divisibleBy d v) := by
@@ -207,8 +217,152 @@ theorem two_smaller_force_extra {X U d f g k : Nat} {labels : List Nat}
     have low := Nat.mul_le_mul_left d (show t ≤ t+2*i by omega)
     have top := Nat.lt_trans (sep i (i+1) (by omega)) (hi (2*(i+1)) (by omega))
     obtain ⟨hl,_,hdvd,hn,hg'⟩ := spec i
-    exact ⟨mem_windowUnion.mpr ⟨by omega,top,f,hf,hdvd⟩,hn,hg'⟩
+    exact ⟨mem_windowUnion.mpr ⟨by omega,top,f,hf,hdvd⟩,hn,Or.inl hg'⟩
   simpa only [L, List.length_map, List.length_range] using pack L nod good
+
+-- A later g-multiple in the same gap is also available for packing.
+private def Bonus (d f g z : Nat) : Prop :=
+  ¬ d ∣ z ∧ ((f ∣ z ∧ ¬ g ∣ z) ∨
+    (g ∣ z ∧ ∃ u, d ∣ u ∧ u+g < z ∧ z < u+d))
+
+private theorem between_marks {d u z : Nat} (hu : d ∣ u)
+    (l : u < z) (r : z < u+d) : ¬ d ∣ z := by
+  intro h
+  have := Nat.le_of_dvd (show 0 < z-u by omega) (Nat.dvd_sub h hu)
+  omega
+
+private theorem one_bonus {d f g t : Nat} (p : 0 < f) (h : f < g) (j : g < d) :
+    ∃ z, d*t < z ∧ z < d*t+2*d ∧ Bonus d f g z := by
+  obtain ⟨z,l,r,a,b,c⟩ := extra (t := t) p h j
+  exact ⟨z,l,r,b,Or.inl ⟨a,c⟩⟩
+
+set_option maxHeartbeats 1500000 in
+private theorem three_gaps {d f g t : Nat} (p : 0 < f) (h : f < g) (j : g < d) :
+    ∃ x y, d*t < x ∧ x < y ∧ y < d*t+3*d ∧ Bonus d f g x ∧ Bonus d f g y := by
+  by_contra bad
+  let a := d*t
+  have da : d ∣ a := Nat.dvd_mul_right d t
+  have dm := Nat.dvd_add da (Nat.dvd_refl d)
+  have dr : d ∣ a+2*d := Nat.dvd_add da (Nat.dvd_mul_left d 2)
+  have left (z : Nat) (l : a < z) (r : z < a+d) (u : f ∣ z) : g ∣ z := by
+    by_contra v
+    obtain ⟨y,yl,yr,yb⟩ := one_bonus (t := t+1) p h j
+    rw [Nat.mul_add,Nat.mul_one] at yl yr
+    exact bad ⟨z,y,l,by unfold a at *; omega,by omega,
+      ⟨between_marks da l r,Or.inl ⟨u,v⟩⟩,yb⟩
+  have right (z : Nat) (l : a+2*d < z) (r : z < a+3*d) (u : f ∣ z) : g ∣ z := by
+    by_contra v
+    obtain ⟨x,xl,xr,xb⟩ := one_bonus (t := t) p h j
+    exact bad ⟨x,z,xl,lt_trans xr l,r,xb,
+      between_marks dr l (by omega),Or.inl ⟨u,v⟩⟩
+  let b := f*(a/f+1)
+  let c := f*((a+3*d-1)/f)
+  have fb : f ∣ b := ⟨_,rfl⟩
+  have fc : f ∣ c := ⟨_,rfl⟩
+  have bl : a < b ∧ b ≤ a+f := by
+    have := Nat.div_add_mod a f
+    have := Nat.mod_lt a p
+    unfold b
+    rw [Nat.mul_add,Nat.mul_one]
+    omega
+  have cr : c < a+3*d ∧ a+3*d ≤ c+f := by
+    have := Nat.div_add_mod (a+3*d-1) f
+    have := Nat.mod_lt (a+3*d-1) p
+    unfold c
+    omega
+  have gb := left b bl.1 (by omega) fb
+  have gc := right c (by omega) cr.1 fc
+  have bf := Nat.dvd_add fb (Nat.dvd_refl f)
+  have cf := Nat.dvd_sub fc (Nat.dvd_refl f)
+  have nb : ¬ g ∣ b+f := between_marks gb (by omega) (by omega)
+  have nc : ¬ g ∣ c-f := by
+    intro u
+    exact between_marks u (show c-f < c by omega) (by omega) gc
+  have l : a+d ≤ b+f := by
+    by_contra e
+    exact nb (left _ (by omega) (by omega) bf)
+  have r : c-f ≤ a+2*d := by
+    by_contra e
+    exact nc (right _ (by omega) (by omega) cf)
+  have bg := Nat.dvd_add gb (Nat.dvd_refl g)
+  have cg := Nat.dvd_sub gc (Nat.dvd_refl g)
+  have eq : b+g = c-g := by
+    by_contra ne
+    have sep := Nat.le_of_dvd (show 0 < c-g-b by omega) (Nat.dvd_sub cg gb)
+    have sep' := Nat.le_of_dvd (show 0 < c-g-(b+g) by omega) (Nat.dvd_sub cg bg)
+    have bonus : Bonus d f g (c-g) :=
+      ⟨between_marks dm (by omega) (by omega),Or.inr ⟨cg,a+d,dm,by omega,by omega⟩⟩
+    obtain ⟨z,zl,zr,zf,zd,zg⟩ := extra (t := t) p h j
+    have bz : Bonus d f g z := ⟨zd,Or.inl ⟨zf,zg⟩⟩
+    have neq : z ≠ c-g := fun e => zg (e.symm ▸ cg)
+    change a < z at zl
+    change z < a+2*d at zr
+    rcases Nat.lt_or_gt_of_ne neq with e | e
+    · exact bad ⟨z,c-g,zl,e,by change c-g < a+3*d; omega,bz,bonus⟩
+    · exact bad ⟨c-g,z,by change a < c-g; omega,e,by change z < a+3*d; omega,bonus,bz⟩
+  have mid := Nat.le_of_dvd (show 0 < c-f-(b+f) by omega) (Nat.dvd_sub cf bf)
+  exact bad ⟨b+f,c-f,by change a < b+f; omega,by omega,
+    by change c-f < a+3*d; omega,
+    ⟨between_marks dm (by omega) (by omega),Or.inl ⟨bf,nb⟩⟩,
+    ⟨between_marks dm (by omega) (by omega),Or.inl ⟨cf,nc⟩⟩⟩
+
+private theorem pack_blocks {d f g : Nat} (p : 0 < f) (h : f < g) (j : g < d)
+    (n t : Nat) : ∃ L : List Nat, L.Nodup ∧ L.length = (2*n)/3 ∧
+      ∀ z ∈ L, d*t < z ∧ z < d*(t+n) ∧ Bonus d f g z := by
+  match n with
+  | 0 => exact ⟨[],by simp⟩
+  | 1 => exact ⟨[],by simp⟩
+  | 2 =>
+    obtain ⟨z,l,r,b⟩ := one_bonus (t := t) p h j
+    refine ⟨[z],by simp,by decide,?_⟩
+    intro w hw
+    obtain rfl := List.mem_singleton.mp hw
+    exact ⟨l,by rw [Nat.mul_add,Nat.mul_comm d 2]; exact r,b⟩
+  | m+3 =>
+    obtain ⟨x,y,l,e,r,bx,by'⟩ := three_gaps (t := t) p h j
+    obtain ⟨L,nod,len,good⟩ := pack_blocks p h j m (t+3)
+    have cut : d*(t+3) = d*t+3*d := by rw [Nat.mul_add,Nat.mul_comm d 3]
+    have top : d*(t+3+m) = d*(t+(m+3)) := by congr 1; omega
+    have bound (z : Nat) (hz : z ∈ L) : y < z := by
+      have := (good z hz).1
+      omega
+    have nx : x ∉ L := fun u => Nat.lt_asymm e (bound x u)
+    have ny : y ∉ L := fun u => Nat.lt_irrefl y (bound y u)
+    have le := Nat.mul_le_mul_left d (show t+3 ≤ t+(m+3) by omega)
+    refine ⟨x::y::L,by simp [ne_of_lt e,nx,ny,nod],by simp only [List.length_cons]; omega,?_⟩
+    intro z hz
+    rcases List.mem_cons.mp hz with rfl | hz
+    · exact ⟨l,by omega,bx⟩
+    rcases List.mem_cons.mp hz with rfl | hz
+    · exact ⟨by omega,by omega,by'⟩
+    obtain ⟨a,b,c⟩ := good z hz
+    exact ⟨by omega,by omega,c⟩
+
+/-- Sharp at every k ≥ 1. Steps 2,3,4 from 4 through 4k have
+    2k-1 even marks and floor(2(k-1)/3) odd multiples of three. -/
+theorem sharp_three_row_packing {X U d f g k : Nat} {labels : List Nat}
+    (hf : f ∈ labels) (hg : g ∈ labels) (hp : 0 < f)
+    (hfg : f < g) (hgd : g < d)
+    (hk : k ≤ (hitRow (windowUnion X U labels) d).length) :
+    k + (k-1) + (2*(k-1))/3 ≤ (windowUnion X U labels).length := by
+  by_cases zero : k = 0
+  · simp [zero]
+  obtain ⟨t,lo,hi,pack⟩ := (gap_data hg (by omega) hgd hk).2
+  obtain ⟨L,nod,len,good⟩ := pack_blocks hp hfg hgd (k-1) t
+  rw [← len]
+  apply pack L nod
+  intro z hz
+  obtain ⟨l,r,nd,b⟩ := good z hz
+  have left := lt_trans lo l
+  have right := lt_trans r (hi (k-1) (by omega))
+  rcases b with ⟨u,v⟩ | ⟨u,v⟩
+  · exact ⟨mem_windowUnion.mpr ⟨left,right,f,hf,u⟩,nd,Or.inl v⟩
+  · exact ⟨mem_windowUnion.mpr ⟨left,right,g,hg,u⟩,nd,Or.inr v⟩
+
+example : (windowUnion 3 29 [2,3,4]).length = 17 ∧
+    (hitRow (windowUnion 3 29 [2,3,4]) 4).length = 7 := by decide
+
+#print axioms sharp_three_row_packing
 
 /-- Cap-free minimum-step conclusion for the actual strict real window. -/
 theorem real_nine_hit_le_every_positive_step {x : ℝ} {N d : Nat}
