@@ -355,7 +355,7 @@ theorem tight_counts (g : Model w S) (D : List Block) (B : List Nat)
   rw [q] at box
   change a*(a-1) + (b*(b-1) + twiceCollisions bs) ≤ _ at crossing
   simp only [twiceCollisions,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil] at ha hb
-  simp only [List.sum_cons,List.sum_nil,List.length_cons,List.length_nil] at ha hb q length box
+  simp only [List.sum_cons,List.length_cons,List.length_nil] at ha hb q length box
   have casesM : S.length = 3 ∨ S.length = 4 ∨ S.length = 5 := by omega
   rcases casesM with h|h|h <;> rw [h] at box <;> omega
 
