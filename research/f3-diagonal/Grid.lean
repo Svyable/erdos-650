@@ -731,5 +731,90 @@ theorem tight_span (E : List Cell) (L R S : List Int)
 #print axioms tight_span
 
 
+/-- One triple traversing the open bands per step suffices. Other hits,
+including extra outer hits of long rows, are unrestricted. -/
+def Through (N : Int) (P : List Cell) (M : List Int) : Prop :=
+  ∀ p ∈ P, p.1 < N ∧ N < p.1+p.2 ∧ p.1+p.2 < 2*N ∧ 2*N < p.1+2*p.2 ∧
+    p.1 ∈ M ∧ p.1+p.2 ∈ M ∧ p.1+2*p.2 ∈ M
+
+private theorem inventory (N : Int) (P : List Cell) (M : List Int)
+    (pos : 0 < N) (inc : M.Pairwise (· < ·))
+    (labels : (P.map Prod.snd).Nodup)
+    (tr : Through N P M) (small : P.length ≤ 16) :
+    P.length ≤ M.length ∧
+    (P.length ≤ 15 → 0 < P.length → M.length ≤ P.length →
+      ∀ lo hi : Int, (∀ p ∈ P, lo ≤ p.2 ∧ p.2 ≤ hi) →
+      P.length = 15 ∧ ∀ b ∈ M, ∀ c ∈ M, N < b → c < 2*N → c-b ≤ hi-lo) := by
+  let f := fun p : Cell => (p.1,p.1+2*p.2)
+  let L := M.filter fun x => decide (x < N)
+  let B := M.filter fun x => decide (N < x ∧ x < 2*N)
+  let R := M.filter fun x => decide (2*N < x)
+  let S := B.map fun x => 2*x
+  have en : (P.map f).Nodup := by
+    apply List.pairwise_map.mpr
+    apply (List.pairwise_map.mp labels).imp
+    intro p q ne e
+    simp only [f,Prod.mk.injEq] at e
+    exact ne (by omega)
+  have sn : S.Nodup := by
+    have bi : B.Pairwise (· < ·) := List.Pairwise.filter _ inc
+    apply List.pairwise_map.mpr
+    exact bi.imp (by intro a b h e; omega)
+
+  have inside : ∀ x ∈ P.map f, x.1 ∈ L ∧ x.2 ∈ R := by
+    intro x hx
+    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp hx
+    obtain ⟨a,_,_,b,m,_,r⟩ := tr p hp
+    simp [L,R,f,m,r,a,b]
+  have mid : ∀ x ∈ P.map f, x.1+x.2 ∈ S := by
+    intro x hx
+    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp hx
+    obtain ⟨_,a,b,_,_,m,_⟩ := tr p hp
+    refine List.mem_map.mpr ⟨p.1+p.2,?_,?_⟩
+    · exact List.mem_filter.mpr ⟨m,decide_eq_true (And.intro a b)⟩
+    · simp only [f]; omega
+  have inj : ∀ x ∈ P.map f, ∀ y ∈ P.map f, step x = step y → x = y := by
+    intro x hx y hy eq
+    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp hx
+    obtain ⟨q,hq,rfl⟩ := List.mem_map.mp hy
+    simp only [step,f] at eq
+    rw [by_step P labels p q hp hq (by omega)]
+  have band : L.length + S.length + R.length ≤ M.length := by
+    unfold S
+    rw [List.length_map]
+    exact bands N M pos
+  constructor
+  · have z := grid (P.map f) L R S en (List.Pairwise.filter _ inc) sn inside mid inj
+      (by rw [List.length_map]; exact small)
+    rw [List.length_map] at z
+    omega
+  intro size nonempty tight lo hi range
+  obtain ⟨q,w⟩ := tight_span (P.map f) L R S en (List.Pairwise.filter _ inc) sn inside mid inj
+    (by rw [List.length_map]; omega) (by rw [List.length_map]; omega)
+    (by rw [List.length_map]; omega) (2*lo) (2*hi) (by
+      intro x hx
+      obtain ⟨p,hp,rfl⟩ := List.mem_map.mp hx
+      have := range p hp
+      simp only [step,f]; omega)
+  rw [List.length_map] at q
+  refine ⟨q,?_⟩
+  intro b hb c hc lb uc
+  by_cases h : b ≤ c
+  · have := w (2*b) (List.mem_map.mpr ⟨b,List.mem_filter.mpr ⟨hb,decide_eq_true (by omega)⟩,rfl⟩)
+      (2*c) (List.mem_map.mpr ⟨c,List.mem_filter.mpr ⟨hc,decide_eq_true (by omega)⟩,rfl⟩)
+    omega
+  · have ne : P ≠ [] := by intro e; simp [e] at nonempty
+    obtain ⟨p,hp⟩ := List.exists_mem_of_ne_nil _ ne
+    have := range p hp
+    omega
+
+theorem through_bound (N : Int) (P : List Cell) (M : List Int)
+    (pos : 0 < N) (inc : M.Pairwise (· < ·))
+    (labels : (P.map Prod.snd).Nodup)
+    (tr : Through N P M) (small : P.length ≤ 16) :
+    P.length ≤ M.length := (inventory N P M pos inc labels tr small).1
+
+#print axioms through_bound
+
 
 end Erdos650PureThree.Profile
