@@ -850,7 +850,7 @@ theorem extra_obstruction (X N a : Int) (P : List Cell) (M : List Int)
   let b := i*a-X
   let c := j*a-X
   have div (z : Int) : (z/a)*a ≤ z ∧ z < (z/a)*a+a := by
-    have h := Int.emod_add_ediv z a
+    have h := Int.emod_add_mul_ediv z a
     rw [Int.mul_comm a] at h
     have := Int.emod_nonneg z (by omega : a ≠ 0)
     have := Int.emod_lt_of_pos z pa
@@ -921,5 +921,137 @@ theorem one_extra (X N a : Int) (P : List Cell) (M : List Int)
 
 #print axioms extra_obstruction
 #print axioms one_extra
+
+/-- The least strictly positive offset of a multiple after X. -/
+def firstHit (X a : Int) : Int := a - X % a
+
+/-- The entire open integer-offset menu is covered by M. -/
+def Covers (X N : Int) (A M : List Int) : Prop :=
+  ∀ a ∈ A, ∀ i : Int, 0 < i*a-X → i*a-X < 3*N → i*a-X ∈ M
+
+private theorem offset_hits {X N a : Int} {M : List Int}
+    (hits : ∀ i : Int, 0 < i*a-X → i*a-X < 3*N → i*a-X ∈ M)
+    (pa : 0 < a) (j : Int) (pj : 0 ≤ j) (upper : firstHit X a+j*a < 3*N) :
+    firstHit X a+j*a ∈ M := by
+  have div := Int.emod_add_mul_ediv X a
+  rw [Int.mul_comm a] at div
+  have e : (X/a+1+j)*a-X = firstHit X a+j*a := by
+    rw [Int.add_mul,Int.add_mul,Int.one_mul]
+    unfold firstHit
+    omega
+  have p : 0 < firstHit X a := by
+    have := Int.emod_lt_of_pos X pa
+    unfold firstHit; omega
+  have := Int.mul_nonneg pj (show 0 ≤ a by omega)
+  rw [← e]
+  exact hits _ (by omega) (by omega)
+
+private theorem core_data (X N : Int) (A M : List Int) (nd : A.Nodup)
+    (good : ∀ a ∈ A, 0 < a ∧ a ≤ N) (covering : Covers X N A M)
+    (short : ∀ a ∈ A, 3*N ≤ firstHit X a+3*a)
+    (reg : ∀ a ∈ A, firstHit X a+2*a < 3*N) :
+    let P := A.map fun a => (firstHit X a,a)
+    (P.map Prod.snd).Nodup ∧ Through N P M ∧
+    (∀ p ∈ P, 0 < p.1 ∧ p.1 ≤ p.2 ∧ p.2 ≤ N ∧
+      p.1+2*p.2 < 3*N ∧ 3*N ≤ p.1+3*p.2) ∧
+    (∀ p ∈ P, p.1 ∈ M ∧ p.1+p.2 ∈ M ∧ p.1+2*p.2 ∈ M) := by
+  let P := A.map fun a => (firstHit X a,a)
+  have ex (p : Cell) (hp : p ∈ P) : 0 < p.1 ∧ p.1 ≤ p.2 ∧ p.2 ≤ N ∧
+      p.1+2*p.2 < 3*N ∧ 3*N ≤ p.1+3*p.2 := by
+    obtain ⟨a,ha,rfl⟩ := List.mem_map.mp hp
+    obtain ⟨pa,an⟩ := good a ha
+    have := short a ha
+    have := reg a ha
+    have := Int.emod_nonneg X (by omega : a ≠ 0)
+    have := Int.emod_lt_of_pos X pa
+    simp only [firstHit] at *
+    omega
+  have marks (p : Cell) (hp : p ∈ P) :
+      p.1 ∈ M ∧ p.1+p.2 ∈ M ∧ p.1+2*p.2 ∈ M := by
+    obtain ⟨a,ha,rfl⟩ := List.mem_map.mp hp
+    have hit := offset_hits (covering a ha) (good a ha).1
+    have := reg a ha
+    have := good a ha
+    refine ⟨?_,?_,hit 2 (by omega) (reg a ha)⟩
+    · simpa using hit 0 (by omega) (by simp; omega)
+    · simpa using hit 1 (by omega) (by simp; omega)
+  refine ⟨?_,?_,ex,marks⟩
+  · simpa [List.map_map,Function.comp_def] using nd
+  · intro p hp
+    have := ex p hp
+    exact ⟨by omega,by omega,by omega,by omega,marks p hp⟩
+
+/-- A deficient cover through sixteen must have two distinct labels with
+four hits. The two-hit boundary label is allowed alongside a long label. -/
+theorem two_long (X N : Int) (A M : List Int) (pos : 0 < N)
+    (nd : A.Nodup) (inc : M.Pairwise (· < ·))
+    (good : ∀ a ∈ A, 0 < a ∧ a ≤ N) (covering : Covers X N A M)
+    (small : A.length ≤ 16) (deficit : M.length < A.length) :
+    ∃ a ∈ A, ∃ b ∈ A, a ≠ b ∧ firstHit X a+3*a < 3*N ∧ firstHit X b+3*b < 3*N := by
+  apply Classical.byContradiction
+  intro no
+  have nonempty : A ≠ [] := by intro h; simp [h] at deficit
+  have choose : ∃ a ∈ A, ∀ b ∈ A.erase a, 3*N ≤ firstHit X b+3*b := by
+    by_cases h : ∃ a ∈ A, firstHit X a+3*a < 3*N
+    · obtain ⟨a,ha,t⟩ := h
+      refine ⟨a,ha,?_⟩
+      intro b hb
+      have ne : a ≠ b := by intro e; subst b; exact nd.not_mem_erase hb
+      have mem := (List.mem_erase_of_ne (Ne.symm ne)).mp hb
+      exact Int.le_of_not_gt (fun u => no ⟨a,ha,b,mem,ne,t,u⟩)
+    · obtain ⟨a,ha⟩ := List.exists_mem_of_ne_nil _ nonempty
+      refine ⟨a,ha,?_⟩
+      intro b hb
+      have ne : b ≠ a := by intro e; subst b; exact nd.not_mem_erase hb
+      exact Int.le_of_not_gt (fun u => h ⟨b,(List.mem_erase_of_ne ne).mp hb,u⟩)
+  obtain ⟨a,ha,short⟩ := choose
+  let B := A.erase a
+  have sub (b) (hb : b ∈ B) : b ∈ A := by
+    have ne : b ≠ a := by intro e; subst b; exact nd.not_mem_erase hb
+    exact (List.mem_erase_of_ne ne).mp hb
+  have bn : B.Nodup := nd.erase a
+  have size : B.length = A.length-1 := List.length_erase_of_mem ha
+  have reg (b) (hb : b ∈ B) (ne : b ≠ N ∨ firstHit X N ≠ N) :
+      firstHit X b+2*b < 3*N := by
+    obtain ⟨pb,ub⟩ := good b (sub b hb)
+    have rem := Int.emod_nonneg X (by omega : b ≠ 0)
+    have ub' : firstHit X b ≤ b := by unfold firstHit; omega
+    by_cases e : b = N
+    · subst b; omega
+    · omega
+  by_cases aligned : N ∈ B ∧ firstHit X N = N
+  · let C := B.erase N
+    have s (b) (hb : b ∈ C) : b ∈ B ∧ b ≠ N := by
+      have ne : b ≠ N := by intro e; subst b; exact bn.not_mem_erase hb
+      exact ⟨(List.mem_erase_of_ne ne).mp hb,ne⟩
+    obtain ⟨d,_,ex,m⟩ := core_data X N C M (bn.erase N)
+      (fun b hb => good b (sub b (s b hb).1))
+      (fun b hb => covering b (sub b (s b hb).1))
+      (fun b hb => short b (s b hb).1)
+      (fun b hb => reg b (s b hb).1 (.inl (s b hb).2))
+    have hit := offset_hits (covering N (sub N aligned.1)) pos
+    have first : N ∈ M := by simpa [aligned.2] using hit 0 (by omega) (by simp [aligned.2]; omega)
+    have second : 2*N ∈ M := by
+      have hh := hit 1 (by omega) (by simp [aligned.2]; omega)
+      rwa [show firstHit X N+1*N = 2*N by omega] at hh
+    have cs : C.length = B.length-1 := List.length_erase_of_mem aligned.1
+    have z := aligned_cuts N _ M pos inc d ex m (by rw [List.length_map]; omega) first second
+    rw [List.length_map] at z
+    omega
+  · obtain ⟨d,tr,ex,_⟩ := core_data X N B M bn
+      (fun b hb => good b (sub b hb)) (fun b hb => covering b (sub b hb)) short (by
+        intro b hb
+        apply reg b hb
+        by_cases e : b = N
+        · subst b; exact .inr (fun f => aligned ⟨hb,f⟩)
+        · exact .inl e)
+    have z := one_extra X N a _ M inc d tr (by intro p hp; have := ex p hp; omega)
+      (by rw [List.length_map]; omega) (good a ha).1 (good a ha).2
+      (by simpa [List.map_map,Function.comp_def,B] using (show a ∉ A.erase a from nd.not_mem_erase))
+      (covering a ha)
+    rw [List.length_map] at z
+    omega
+
+#print axioms two_long
 
 end Erdos650PureThree.Profile
