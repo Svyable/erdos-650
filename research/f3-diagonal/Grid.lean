@@ -1384,4 +1384,96 @@ private theorem pinch (N a b : Int) (E : List Cell) (L R S : List Int)
   have := repeated _ _ _ _ i o (by omega)
   omega
 
+set_option maxHeartbeats 1200000 in
+/-- One arbitrary row in addition to through-rows of any length. The
+neighbor premise records actual hits on either side of a chosen triple. -/
+theorem one_mixed (X N a : Int) (P : List Cell) (M : List Int)
+    (inc : M.Pairwise (· < ·)) (labels : (P.map Prod.snd).Nodup)
+    (tr : Through N P M) (steps : ∀ p ∈ P, 0 < p.2 ∧ p.2 ≤ N)
+    (neighbors : ∀ p ∈ P, (0 < p.1-p.2 → p.1-p.2 ∈ M) ∧
+      (p.1+3*p.2 < 3*N → p.1+3*p.2 ∈ M))
+    (small : P.length ≤ 15) (pa : 0 < a) (an : a ≤ N)
+    (fresh : a ∉ P.map Prod.snd)
+    (hits : ∀ i : Int, 0 < i*a-X → i*a-X < 3*N → i*a-X ∈ M) :
+    P.length + 1 ≤ M.length := by
+  by_cases deficit : M.length < P.length+1
+  · exfalso
+    obtain ⟨size,wide,narrow,_,⟨p,hp,large,short⟩,i,lo,hi,bl,br,left,right,_,_⟩ :=
+      six_hit_trap X N a P M inc labels tr steps small pa an fresh hits deficit
+    let b := i*a-X
+    change N < b at lo
+    simp only [Int.add_mul,Int.sub_mul,Int.one_mul] at hi bl br left right
+    have pos : 0 < N := by omega
+    have hit (j : Int) (low : 0 < b+j*a) (high : b+j*a < 3*N) : b+j*a ∈ M := by
+      have e : (i+j)*a-X = b+j*a := by unfold b; rw [Int.add_mul]; omega
+      rw [← e]
+      exact hits _ (by omega) (by omega)
+    let f := fun p : Cell => (p.1,p.1+2*p.2)
+    let L := M.filter fun x => decide (x < N)
+    let B := M.filter fun x => decide (N < x ∧ x < 2*N)
+    let R := M.filter fun x => decide (2*N < x)
+    let S := B.map fun x => 2*x
+    have en : (P.map f).Nodup := by
+      apply List.pairwise_map.mpr
+      apply (List.pairwise_map.mp labels).imp
+      intro p q ne e
+      simp only [f,Prod.mk.injEq] at e
+      exact ne (by omega)
+    have sn : S.Nodup := by
+      have bi : B.Pairwise (· < ·) := List.Pairwise.filter _ inc
+      apply List.pairwise_map.mpr
+      exact bi.imp (by intro a b h e; omega)
+  
+    have inside : ∀ x ∈ P.map f, x.1 ∈ L ∧ x.2 ∈ R := by
+      intro x hx
+      obtain ⟨v,hv,rfl⟩ := List.mem_map.mp hx
+      obtain ⟨a,_,_,b,m,_,r⟩ := tr v hv
+      simp [L,R,f,m,r,a,b]
+    have mid : ∀ x ∈ P.map f, x.1+x.2 ∈ S := by
+      intro x hx
+      obtain ⟨v,hv,rfl⟩ := List.mem_map.mp hx
+      obtain ⟨_,a,b,_,_,m,_⟩ := tr v hv
+      refine List.mem_map.mpr ⟨v.1+v.2,?_,?_⟩
+      · exact List.mem_filter.mpr ⟨m,decide_eq_true (And.intro a b)⟩
+      · simp only [f]; omega
+    have inj : ∀ x ∈ P.map f, ∀ y ∈ P.map f, step x = step y → x = y := by
+      intro x hx y hy eq
+      obtain ⟨v,hv,rfl⟩ := List.mem_map.mp hx
+      obtain ⟨q,hq,rfl⟩ := List.mem_map.mp hy
+      simp only [step,f] at eq
+      rw [by_step P labels v q hv hq (by omega)]
+  
+    have band : L.length + S.length + R.length ≤ M.length := by
+      unfold S
+      rw [List.length_map]
+      exact bands N M pos
+    have bound (z) (hz : z ∈ P.map f) :
+        z.1 < N ∧ 2*N < z.2 ∧ N < step z ∧ step z ≤ 2*N := by
+      obtain ⟨v,hv,rfl⟩ := List.mem_map.mp hz
+      have := tr v hv
+      have := steps v hv
+      simp only [f,step]; omega
+    have tp := tr p hp
+    have np := neighbors p hp
+    have lm (x) (hx : x < N) (h : x ∈ M) : x ∈ L := by simp [L,h,hx]
+    have rm (x) (hx : 2*N < x) (h : x ∈ M) : x ∈ R := by simp [R,h,hx]
+    have sm (x) (hx : N < x ∧ x < 2*N) (h : x ∈ M) : 2*x ∈ S :=
+      List.mem_map.mpr ⟨x,List.mem_filter.mpr ⟨h,decide_eq_true hx⟩,rfl⟩
+    refine pinch N a b (P.map f) L R S en (List.Pairwise.filter _ inc) sn inside mid inj
+      (by rw [List.length_map]; omega) (by rw [List.length_map f]; omega)
+      bound wide narrow (by omega) (by omega)
+      (lm _ (by omega) ?_) (lm _ (by omega) ?_) (rm _ (by omega) ?_) (rm _ (by omega) ?_)
+      (sm _ (by omega) ?_) (sm _ (by omega) ?_) p.1 p.2 large
+      (lm _ (by omega) tp.2.2.2.2.1) (rm _ (by omega) tp.2.2.2.2.2.2)
+      (lm _ (by omega) (np.1 (by omega))) (rm _ (by omega) (np.2 (by omega)))
+    · rw [show b-2*a = b+(-2)*a by omega]; exact hit _ (by omega) (by omega)
+    · rw [show b-a = b+(-1)*a by omega]; exact hit _ (by omega) (by omega)
+    · exact hit _ (by omega) (by omega)
+    · exact hit _ (by omega) (by omega)
+    · exact hits i (by omega) (by omega)
+    · simpa using hit 1 (by omega) (by omega)
+  · omega
+
+#print axioms one_mixed
+
 end Erdos650PureThree.Profile
