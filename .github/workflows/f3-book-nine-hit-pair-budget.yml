@@ -1,0 +1,49 @@
+name: Open 3N nine-hit pair budget
+on:
+  push:
+    paths:
+      - 'research/f3-book-anchor/NineHitPairBudget.lean'
+      - '.github/workflows/f3-book-nine-hit-pair-budget.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install pinned Lean
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          archive="$RUNNER_TEMP/lean.tar.zst"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/leanprover/lean4/releases/download/v4.33.1/lean-4.33.1-linux.tar.zst -o "$archive"
+          printf '%s  %s\n' 890afd185370f85666025b883914ab4f4b339136f8c96167b69cfb62aecaf235 "$archive" | sha256sum --check
+          mkdir "$RUNNER_TEMP/lean"
+          tar --zstd -xf "$archive" -C "$RUNNER_TEMP/lean" --strip-components=1
+          echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
+      - name: Check, replay and audit the exact declarations
+        working-directory: research/f3-book-anchor
+        run: |
+          set -euo pipefail
+          lean -DwarningAsError=true -o NineHitPairBudget.olean NineHitPairBudget.lean | tee audit.log
+          LEAN_PATH=. leanchecker -v NineHitPairBudget
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          expected = {'nine_hit_pair_budget', 'nine_hit_doubled_ratio',
+                      'pure_steps_cannot_differ_by_anchor_stride', 'sixteen_needs_seven_nonpure'}
+          rows = re.findall(r"'Erdos650NineHit\.(\w+)' depends on axioms: \[([^\]]*)\]",
+                            Path('audit.log').read_text())
+          if len(rows) != len(expected) or {name for name, _ in rows} != expected:
+              raise SystemExit('missing or duplicate axiom reports')
+          for name, axioms in rows:
+              if set(filter(None, axioms.split(', '))) - allowed:
+                  raise SystemExit(f'nonstandard axiom: {name}: {axioms}')
+              print(f'AXIOM_AUDIT_PASS {name}')
+          PY
