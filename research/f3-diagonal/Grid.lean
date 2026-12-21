@@ -571,8 +571,12 @@ private theorem tight_data (E : List Cell) (L R S : List Int)
     E.length = 15 ∧ ∃ T : List Int, T.Nodup ∧
       (∀ x ∈ L, ∀ y ∈ R, y-x ∈ T) ∧ T.length ≤ E.length + 2 ∧
       ∀ a b bs, S = a :: b :: bs →
-        T.length < E.length + (U E L a).length ∨
-        T.length < E.length + (U E L b).length := by
+        (T.length < E.length + (U E L a).length ∨
+        T.length < E.length + (U E L b).length) ∧
+        (E.length < T.length →
+          2*((U E L a).length+(U E L b).length)+2 ≤ L.length+R.length →
+          T.length = E.length+1 ∧
+          2*((U E L a).length+(U E L b).length)+2 = L.length+R.length) := by
   obtain ⟨T,tn,spec⟩ := distinct_list (L.flatMap fun x => R.map fun y => y-x)
   have allT (x) (hx : x ∈ L) (y) (hy : y ∈ R) : y-x ∈ T :=
     (spec _).mpr (List.mem_flatMap.mpr ⟨x,hx,List.mem_map.mpr ⟨y,hy,rfl⟩⟩)
@@ -724,7 +728,7 @@ theorem tight_span (E : List Cell) (L R S : List Int)
     have ln : L.Nodup := inc.imp (by intro x y lt e; omega)
     have x := outside E L R T en ln inside inj allT lo hi a b range (.inl gap) (used b hb)
     have y := outside E L R T en ln inside inj allT lo hi b a range (.inr gap) (used a ha)
-    have := bound a b B rfl
+    have := (bound a b B rfl).1
     omega
   · omega
 
@@ -1146,5 +1150,83 @@ theorem six_hit_trap (X N a : Int) (P : List Cell) (M : List Int)
     omega
 
 #print axioms six_hit_trap
+
+private theorem two_fibers (E : List Cell) (L J D : List Int) (s t : Int)
+    (ln : L.Nodup) (dn : D.Nodup) (sub : ∀ z ∈ D, z ∈ J)
+    (f : Int → Int → Int)
+    (within : ∀ a ∈ [s,t], ∀ x ∈ U E L a, f a x ∈ J ∧ f a x ∉ D)
+    (inj : ∀ a x y, f a x = f a y → x = y)
+    (sep : ∀ x ∈ U E L s, ∀ y ∈ U E L t, f s x ≠ f t y) :
+    (U E L s).length + (U E L t).length + D.length ≤ J.length := by
+  have nd (a) : ((U E L a).map (f a)).Nodup := by
+    have u : (U E L a).Nodup := List.Pairwise.filter _ ln
+    exact List.pairwise_map.mpr (u.imp (by intro x y ne e; exact ne (inj a x y e)))
+  let K := (U E L s).map (f s) ++ (U E L t).map (f t)
+  have kn : K.Nodup := by
+    refine List.nodup_append.mpr ⟨nd s,nd t,?_⟩
+    intro x hx y hy
+    obtain ⟨u,hu,rfl⟩ := List.mem_map.mp hx
+    obtain ⟨v,hv,rfl⟩ := List.mem_map.mp hy
+    exact sep u hu v hv
+  have ok (x) (hx : x ∈ K) : x ∈ J ∧ x ∉ D := by
+    rcases List.mem_append.mp hx with h|h
+    · obtain ⟨y,hy,rfl⟩ := List.mem_map.mp h
+      exact within s (by simp) y hy
+    · obtain ⟨y,hy,rfl⟩ := List.mem_map.mp h
+      exact within t (by simp) y hy
+  have n : (K ++ D).Nodup := List.nodup_append.mpr ⟨kn,dn,
+    fun x hx y hy e => (ok x hx).2 (e.symm ▸ hy)⟩
+  have z := cover n J (by
+    intro x hx
+    exact (List.mem_append.mp hx).elim (fun h => (ok x h).1) (sub x))
+  unfold K at z
+  rwa [List.length_append,List.length_append,List.length_map,List.length_map] at z
+
+private theorem far_pair (E : List Cell) (L R T : List Int)
+    (en : E.Nodup) (inside : ∀ p ∈ E, p.1 ∈ L ∧ p.2 ∈ R)
+    (inj : ∀ p ∈ E, ∀ q ∈ E, step p = step q → p = q)
+    (allT : ∀ x ∈ L, ∀ y ∈ R, y-x ∈ T)
+    (N u v : Int) (cap : ∀ p ∈ E, step p ≤ 2*N)
+    (hu : u ∈ L) (hv : v ∈ R) (big : 2*N < v-u) :
+    E.length < T.length ∧ (T.length = E.length+1 →
+      ∀ x ∈ L, ∀ y ∈ R, 2*N < y-x → x = u ∧ y = v) := by
+  have dn : (E.map step).Nodup := by
+    apply List.pairwise_map.mpr
+    apply List.Pairwise.imp_of_mem _ en
+    intro p q hp hq ne eq
+    exact ne (inj p hp q hq eq)
+  have absent (d) (h : 2*N < d) : d ∉ E.map step := by
+    intro e
+    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp e
+    have := cap p hp
+    omega
+  have sub (d) (hd : d ∈ v-u :: E.map step) : d ∈ T := by
+    rcases List.mem_cons.mp hd with rfl|h
+    · exact allT _ hu _ hv
+    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp h
+    exact allT _ (inside p hp).1 _ (inside p hp).2
+  have n := List.nodup_cons.mpr ⟨absent _ big,dn⟩
+  have le := cover n T sub
+  rw [List.length_cons,List.length_map] at le
+  refine ⟨by omega,?_⟩
+  intro eq x hx y hy h
+  have unique (a) (ha : a ∈ L) (b) (hb : b ∈ R) (z : 2*N < b-a) : b-a = v-u := by
+    by_cases e : b-a = v-u
+    · exact e
+    have nd := List.nodup_cons.mpr (show b-a ∉ v-u :: E.map step ∧ (v-u :: E.map step).Nodup from
+      ⟨by simp [e,absent _ z],n⟩)
+    have len := cover nd T (by
+      intro t ht
+      rcases List.mem_cons.mp ht with rfl|w
+      · exact allT _ ha _ hb
+      exact sub t w)
+    rw [List.length_cons,List.length_cons,List.length_map] at len
+    omega
+  have := unique x hx y hy h
+  by_cases lt : x < u
+  · have := unique x hx v hv (by omega)
+    omega
+  · have := unique u hu y hy (by omega)
+    omega
 
 end Erdos650PureThree.Profile
