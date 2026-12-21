@@ -1206,7 +1206,7 @@ private theorem far_pair (E : List Cell) (L R T : List Int)
     obtain ⟨p,hp,rfl⟩ := List.mem_map.mp e
     have := cap p hp
     omega
-  have sub (d) (hd : d ∈ v-u :: E.map step) : d ∈ T := by
+  have sub (d) (hd : d ∈ (v-u) :: E.map step) : d ∈ T := by
     rcases List.mem_cons.mp hd with rfl|h
     · exact allT _ hu _ hv
     obtain ⟨p,hp,rfl⟩ := List.mem_map.mp h
@@ -1219,7 +1219,7 @@ private theorem far_pair (E : List Cell) (L R T : List Int)
   have unique (a) (ha : a ∈ L) (b) (hb : b ∈ R) (z : 2*N < b-a) : b-a = v-u := by
     by_cases e : b-a = v-u
     · exact e
-    have nd := List.nodup_cons.mpr (show b-a ∉ v-u :: E.map step ∧ (v-u :: E.map step).Nodup from
+    have nd := List.nodup_cons.mpr (show b-a ∉ (v-u) :: E.map step ∧ ((v-u) :: E.map step).Nodup from
       ⟨by simp [e,absent _ z],n⟩)
     have len := cover nd T (by
       intro t ht
