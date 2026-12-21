@@ -436,7 +436,7 @@ private theorem bands (N : Int) (M : List Int) (pos : 0 < N) :
   | nil => simp
   | cons x xs ih =>
     by_cases a : x < N <;> by_cases b : N < x ∧ x < 2*N <;>
-      by_cases c : 2*N < x <;> simp [a,b,c] <;> omega
+      by_cases c : 2*N < x <;> simp [a,b,c] at ih ⊢ <;> omega
 
 /-- Rows (first offset, positive step) satisfying the exact-three window
 inequalities cannot witness a Hall deficit through sixteen labels. -/
@@ -484,5 +484,26 @@ theorem pure_three (N : Int) (P : List Cell) (M : List Int)
   exact Nat.le_trans z (bands N M pos)
 
 #print axioms pure_three
+
+/- The 17-label data from #45, expressed as first offsets and steps.
+The remainder condition checks a single integer origin for every row. -/
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 3000000 in
+theorem seventeen :
+    ∃ (X N : Int) (P : List Cell) (M : List Int),
+      1 ≤ X ∧ 0 < N ∧ P.length = 17 ∧ M.length = 16 ∧
+      M.Pairwise (· < ·) ∧ (P.map Prod.snd).Nodup ∧
+      (∀ p ∈ P, p.1 = p.2 - X % p.2) ∧
+      (∀ p ∈ P, 0 < p.1 ∧ p.1 ≤ p.2 ∧ p.2 ≤ N ∧
+        p.1+2*p.2 < 3*N ∧ 3*N ≤ p.1+3*p.2) ∧
+      (∀ p ∈ P, p.1 ∈ M ∧ p.1+p.2 ∈ M ∧ p.1+2*p.2 ∈ M) := by
+  refine ⟨10560216278952803440879138996347219778358565593624,1811,
+    [(1350,1361),(1320,1376),(1350,1451),(1350,1466),(1320,1481),
+     (1320,1496),(1140,1556),(1140,1571),(1110,1586),(1110,1601),
+     (1080,1616),(1140,1676),(1110,1691),(1110,1706),(1080,1721),
+     (900,1796),(900,1811)],
+    [900,1080,1110,1140,1320,1350,2696,2711,2801,2816,4072,4252,4282,4312,4492,4522],?_,?_,rfl,rfl,?_,?_,?_,?_,?_⟩ <;> decide
+
+#print axioms seventeen
 
 end Erdos650PureThree.Profile
