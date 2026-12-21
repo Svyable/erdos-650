@@ -626,6 +626,108 @@ private theorem tight_data (E : List Cell) (L R S : List Int)
   omega
 
 
+private theorem outside (E : List Cell) (L R T : List Int) (en : E.Nodup)
+    (ln : L.Nodup) (inside : ∀ p ∈ E, p.1 ∈ L ∧ p.2 ∈ R)
+    (inj : ∀ p ∈ E, ∀ q ∈ E, step p = step q → p = q)
+    (allT : ∀ x ∈ L, ∀ y ∈ R, y-x ∈ T)
+    (lo hi a b : Int) (range : ∀ p ∈ E, lo ≤ step p ∧ step p ≤ hi)
+    (gap : hi-lo < b-a ∨ hi-lo < a-b)
+    (other : ∃ p ∈ E, p.1+p.2 = b) :
+    E.length + (U E L a).length ≤ T.length := by
+  obtain ⟨p,hp,eq⟩ := other
+  let f := fun x : Int => if hi < max a b - p.1 - x then max a b - p.1 - x else min a b - p.1 - x
+  have out (x) : hi < f x ∨ f x < lo := by unfold f; split <;> omega
+  have injf (x y) (e : f x = f y) : x = y := by
+    unfold f at e
+    split at e <;> split at e <;> omega
+  have dn : (E.map step).Nodup := by
+    apply List.pairwise_map.mpr
+    apply List.Pairwise.imp_of_mem _ en
+    exact fun x y hx hy ne e => ne (inj x hx y hy e)
+  have un : (U E L a).Nodup := List.Pairwise.filter _ ln
+  have fn : ((U E L a).map f).Nodup :=
+    List.pairwise_map.mpr (un.imp (by intro x y ne e; exact ne (injf x y e)))
+  have nd := List.nodup_append.mpr (show (E.map step).Nodup ∧
+      ((U E L a).map f).Nodup ∧ ∀ x ∈ E.map step, ∀ y ∈ (U E L a).map f, x ≠ y from by
+    refine ⟨dn,fn,?_⟩
+    intro x hx y hy
+    obtain ⟨u,hu,rfl⟩ := List.mem_map.mp hx
+    obtain ⟨v,_,rfl⟩ := List.mem_map.mp hy
+    have := range u hu
+    have := out v
+    omega)
+  have z := cover nd T (by
+    intro t ht
+    rcases List.mem_append.mp ht with h|h
+    · obtain ⟨u,hu,rfl⟩ := List.mem_map.mp h
+      exact allT _ (inside u hu).1 _ (inside u hu).2
+    obtain ⟨x,hx,rfl⟩ := List.mem_map.mp h
+    simp [U] at hx
+    have h1 := allT x hx.1 p.2 (inside p hp).2
+    have h2 := allT p.1 (inside p hp).1 (a-x) (inside (x,a-x) hx.2).2
+    have e : f x = p.2-x ∨ f x = a-x-p.1 := by unfold f; split <;> omega
+    rcases e with e|e <;> rw [e] <;> assumption)
+  rwa [List.length_append,List.length_map,List.length_map] at z
+
+/-- Equality below sixteen forces every pair of sums into an interval
+no wider than the occupied differences. -/
+theorem tight_span (E : List Cell) (L R S : List Int)
+    (en : E.Nodup) (inc : L.Pairwise (· < ·)) (sn : S.Nodup)
+    (inside : ∀ p ∈ E, p.1 ∈ L ∧ p.2 ∈ R)
+    (mid : ∀ p ∈ E, p.1+p.2 ∈ S)
+    (inj : ∀ p ∈ E, ∀ q ∈ E, step p = step q → p = q)
+    (q : E.length ≤ 15) (pos : 1 ≤ E.length)
+    (tight : L.length + S.length + R.length ≤ E.length)
+    (lo hi : Int) (range : ∀ p ∈ E, lo ≤ step p ∧ step p ≤ hi) :
+    E.length = 15 ∧ ∀ a ∈ S, ∀ b ∈ S, b-a ≤ hi-lo := by
+  refine ⟨(tight_data E L R S en inc sn inside mid inj q pos tight).1,?_⟩
+  intro a ha b hb
+  by_cases gap : hi-lo < b-a
+  · have ne : a ≠ b := by
+      have h : E ≠ [] := by intro h; simp [h] at pos
+      obtain ⟨p,hp⟩ := List.exists_mem_of_ne_nil _ h
+      have := range p hp
+      omega
+    have used (s) (hs : s ∈ S) : ∃ p ∈ E, p.1+p.2 = s := by
+      apply Classical.byContradiction
+      intro h
+      have z := grid E L R (S.erase s) en inc (sn.erase s) inside (by
+        intro p hp
+        exact (List.mem_erase_of_ne (fun e => h ⟨p,hp,e⟩)).mpr (mid p hp)) inj (by omega)
+      rw [List.length_erase_of_mem hs] at z
+      have := List.length_pos_of_mem hs
+      omega
+    let B := (S.erase a).erase b
+    have ba := (List.mem_erase_of_ne (Ne.symm ne)).mpr hb
+    have dn : (a :: b :: B).Nodup := by
+      have na : a ∉ S.erase a := sn.not_mem_erase
+      have nb : b ∉ B := (sn.erase a).not_mem_erase
+      exact List.nodup_cons.mpr ⟨by simp [ne,B,List.mem_erase_of_ne ne,na],
+        List.nodup_cons.mpr ⟨nb,(sn.erase a).erase b⟩⟩
+    have sz : (a :: b :: B).length = S.length := by
+      have z := List.length_pos_of_mem ba
+      rw [List.length_erase_of_mem ha] at z
+      unfold B
+      rw [List.length_cons,List.length_cons,List.length_erase_of_mem ba,List.length_erase_of_mem ha]
+      omega
+    obtain ⟨_,T,_,allT,_,bound⟩ := tight_data E L R (a :: b :: B) en inc dn inside (by
+      intro p hp
+      by_cases x : p.1+p.2 = a
+      · simp [x]
+      by_cases y : p.1+p.2 = b
+      · simp [y]
+      exact List.mem_cons.mpr (.inr (List.mem_cons.mpr (.inr
+        ((List.mem_erase_of_ne y).mpr ((List.mem_erase_of_ne x).mpr (mid p hp))))))) inj q pos
+      (by rwa [sz])
+    have ln : L.Nodup := inc.imp (by intro x y lt e; omega)
+    have x := outside E L R T en ln inside inj allT lo hi a b range (.inl gap) (used b hb)
+    have y := outside E L R T en ln inside inj allT lo hi b a range (.inr gap) (used a ha)
+    have := bound a b B rfl
+    omega
+  · omega
+
+#print axioms tight_span
+
 
 
 end Erdos650PureThree.Profile
