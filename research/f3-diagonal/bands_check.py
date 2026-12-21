@@ -26,3 +26,13 @@ assert any(len(range(x, W, d)) == 7 and 5*(x+4*d) <= 3*W
 # Closing the upper endpoint can put the last mark on the forbidden boundary.
 assert list(range(3, 13, 3)) == [3,6,9,12]
 print(counts)
+
+windows = 0
+for N in range(1,41):
+    for X in range(1,121):
+        for d in range(1,N+1):
+            hits = [y for y in range(1,3*N) if (X+y)%d == 0]
+            assert len(hits) == (X+3*N-1)//d - X//d
+            assert hits[0] == d - X%d
+            windows += 1
+print(windows, "strict common-origin counts")
