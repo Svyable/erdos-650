@@ -28,15 +28,15 @@ jobs:
           cd research/f3-diagonal
           python3 DiagonalCheck.py
           : > "$RUNNER_TEMP/audit.log"
-          for m in Diagonal Count; do
+          for m in Diagonal Count Applications; do
             if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$m.lean"; then exit 1; fi
             lean -DwarningAsError=true -o "$LEAN_PATH/$m.olean" "$m.lean" | tee -a "$RUNNER_TEMP/audit.log"
           done
-          for module in Diagonal Count; do leanchecker "$module"; done
-          leanchecker --fresh Count
+          for module in Diagonal Count Applications; do leanchecker "$module"; done
+          leanchecker --fresh Applications
           python3 - "$RUNNER_TEMP/audit.log" <<'PY'
           import pathlib, re, sys
-          expected = {'arbitrary_holes','exact_count','swap_iff','sidon','repeated_iff','unique_pair'}
+          expected = {'arbitrary_holes','four_by_five','exact_count','swap_iff','sidon','repeated_iff','unique_pair'}
           rows = re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]", pathlib.Path(sys.argv[1]).read_text())
           assert len(rows)==len(expected) and {n.split('.')[-1] for n,_ in rows}==expected, rows
           assert all(set(a.split(', ')) <= {'propext','Classical.choice','Quot.sound'} for _,a in rows), rows
