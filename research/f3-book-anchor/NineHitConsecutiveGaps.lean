@@ -475,4 +475,62 @@ example : (windowUnion 3 25 [2,3,4]).length = 14 ∧
 #print axioms real_nine_hit_le_every_positive_step
 #print axioms real_nine_hit_anchor_unique
 
+
+/-- Exact feasibility in a genuine open 3N window. For n+1 ≥ 4 hits,
+    the minimum budget is attained with legal steps 6, 9, 12. -/
+theorem real_three_row_threshold (n m : Nat) (hn : 3 ≤ n) :
+    (∃ (x : ℝ) (N f g d : Nat), 1 ≤ x ∧ 0 < f ∧ f < g ∧ g < d ∧ d ≤ N ∧
+      n+1 ≤ (hitRow (realWindowUnion x N [f,g,d]) d).length ∧
+      (realWindowUnion x N [f,g,d]).length ≤ m) ↔ 8*n < 3*m := by
+  constructor
+  · rintro ⟨x,N,f,g,d,_,p,h,j,_,hits,cap⟩
+    unfold realWindowUnion at hits cap
+    have b := sharp_three_row_packing (f := f) (g := g) (by simp) (by simp) p h j hits
+    omega
+  intro budget
+  let N := 4*n+2
+  let W := windowUnion 9 (12*n+15) [6,9,12]
+  have phase : realWindowUnion ((9 : Nat) : ℝ) N [6,9,12] = W := by
+    unfold realWindowUnion
+    rw [realWindow_phase _ _ (Nat.cast_nonneg _), Nat.floor_natCast, if_pos rfl]
+    rw [show 9+3*N+0 = 12*n+15 by unfold N; omega]
+  refine ⟨((9 : Nat) : ℝ),N,6,9,12,?_,by decide,by decide,by decide,
+    by unfold N; omega,?_⟩
+  · exact_mod_cast (by decide : (1 : Nat) ≤ 9)
+  rw [phase]
+  constructor
+  · let A := (List.range (n+1)).map (fun i => 12*(i+1))
+    have nod : A.Nodup := List.nodup_range.map (fun i => 12*(i+1)) (by
+      intro i j h e
+      change 12*(i+1) = 12*(j+1) at e
+      omega)
+    have sub : A ⊆ hitRow W 12 := by
+      intro z hz
+      obtain ⟨i,hi,rfl⟩ := List.mem_map.mp hz
+      have := List.mem_range.mp hi
+      have d : 12 ∣ 12*(i+1) := Nat.dvd_mul_right _ _
+      exact List.mem_filter.mpr ⟨mem_windowUnion.mpr ⟨by omega,by omega,12,by decide,d⟩,
+        divisibleBy_eq_true.mpr d⟩
+    simpa only [A,List.length_map,List.length_range] using nod.length_le_of_subset sub
+  · let M := windowUnion 3 (4*n+5) [2,3,4]
+    have cover : W ⊆ M.map (fun i => 3*i) := by
+      intro z hz
+      obtain ⟨l,r,f,hf,hz'⟩ := mem_windowUnion.mp hz
+      simp only [List.mem_cons,List.not_mem_nil,or_false] at hf
+      obtain ⟨q,rfl⟩ := hz'
+      rcases hf with rfl | rfl | rfl
+      · exact List.mem_map.mpr ⟨2*q,mem_windowUnion.mpr
+          ⟨by omega,by omega,2,by decide,Nat.dvd_mul_right _ _⟩,by omega⟩
+      · exact List.mem_map.mpr ⟨3*q,mem_windowUnion.mpr
+          ⟨by omega,by omega,3,by decide,Nat.dvd_mul_right _ _⟩,by omega⟩
+      · exact List.mem_map.mpr ⟨4*q,mem_windowUnion.mpr
+          ⟨by omega,by omega,4,by decide,Nat.dvd_mul_right _ _⟩,by omega⟩
+    have nod : W.Nodup := List.Sublist.nodup List.filter_sublist List.nodup_range
+    have up := nod.length_le_of_subset cover
+    rw [List.length_map] at up
+    have count : M.length = 2*n+1+(2*n)/3 := (three_row_attainment n).2
+    omega
+
+#print axioms real_three_row_threshold
+
 end Erdos650NineHit
