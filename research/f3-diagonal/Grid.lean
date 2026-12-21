@@ -826,7 +826,7 @@ theorem extra_obstruction (X N a : Int) (P : List Cell) (M : List Int)
     (hits : ∀ i : Int, 0 < i*a-X → i*a-X < 3*N → i*a-X ∈ M)
     (deficit : M.length < P.length + 1) :
     P.length = 15 ∧ ∃ b ∈ M, ∃ c ∈ M, N < b ∧ c < 2*N ∧
-      a ≤ c-b ∧ N < c-b+2*a ∧
+      a ≤ c-b ∧ N < c-b+2*a ∧ (∃ i j : Int, i*a-X = b ∧ j*a-X = c) ∧
       ∀ lo hi : Int, (∀ p ∈ P, lo ≤ p.2 ∧ p.2 ≤ hi) → c-b ≤ hi-lo := by
   have pos : 0 < N := by omega
   have noCut (z : Int) (cut : z = N ∨ z = 2*N) : z ∉ M := by
@@ -901,7 +901,7 @@ theorem extra_obstruction (X N a : Int) (P : List Cell) (M : List Int)
   have live := List.length_pos_of_mem hb
   have t := (inventory N P M pos inc labels tr (by omega)).2 small (by omega) (by omega)
   obtain ⟨q,_⟩ := t 0 N (by intro p hp; have := steps p hp; omega)
-  exact ⟨q,b,hb,c,hc,bi.1,uc,gap,by omega,
+  exact ⟨q,b,hb,c,hc,bi.1,uc,gap,by omega,⟨i,j,rfl,rfl⟩,
     fun lo hi h => (t lo hi h).2 b hb c hc bi.1 uc⟩
 
 /-- One unrestricted label above a family whose chosen triples have
@@ -913,7 +913,7 @@ theorem one_extra (X N a : Int) (P : List Cell) (M : List Int)
     (hits : ∀ i : Int, 0 < i*a-X → i*a-X < 3*N → i*a-X ∈ M) :
     P.length + 1 ≤ M.length := by
   by_cases h : M.length < P.length+1
-  · obtain ⟨_,b,_,c,_,_,_,gap,span,cap⟩ := extra_obstruction X N a P M inc labels tr
+  · obtain ⟨_,b,_,c,_,_,_,gap,span,_,cap⟩ := extra_obstruction X N a P M inc labels tr
       (by intro p hp; have := steps p hp; omega) small pa an fresh hits h
     have := cap ((2*N+2)/3) N (by intro p hp; have := steps p hp; omega)
     omega
@@ -1053,5 +1053,98 @@ theorem two_long (X N : Int) (A M : List Int) (pos : 0 < N)
     omega
 
 #print axioms two_long
+
+
+/-- A mixed row above fifteen through-rows can survive the diameter test
+only with six hits. Its doubled step must already occur in the core. -/
+theorem six_hit_trap (X N a : Int) (P : List Cell) (M : List Int)
+    (inc : M.Pairwise (· < ·)) (labels : (P.map Prod.snd).Nodup)
+    (tr : Through N P M) (steps : ∀ p ∈ P, 0 < p.2 ∧ p.2 ≤ N)
+    (small : P.length ≤ 15) (pa : 0 < a) (an : a ≤ N)
+    (fresh : a ∉ P.map Prod.snd)
+    (hits : ∀ i : Int, 0 < i*a-X → i*a-X < 3*N → i*a-X ∈ M)
+    (deficit : M.length < P.length + 1) :
+    P.length = 15 ∧ 3*N ≤ 7*a ∧ 2*a < N ∧ 2*a ∈ P.map Prod.snd ∧
+    (∃ p ∈ P, N < 2*p.2 ∧ p.2+a ≤ N) ∧
+    ∃ i : Int, 0 < (i-2)*a-X ∧ (i+3)*a-X < 3*N ∧
+      (i-3)*a-X ≤ 0 ∧ 3*N ≤ (i+4)*a-X := by
+  obtain ⟨size,b,hb,c,hc,lb,uc,gap,span,indices,cap⟩ :=
+    extra_obstruction X N a P M inc labels tr steps small pa an fresh hits deficit
+  have half (p) (hp : p ∈ P) : N < 2*p.2 := by have := tr p hp; omega
+  have width := cap (N/2+1) N (by intro p hp; have := half p hp; have := steps p hp; omega)
+  obtain ⟨i,j,ei,ej⟩ := indices
+  have one : j = i+1 := by
+    by_cases le : j ≤ i
+    · have := Int.mul_le_mul_of_nonneg_right le (show 0 ≤ a by omega)
+      omega
+    by_cases ge : i+2 ≤ j
+    · have h := Int.mul_le_mul_of_nonneg_right ge (show 0 ≤ a by omega)
+      rw [Int.add_mul,Int.two_mul] at h
+      omega
+    omega
+  rw [one,Int.add_mul,Int.one_mul] at ej
+  have close : c = b+a := by omega
+  have hit (u : Int) (h : 0 < b+u*a) (k : b+u*a < 3*N) : b+u*a ∈ M := by
+    have e : (i+u)*a-X = b+u*a := by rw [Int.add_mul]; omega
+    rw [← e]
+    exact hits _ (by omega) (by omega)
+  have forbid (z d : Int) (hz : z ∈ M) (h : N < z) (k : z < 2*N)
+      (l : z-d < N) (r : 2*N < z+d)
+      (left : z-d ∈ M) (right : z+d ∈ M) : d ∈ P.map Prod.snd := by
+    by_cases hd : d ∈ P.map Prod.snd
+    · exact hd
+    have t := through_bound N ((z-d,d) :: P) M (by omega) inc
+      (List.nodup_cons.mpr ⟨hd,labels⟩) (by
+        intro p hp
+        rcases List.mem_cons.mp hp with rfl|hp
+        · simp only [show z-d+d = z by omega,show z-d+2*d = z+d by omega]
+          exact ⟨l,h,k,r,left,hz,right⟩
+        · exact tr p hp) (by rw [List.length_cons]; omega)
+    rw [List.length_cons] at t
+    omega
+  have no3 : 3*a ∉ P.map Prod.snd := by
+    intro e
+    obtain ⟨p,hp,t⟩ := List.mem_map.mp e
+    have := steps p hp
+    omega
+  have left : b-2*a ∈ M := by
+    rw [show b-2*a = b+(-2)*a by omega]
+    exact hit _ (by omega) (by omega)
+  have right : c+2*a ∈ M := by
+    rw [show c+2*a = b+3*a by omega]
+    exact hit _ (by omega) (by omega)
+  have double := forbid b (2*a) hb lb (by omega) (by omega) (by omega)
+    left (hit 2 (by omega) (by omega))
+  have low : b ≤ 3*a := by
+    by_cases e : 3*a < b
+    · apply False.elim
+      apply no3
+      apply forbid b (3*a) hb lb (by omega) (by omega) (by omega)
+      · rw [show b-3*a = b+(-3)*a by omega]
+        exact hit _ (by omega) (by omega)
+      · rwa [show b+3*a = c+2*a by omega]
+    · omega
+  have high : 3*N ≤ c+3*a := by
+    by_cases e : c+3*a < 3*N
+    · apply False.elim
+      apply no3
+      apply forbid c (3*a) hc (by omega) uc (by omega) (by omega)
+      · rwa [show c-3*a = b-2*a by omega]
+      · rw [show c+3*a = b+4*a by omega]
+        exact hit _ (by omega) (by omega)
+    · omega
+  refine ⟨size,by omega,by omega,double,?_,i,?_⟩
+  · apply Classical.byContradiction
+    intro none
+    have := cap (N-a+1) N (by
+      intro p hp
+      have h : ¬ p.2+a ≤ N := fun e => none ⟨p,hp,half p hp,e⟩
+      have := steps p hp
+      omega)
+    omega
+  · simp only [Int.sub_mul,Int.add_mul]
+    omega
+
+#print axioms six_hit_trap
 
 end Erdos650PureThree.Profile
