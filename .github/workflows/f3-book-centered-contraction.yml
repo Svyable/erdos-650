@@ -1,0 +1,43 @@
+name: Replay centered nine-hit contraction
+on:
+  push:
+    branches: [research/f3-book-centered-contraction]
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check exact head and standard axioms
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "Exact proof head: $GITHUB_SHA"
+          archive="$RUNNER_TEMP/lean.tar.zst"
+          curl --fail --silent --show-error --location --retry 3 https://github.com/leanprover/lean4/releases/download/v4.33.1/lean-4.33.1-linux.tar.zst -o "$archive"
+          printf '%s %s\n' '890afd185370f85666025b883914ab4f4b339136f8c96167b69cfb62aecaf235' "$archive" | sha256sum --strict -c -
+          mkdir "$RUNNER_TEMP/lean"
+          tar --zstd -xf "$archive" -C "$RUNNER_TEMP/lean" --strip-components=1
+          export PATH="$RUNNER_TEMP/lean/bin:$PATH"
+          export LEAN_PATH="$RUNNER_TEMP"
+          for m in NineHitWindow NineHitContraction; do
+            src="research/f3-book-anchor/$m.lean"
+            if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$src"; then exit 1; fi
+            lean -DwarningAsError=true -o "$LEAN_PATH/$m.olean" "$src" | tee "$RUNNER_TEMP/$m.log"
+          done
+          leanchecker -v NineHitContraction
+          python3 - "$RUNNER_TEMP/NineHitContraction.log" <<'PY'
+          import pathlib, re, sys
+          names = {'common_side_strict', 'centered_contraction_strict', 'centered_no_second_common'}
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          rows = re.findall(r"'Erdos650NineHit\.(\w+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)", pathlib.Path(sys.argv[1]).read_text())
+          assert len(rows) == len(names) and {name for name, _ in rows} == names, rows
+          assert all({a.strip() for a in axioms.split(',') if a.strip()} <= allowed for _, axioms in rows), rows
+          print('AXIOM_AUDIT_PASS', len(rows))
+          PY
