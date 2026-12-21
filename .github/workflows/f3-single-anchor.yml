@@ -2,7 +2,7 @@ name: Open 3N single-anchor Lean core
 on:
   push:
     branches: [claude/f3-book-single-anchor]
-    paths: ['research/f3-book-anchor/SingleAnchor.lean', 'research/f3-book-anchor/AnchorTightening.lean', '.github/workflows/f3-single-anchor.yml']
+    paths: ['research/f3-book-anchor/SingleAnchor.lean', 'research/f3-book-anchor/AnchorTightening.lean', 'research/f3-book-anchor/MirrorRigidity.lean', '.github/workflows/f3-single-anchor.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -53,4 +53,20 @@ jobs:
           assert len(rows) == len(expected) and {x.rsplit('.',1)[-1] for x,_ in rows} == expected, rows
           assert all({x.strip() for x in ax.split(',') if x.strip()} <= allowed for _,ax in rows), rows
           print("TIGHTENING_AXIOM_AUDIT_PASS", len(rows))
+          PY
+      - name: Replay and audit MirrorRigidity.lean
+        shell: bash
+        run: |
+          set -euo pipefail
+          src=research/f3-book-anchor/MirrorRigidity.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$src"; then exit 1; fi
+          "$HOME/.elan/bin/elan" run leanprover/lean4:v4.33.1 lean -DwarningAsError=true "$src" | tee audit-mirror.log
+          python3 - <<'PY'
+          import pathlib,re
+          expected = {'two_mark_positions_rigid', 'eight_hit_unique_placement', 'seven_hit_placements', 'seven_hit_gap_in_two_three', 'six_hit_gap_le_three'}
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          rows = re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)", pathlib.Path("audit-mirror.log").read_text())
+          assert len(rows) == len(expected) and {x.rsplit('.',1)[-1] for x,_ in rows} == expected, rows
+          assert all({x.strip() for x in ax.split(',') if x.strip()} <= allowed for _,ax in rows), rows
+          print("MIRROR_RIGIDITY_AXIOM_AUDIT_PASS", len(rows))
           PY
