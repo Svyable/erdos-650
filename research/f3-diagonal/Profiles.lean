@@ -301,6 +301,63 @@ theorem all_counts (g : Model w S) (D : List Block) (B : List Nat)
     size (by omega) (by omega) box (coarse g D rows) (fun sm => total g sm D rows)
     (by omega) (by omega) (by omega) (by omega) (by omega))
 
+
+set_option maxHeartbeats 4000000 in
+private theorem tight_arith (q m h c k n : Nat)
+    (size : q ≤ 15) (loss : k + m = q) (pos : 1 ≤ q)
+    (box : 4*(h+q+n) ≤ k*k)
+    (a : c ≤ 2*h) (b : m ≤ 5 → charge m h c)
+    (t1 : 2*q ≤ 2*c + 2*m)
+    (t2 : 4*q ≤ 2*c + 6*m)
+    (t3 : 6*q ≤ 2*c + 12*m)
+    (t4 : 8*q ≤ 2*c + 20*m)
+    (t5 : 10*q ≤ 2*c + 30*m) :
+    q = 15 ∧ 3 ≤ m ∧ m ≤ 5 ∧ n ≤ 2 ∧ (m = 4 → n ≤ 1) := by
+  have bounds : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8 ∨ k = 9 ∨ k = 10 ∨ k = 11 ∨ k = 12 ∨ k = 13 ∨ k = 14 ∨ k = 15 := by omega
+  by_cases small : m ≤ 5
+  · have ch := b small
+    unfold charge at ch
+    rcases bounds with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> omega
+  · rcases bounds with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> omega
+
+/-- In a tight grid, no two listed sum fibers can both fit in the
+unused difference inventory. The first two entries are arbitrary. -/
+theorem tight_counts (g : Model w S) (D : List Block) (B : List Nat)
+    (l r n : Nat) (size : B.sum ≤ 15) (pos : 1 ≤ B.sum)
+    (rows : ∀ b ∈ D, b.2.Pairwise (· < ·) ∧ edges w b.1 b.2 ≤ 8)
+    (budget : cost D + B.sum + n ≤ l*r) (length : B.length = S.length)
+    (crossing : twiceCollisions B ≤ 2 * pairs w D)
+    (tight : l + S.length + r ≤ B.sum) :
+    B.sum = 15 ∧ n ≤ 2 ∧
+    ∀ a b bs, B = a :: b :: bs → n < a ∨ n < b := by
+  have z : l+r ≤ B.sum-S.length := by omega
+  have box := Nat.le_trans (Nat.mul_le_mul_left 4 budget)
+    (Nat.le_trans (area l r) (Nat.mul_le_mul z z))
+  have h1 := tangent B 1
+  have h2 := tangent B 2
+  have h3 := tangent B 3
+  have h4 := tangent B 4
+  have h5 := tangent B 5
+  have ch := fun sm => total g sm D rows
+  obtain ⟨q,lo,hi,nn,mid⟩ := tight_arith B.sum S.length (cost D) (pairs w D)
+    (B.sum-S.length) n size (by omega) pos box (coarse g D rows) ch
+    (by omega) (by omega) (by omega) (by omega) (by omega)
+  refine ⟨q,nn,?_⟩
+  intro a b bs eq
+  subst B
+  have ha := tangent [a] 1
+  have hb := tangent [b] 1
+  have t3 := tangent bs 3
+  have t4 := tangent bs 4
+  have t5 := tangent bs 5
+  have bounds := ch hi
+  unfold charge at bounds
+  change a*(a-1) + (b*(b-1) + twiceCollisions bs) ≤ _ at crossing
+  simp only [twiceCollisions,List.map_cons,List.map_nil,List.sum_cons,List.sum_nil] at ha hb
+  simp only [List.sum_cons,List.sum_nil,List.length_cons,List.length_nil] at ha hb q length box
+  have casesM : S.length = 3 ∨ S.length = 4 ∨ S.length = 5 := by omega
+  rcases casesM with h|h|h <;> rw [h] at box <;> omega
+
 #print axioms of_grid
 #print axioms local_charge
 #print axioms seven
