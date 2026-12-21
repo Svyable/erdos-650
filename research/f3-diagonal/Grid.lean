@@ -416,4 +416,73 @@ theorem grid (E : List Cell) (L R S : List Int)
 
 #print axioms grid
 
+private theorem by_step (P : List Cell) (nd : (P.map Prod.snd).Nodup)
+    (p q : Cell) (hp : p ∈ P) (hq : q ∈ P) (e : p.2 = q.2) : p = q := by
+  induction P with
+  | nil => simp at hp
+  | cons a l ih =>
+    rw [List.map_cons,List.nodup_cons] at nd
+    rcases List.mem_cons.mp hp with rfl|i <;> rcases List.mem_cons.mp hq with rfl|j
+    · rfl
+    · exact False.elim (nd.1 (List.mem_map.mpr ⟨q,j,e.symm⟩))
+    · exact False.elim (nd.1 (List.mem_map.mpr ⟨p,i,e⟩))
+    · exact ih nd.2 i j
+
+private theorem bands (N : Int) (M : List Int) (pos : 0 < N) :
+    (M.filter fun x => decide (x < N)).length +
+      (M.filter fun x => decide (N < x ∧ x < 2*N)).length +
+      (M.filter fun x => decide (2*N < x)).length ≤ M.length := by
+  induction M with
+  | nil => simp
+  | cons x xs ih =>
+    by_cases a : x < N <;> by_cases b : N < x ∧ x < 2*N <;>
+      by_cases c : 2*N < x <;> simp [a,b,c] <;> omega
+
+/-- Rows (first offset, positive step) satisfying the exact-three window
+inequalities cannot witness a Hall deficit through sixteen labels. -/
+theorem pure_three (N : Int) (P : List Cell) (M : List Int)
+    (pos : 0 < N) (inc : M.Pairwise (· < ·))
+    (labels : (P.map Prod.snd).Nodup)
+    (exactly : ∀ p ∈ P, 0 < p.1 ∧ p.1 ≤ p.2 ∧ p.2 ≤ N ∧
+      p.1+2*p.2 < 3*N ∧ 3*N ≤ p.1+3*p.2)
+    (marks : ∀ p ∈ P, p.1 ∈ M ∧ p.1+p.2 ∈ M ∧ p.1+2*p.2 ∈ M)
+    (small : P.length ≤ 16) : P.length ≤ M.length := by
+  let f := fun p : Cell => (p.1,p.1+2*p.2)
+  let L := M.filter fun x => decide (x < N)
+  let B := M.filter fun x => decide (N < x ∧ x < 2*N)
+  let R := M.filter fun x => decide (2*N < x)
+  let S := B.map fun x => 2*x
+  have en : (P.map f).Nodup := by
+    apply List.pairwise_map.mpr
+    apply (List.pairwise_map.mp labels).imp
+    intro p q ne e
+    simp only [f,Prod.mk.injEq] at e
+    exact ne (by omega)
+  have sn : S.Nodup := by
+    have bi : B.Pairwise (· < ·) := List.Pairwise.filter _ inc
+    apply List.pairwise_map.mpr
+    exact bi.imp (by intro a b h e; omega)
+  have z := grid (P.map f) L R S en (List.Pairwise.filter _ inc) sn (by
+    intro x hx
+    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp hx
+    obtain ⟨m,_,r⟩ := marks p hp
+    have := exactly p hp
+    simp [L,R,f,m,r]; omega) (by
+    intro x hx
+    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp hx
+    have := exactly p hp
+    refine List.mem_map.mpr ⟨p.1+p.2,?_,?_⟩
+    · exact List.mem_filter.mpr ⟨(marks p hp).2.1,decide_eq_true (by omega)⟩
+    · simp only [f]; omega) (by
+    intro x hx y hy eq
+    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp hx
+    obtain ⟨q,hq,rfl⟩ := List.mem_map.mp hy
+    simp only [step,f] at eq
+    rw [by_step P labels p q hp hq (by omega)]) (by rw [List.length_map]; exact small)
+  unfold S at z
+  rw [List.length_map,List.length_map] at z
+  exact Nat.le_trans z (bands N M pos)
+
+#print axioms pure_three
+
 end Erdos650PureThree.Profile
