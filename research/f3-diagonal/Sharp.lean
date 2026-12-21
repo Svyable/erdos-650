@@ -52,6 +52,7 @@ private theorem enumerate {α : Type} [DecidableEq α] (l : List α) :
       exact ⟨Or.inr,fun t => t.elim (fun e => e.symm ▸ h) id⟩
     · exact ⟨a :: u,List.nodup_cons.mpr ⟨h,nd⟩,by simp [spec]⟩
 
+set_option maxHeartbeats 1500000 in
 /-- A genuine rectangle with exactly h holes attaining the universal bound.
 Every off-diagonal cell and just (1,1) on the diagonal are occupied. -/
 theorem sharp (h : Nat) :
@@ -65,7 +66,7 @@ theorem sharp (h : Nat) :
   obtain ⟨sz,one,pos,inc,gap⟩ := power_spec h
   let A := powers h
   let cells := A.flatMap fun x => A.map fun y => (x,y)
-  obtain ⟨E,nd,es⟩ := enumerate (cells.filter fun p => decide (p.1 ≠ p.2 ∨ p.1 = 1))
+  obtain ⟨E,nd,es⟩ := enumerate (cells.filter fun p : Cell => p.1 != p.2 || p.1 == 1)
   have mem (x y) : (x,y) ∈ E ↔ x ∈ A ∧ y ∈ A ∧ (x ≠ y ∨ x = 1) := by
     rw [es]
     simp [cells,and_assoc]
