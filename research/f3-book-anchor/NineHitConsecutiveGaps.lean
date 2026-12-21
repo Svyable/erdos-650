@@ -400,7 +400,7 @@ theorem three_row_attainment (n : Nat) :
       intro u
       apply ev
       rw [hq]
-      exact Nat.dvd_mul_of_dvd_right u 3
+      exact Nat.dvd_trans u (Nat.dvd_mul_left q 3)
     have form : z = 6*(q/2)+3 := by omega
     exact Or.inr (List.mem_map.mpr ⟨q/2-1,List.mem_range.mpr (by omega),by omega⟩)
   have mn : M.Nodup := List.Sublist.nodup List.filter_sublist List.nodup_range
