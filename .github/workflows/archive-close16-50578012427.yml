@@ -1,0 +1,82 @@
+name: Preserve exact close-sixteen artifact ZIPs
+on:
+  push:
+    paths:
+      - .github/workflows/archive-close16-50578012427.yml
+      - research/f3-kernel-trees/archive-close16-50578012427.json
+permissions:
+  actions: read
+  contents: read
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        include:
+          - { id: '17346995091', name: 'donor-P15_5_13_1', bytes: 3710259, sha256: '646c879b608dcca96ff7bdd8896a2f6f7d3b5b9b342fab1d76062ca732a7ec5e' }
+          - { id: '17346900284', name: 'donor-P15_5_9_0', bytes: 4079773, sha256: '9b8992dda4065b15f0125bbfab2000c40d432b77ecb0ec74ac52479daf32c2a3' }
+          - { id: '17346885476', name: 'lower-workspace', bytes: 393023303, sha256: 'f5c0dd3abe621a4fb61294ee2078ed581ee8ac0877ac9ce6311340a56e22db8b' }
+          - { id: '17346805310', name: 'donor-P15_3_12_0', bytes: 90553211, sha256: 'e64eb775a567b5216054d28f0d536d8c4e7092185cbfd76bb510d35d762939d7' }
+          - { id: '17346771303', name: 'donor-P15_4_9_0', bytes: 24941834, sha256: '75cddfd8e129f8c612548ad4fb8a355d621320eabe1bfcaf785b0db2bd97e9c0' }
+          - { id: '17346766337', name: 'donor-P15_3_13_1', bytes: 13248588, sha256: '0b6a23a70043f6f51d7f990f33ae2d64989947b6a51cbf4aa843daa008aaa2f7' }
+          - { id: '17346766177', name: 'donor-P15_2_10_0', bytes: 2137706, sha256: '5bda63a64e1e8cb6fc15dfaf069055da4e379e3d5402f8e7e138acacfbf674af' }
+          - { id: '17346746540', name: 'donor-P15_4_11_0', bytes: 811555809, sha256: 'c7cebed07ac16297ac1b9277730c1216a85be85319228f5a30fb499c054da4b4' }
+          - { id: '17346680768', name: 'donor-P15_2_12_0', bytes: 4770903, sha256: '8f61c8bd025d6ef64b38889da207fe3875af950532a93638c633b2582c280723' }
+          - { id: '17346676568', name: 'donor-P15_5_9_1', bytes: 837670, sha256: 'c2261d4ab2db2bc788b4333824b394052bfca1da1bd1b77513b8e2f30b39790b' }
+          - { id: '17346626098', name: 'donor-P15_3_11_0', bytes: 174572462, sha256: 'dd4a318f65e61a8e4c957a63ae2ddff677f78da6195d3135d2e0afccfe88429f' }
+          - { id: '17346626046', name: 'donor-P15_6_10_1', bytes: 1332148, sha256: 'f251b510be415e820ac8fd910784557cbba57c9d9bd6d07292d2e14853919100' }
+          - { id: '17346591256', name: 'donor-P15_4_10_0', bytes: 360838072, sha256: '1ea282887d917bff9b2067411767914e71f1f3033116aaaaa0b660867b480a1b' }
+          - { id: '17346571942', name: 'donor-P15_5_10_0', bytes: 101430677, sha256: '277bd0d8313dc6a2b295da99c21598d12bd9daf7681bcab93139b7bfa77e35cf' }
+          - { id: '17346522170', name: 'donor-P15_2_11_0', bytes: 4799795, sha256: 'b87e220395b1ac935236343f95396aa1839c6e59663cbb8e232176de882d4f60' }
+          - { id: '17346467310', name: 'donor-P15_4_12_1', bytes: 371222412, sha256: '1afad5245ccd3e02a65aef65094cc2103494c89287e27b2128f282a4a761ea23' }
+          - { id: '17346437658', name: 'donor-P15_4_8_0', bytes: 1085986, sha256: '15acb5512d9bafeb22dd473c475dad68d63932c572ba3043c2e2b78446912dc0' }
+          - { id: '17346426909', name: 'donor-P15_6_12_1', bytes: 44762152, sha256: 'd2d847a1a0bbd3aef1153fad5ebd28ea8404f555d48a8354da664253504d6ae3' }
+          - { id: '17346392930', name: 'donor-P15_6_9_0', bytes: 613853, sha256: '05e53bd0e5c7261dd5346823055f4ff67af8f0530f830305491546a15b8eac01' }
+          - { id: '17346383151', name: 'donor-P15_4_11_1', bytes: 658004226, sha256: 'd3136104cb65561c4b6fac2c0bba3cc6814c27650e9621dc844fc22bc7f086b0' }
+          - { id: '17346263437', name: 'base-workspace', bytes: 4329065, sha256: '0895d0a84a9ee252ffc437a4e70328be86fb885ced67756174fcb8311fba17d5' }
+          - { id: '17346194713', name: 'close-sixteen-sources', bytes: 13796, sha256: 'f32461b02737774c762415ba67597520b9e4e970e6b94283a200dcf6432139af' }
+          - { id: '17346157423', name: 'donor-P15_6_11_1', bytes: 17213543, sha256: 'c3e758efb96a169108b583f63b5281b09e2e85b1e4f9f78c81539c4b47133660' }
+          - { id: '17346107605', name: 'donor-P15_3_9_0', bytes: 17631678, sha256: '551a9aa59441815901034d85820dc8b69639af634ce9d240ad5151adabee2c86' }
+          - { id: '17345959723', name: 'donor-P15_3_10_0', bytes: 116637880, sha256: 'df681822d163a1b42e76bf8bae1e234804a108e01599b44820c8f088bf58f7f9' }
+          - { id: '17345914734', name: 'donor-P15_5_11_1', bytes: 279553916, sha256: 'f69b71691b83fc1134812ca1b477165509345ec706f818d2d056a540fbd22c0b' }
+          - { id: '17345869848', name: 'donor-P15_4_13_1', bytes: 5416297, sha256: '4721eb38b7ddd8f3533bf9d400460728a7b8f7b38edd73a18361ecc87dd241b4' }
+          - { id: '17345804499', name: 'donor-P15_4_9_1', bytes: 4322325, sha256: '0dbbbaca4479bbaa6ac63b902b2d60c2303b2a8e71e221b6ec89d3533bf79c55' }
+          - { id: '17345704834', name: 'donor-P15_2_13_0', bytes: 1765142, sha256: '432c04bd64b95f30fb1ee14dd703957478c881b3627a4b9298bee8cc7207e466' }
+    env:
+      ARTIFACT_ID: ${{ matrix.id }}
+      NAME: ${{ matrix.name }}
+      EXPECTED_BYTES: ${{ matrix.bytes }}
+      EXPECTED_SHA: ${{ matrix.sha256 }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download exact immutable source ZIP (not a new proof run)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p archive
+          arc="archive/$NAME.zip"
+          curl --fail --location --retry 4 --retry-delay 2 --max-time 1400 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            -H 'X-GitHub-Api-Version: 2022-11-28' \
+            "https://api.github.com/repos/Svyable/erdos-650/actions/artifacts/$ARTIFACT_ID/zip" \
+            --output "$arc"
+          test "$(stat -c%s "$arc")" = "$EXPECTED_BYTES"
+          (cd archive; printf '%s  %s\n' "$EXPECTED_SHA" "$NAME.zip" > SHA256SUMS; sha256sum --strict -c SHA256SUMS)
+          unzip -tq "$arc"
+          printf 'source_run=50578012427\nsource_head=cacfab28dfae761a74c1a2a518f4772863b84f7f\nsource_artifact_id=%s\n' "$ARTIFACT_ID" > archive/PROVENANCE.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preserved-50578012427-${{ matrix.name }}
+          path: archive/
+          retention-days: 90
+          compression-level: 0
+          if-no-files-found: error
+  gate:
+    needs: archive
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo 'All 29 source ZIPs downloaded and SHA-256 verified before upload.'
