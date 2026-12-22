@@ -34,8 +34,13 @@ deletes each of the 26 donor imports in turn (every deletion must
 fail), and audits axioms — standard three only
 (`propext`, `Classical.choice`, `Quot.sound`), zero
 sorry/admit/native_decide. Replay logs upload with 90-day retention.
-A local replay from the preserved zips was also started 2026-12-22;
-the CI replay is the exact-head record.
+Replay PASS 2026-12-22: run 51199875345, archival-replay job 10m58s,
+inputs.json verified 28/28 in CI, RankedRank15 rebuilt in 23s, all 26
+donor-import negative controls failed as required, and
+`'KernelClosure.first_failure' depends on axioms: [propext,
+Classical.choice, Quot.sound]`. A local replay from the preserved
+zips was started the same day and was IO-thrashing on this VM; the CI
+replay is the exact-head record.
 
 ## Artifact inventory (SHA-256 of preserved zips)
 
