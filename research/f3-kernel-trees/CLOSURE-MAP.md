@@ -1,3 +1,34 @@
+# Open 3N: closure status (updated 2026-12-22)
+
+**The Dec 18 checklist below is superseded.** The 16-label rung and the
+first failure at 17 were assembled in one pinned CI workspace on
+2026-12-20 and merged in #135/#148 (width extension #150, source
+preservation #149):
+
+- `KernelClosure.first_failure : IsLeast {m : ℕ | Erdos650Three.f3 m < m} 17`
+  compiled in run 50579422593 (final job 156070330029): all 26 donor
+  imports present, deleting any one fails, `AXIOM_AUDIT_PASS 4 required,
+  174 audited`, standard axioms only (`propext`, `Classical.choice`,
+  `Quot.sound`). Lower ranks are inside the same workspace via
+  `Closure` (through 13 marks) plus the ranked 14-mark rung; the
+  15-mark rung is `RankedRank15` generated from the 26 donors, which
+  include the Dec 18 outstanding targets `P15_3_9_0` and `P15_4_9_0`.
+- This is the open-3N variant, not the original open-2N statement, and
+  no external registration or priority claim is made.
+
+**Residual, exact:** standalone archival replay. Some checked inputs
+live in CI artifacts: donor artifacts from run 50579422593 expire
+2026-12-27; the recovered source archive from #149 (run 50672883891,
+22,757 Lean modules incl. all 26 donors, `FirstFailure.tar.zst`
+SHA-256 `caf09f498aa64d0898024d64288ad08e7db34532cce5e9e9e36c4b1d5d21227f`)
+expires 2027-03-20. Independent replay from that archive, without the
+original run's artifacts, is the remaining certification step. A
+shorter human-readable proof (mixed-label families with three or more
+mixed labels) remains open as mathematics, separate from this
+certificate; see draft #163/#164.
+
+---
+
 # Open 3N: exact first-failure checklist
 
 Snapshot: 2026-12-18, from #116 at `712a079`, #117 at `7af2df7`, and #119 at `38a0d3e`. These receipts are across branches, **not** a final coverage build.
