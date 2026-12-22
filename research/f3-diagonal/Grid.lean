@@ -1568,4 +1568,40 @@ theorem two_mixed (X N : Int) (A M : List Int)
 
 #print axioms two_mixed
 
+/- Arithmetic reduction for the two-mixed-row argument. Here u counts
+the through-rows, m the middle marks, k the total multiplicity of two
+selected centers, n unused differences, h the cost and c the edge total.
+The geometric hypotheses are explicit. -/
+set_option maxHeartbeats 5000000 in
+theorem pair_arithmetic (u m k n h c s : Nat)
+    (size : u ≤ 14) (middle : 2 ≤ m) (sum : m+s = u+1) (live : 2 ≤ k)
+    (sub : k ≤ u) (area : 4*(h+u+n) ≤ s*s)
+    (coarse : c ≤ 2*h) (fine : m ≤ 4 → 5*c ≤ 8*h)
+    (all : ∀ t : Nat, t*u ≤ c+m*(t*(t+1)/2))
+    (apart : ∀ t j : Nat, t*u+j*k+2*(t*(t+1)/2) ≤
+      c+t*k+m*(t*(t+1)/2)+j*(j+1)) :
+    ¬ (k ≤ n+1 ∧ (m ≤ 5 → 5*c ≤ 8*h)) ∧
+    (1 ≤ n → 2*k+2 ≤ s → 4 ≤ m → 2*k+(m-4)*(s/2) < u) ∧
+    (2 ≤ n → 2*k+2 ≤ s →
+      u = 14 ∧ (m = 4 ∨ m = 5) ∧ k ≤ 4 ∧ (m = 5 → c ≤ 18)) := by
+  have a1 := all 1
+  have b1 := apart 1 1
+  have d1 := apart 1 2
+  have a2 := all 2
+  have b2 := apart 2 1
+  have d2 := apart 2 2
+  have a3 := all 3
+  have b3 := apart 3 1
+  have d3 := apart 3 2
+  have a4 := all 4
+  have b4 := apart 4 1
+  have d4 := apart 4 2
+  have a5 := all 5
+  have b5 := apart 5 1
+  have d5 := apart 5 2
+  have possibilities : s = 0 ∨ s = 1 ∨ s = 2 ∨ s = 3 ∨ s = 4 ∨ s = 5 ∨ s = 6 ∨ s = 7 ∨ s = 8 ∨ s = 9 ∨ s = 10 ∨ s = 11 ∨ s = 12 ∨ s = 13 := by omega
+  rcases possibilities with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> omega
+
+#print axioms pair_arithmetic
+
 end Erdos650PureThree.Profile
