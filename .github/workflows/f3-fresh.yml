@@ -1,0 +1,58 @@
+name: Kernel replay of the 17 threshold
+on:
+  pull_request:
+    paths: ['research/f3-fresh/**', '.github/workflows/f3-fresh.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ github.event.pull_request.head.sha || github.sha }}', persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: leanprover-community/mathlib4, ref: '0df444a360eaa60ab8c11dca51a86af692955474', path: mathlib-pinned, persist-credentials: false}
+      - run: bash research/f3-kernel-trees/ci-lean.sh
+      - name: Validate preserved-artifact pins (positive + falsifier controls)
+        run: |
+          python3 research/f3-fresh/check_inputs.py --self-test
+          python3 -O research/f3-fresh/check_inputs.py --self-test
+      - name: Check all archive SHA-256 values and restore the compiled inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I research/f3-fresh/restore.py "$RUNNER_TEMP/proof"
+      - name: Recompile the assembly and check the expanded statement
+        run: |
+          set -euo pipefail
+          w="$RUNNER_TEMP/proof"
+          cp research/f3-kernel-trees/{FirstFailure,FirstFailureSkeleton}.lean research/f3-fresh/StatementCheck.lean "$w/"
+          math="$PWD/mathlib-pinned"
+          export LEAN_PATH="$w:$math/.lake/build/lib/lean"
+          for d in "$math"/.lake/packages/*/.lake/build/lib/lean; do
+            if [ -d "$d" ]; then export LEAN_PATH="$LEAN_PATH:$d"; fi
+          done
+          echo "LEAN_PATH=$LEAN_PATH" >> "$GITHUB_ENV"
+          cd "$w"
+          for m in RankedRank15 FirstFailureSkeleton FirstFailure StatementCheck; do
+            elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true -o "$m.olean" "$m.lean" | tee "$m.log"
+          done
+          grep -F "'Erdos650.erdos_650.variants.open_three_first_failure' depends on axioms: [propext, Classical.choice, Quot.sound]" StatementCheck.log
+      - name: Replay final declarations against their pinned imports
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/proof"
+          for m in KernelBridge Closure RankedRank15 FirstFailureSkeleton FirstFailure StatementCheck; do
+            elan run leanprover/lean4:v4.33.1 leanchecker -v "$m" 2>&1 | tee "$m.replay"
+            grep -Fx "replaying $m" "$m.replay"
+            echo "REPLAY_PASS $m"
+          done
+      - if: github.event_name == 'workflow_dispatch'
+        name: Replay the transitive environment from empty using Lean's kernel
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/proof"
+          /usr/bin/time -v elan run leanprover/lean4:v4.33.1 leanchecker --fresh -v StatementCheck 2>&1 | tee kernel.log
+          echo FRESH_KERNEL_REPLAY_PASS
