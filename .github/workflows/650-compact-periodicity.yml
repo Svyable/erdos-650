@@ -1,0 +1,45 @@
+name: Erdős 650 compact periodicity
+on:
+  push:
+    paths:
+      - 'research/650-compact-periodicity/**'
+      - '.github/workflows/650-compact-periodicity.yml'
+  pull_request:
+    paths:
+      - 'research/650-compact-periodicity/**'
+      - '.github/workflows/650-compact-periodicity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  certify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: research/650-compact-periodicity
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Record exact head
+        run: |
+          git rev-parse HEAD | tee head-sha.txt
+          test "$(cat lean-toolchain)" = "leanprover/lean4:v4.36.0"
+          if grep -En '\b(sorry|admit|native_decide)\b|^[[:space:]]*(axiom|unsafe)[[:space:]]' -- *.lean; then
+            exit 1
+          fi
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: research/650-compact-periodicity
+          build: true
+          test: false
+          lint: false
+      - name: Audit every named result
+        run: |
+          set -o pipefail
+          lake env lean -DwarningAsError=true Audit.lean | tee audit.log
+          python3 audit_axioms.py audit.log
+      - name: Independent replay
+        run: |
+          python3 check.py
+          python3 -O check.py
