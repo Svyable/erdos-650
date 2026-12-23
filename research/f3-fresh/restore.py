@@ -46,10 +46,13 @@ def main():
             names = wrapper.namelist()
             if item["inner"] not in names:
                 fail(f"{item['name']}: inner {item['inner']} missing from {names}")
-            if "PROVENANCE.txt" in names:
-                provenance = wrapper.read("PROVENANCE.txt").decode()
-                if f"source_run={SOURCE_RUN}" not in provenance:
-                    fail(f"{item['name']}: unexpected provenance {provenance!r}")
+            if names.count("PROVENANCE.txt") != 1:
+                fail(f"{item['name']}: missing or duplicate provenance")
+            provenance = wrapper.read("PROVENANCE.txt").decode()
+            source_fields = [line for line in provenance.splitlines()
+                             if line.startswith("source_run=")]
+            if source_fields != [f"source_run={SOURCE_RUN}"]:
+                fail(f"{item['name']}: unexpected provenance {provenance!r}")
             if "SHA256SUMS" in names:
                 sums = wrapper.read("SHA256SUMS").decode().strip()
                 if sums != f"{item['sha256']}  {item['inner']}":
