@@ -23,7 +23,10 @@ permissions:
   actions: read
 env:
   MATHLIB_SHA: 0df444a360eaa60ab8c11dca51a86af692955474
-  ASSEMBLY_RUN: '50579422593'
+  # base-workspace: preserved wrapper (expires 2027-03-22), inner pin
+  # below; the original assembly-run artifact expires 2026-12-27.
+  BASE_ARTIFACT_ID: '17555854016'
+  BASE_INNER_SHA256: '0895d0a84a9ee252ffc437a4e70328be86fb885ced67756174fcb8311fba17d5'
   SOURCE_RUN: '50672883891'
   SOURCE_TAR_SHA256: caf09f498aa64d0898024d64288ad08e7db34532cce5e9e9e36c4b1d5d21227f
 jobs:
@@ -76,9 +79,42 @@ jobs:
               print(f"verified {e['name']} {h}")
           print(f"inputs.json verified {len(inputs)}/{len(inputs)}")
           PY
-          # base-workspace and the source archive are not in inputs.json;
-          # fetch them by run and verify the source tarball digest.
-          gh run download "$ASSEMBLY_RUN" --name base-workspace --dir "$RUNNER_TEMP/base"
+          # base-workspace is not in inputs.json; fetch its preserved
+          # wrapper (preserved-50578012427-base-workspace, expires
+          # 2027-03-22), verify provenance + inner pin, unpack inner.
+          # The source archive is still fetched by run (its artifact
+          # expires 2027-03-20; no preserved wrapper exists yet) and
+          # verified against the published tarball digest.
+          python3 - <<'PY'
+          import io, os, subprocess, hashlib, pathlib, zipfile
+          tmp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          wrapper_path = tmp / 'base.wrapper.zip'
+          with open(wrapper_path, 'wb') as f:
+              subprocess.run(['gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{os.environ['BASE_ARTIFACT_ID']}/zip"],
+                             stdout=f, check=True)
+          with zipfile.ZipFile(wrapper_path) as wrapper:
+              names = wrapper.namelist()
+              if 'base-workspace.zip' not in names:
+                  raise SystemExit(f"base-workspace.zip missing from {names}")
+              if 'PROVENANCE.txt' in names:
+                  provenance = wrapper.read('PROVENANCE.txt').decode()
+                  if 'source_run=50578012427' not in provenance:
+                      raise SystemExit(f"unexpected provenance {provenance!r}")
+              if 'SHA256SUMS' in names:
+                  sums = wrapper.read('SHA256SUMS').decode().strip()
+                  if sums != f"{os.environ['BASE_INNER_SHA256']}  base-workspace.zip":
+                      raise SystemExit(f"wrapper SHA256SUMS {sums!r} != pin")
+              inner = wrapper.read('base-workspace.zip')
+          h = hashlib.sha256(inner).hexdigest()
+          if h != os.environ['BASE_INNER_SHA256']:
+              raise SystemExit(f"base-workspace inner digest mismatch {h}")
+          base = tmp / 'base'
+          base.mkdir(parents=True, exist_ok=True)
+          with zipfile.ZipFile(io.BytesIO(inner)) as archive:
+              archive.extractall(base)
+          wrapper_path.unlink()
+          print(f"verified preserved base-workspace {h}")
+          PY
           gh run download "$SOURCE_RUN" --name first-failure-lean-sources --dir "$RUNNER_TEMP/src-archive"
           echo "$SOURCE_TAR_SHA256  $RUNNER_TEMP/src-archive/FirstFailure.tar.zst" | sha256sum --strict -c -
       - name: One workspace from the preserved donor oleans

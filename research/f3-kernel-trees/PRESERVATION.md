@@ -82,5 +82,11 @@ replay is the exact-head record.
 Prior-art/priority audit for the 3N variant and Sven's explicit
 go-ahead remain before any registry submission. The Actions copies
 still expire (donors 2026-12-27, source archive 2027-03-20); the
-preserved local copies above are the permanent record, and the replay
-workflow can be repointed at them.
+preserved local copies above are the permanent record. The replay
+workflow's 28 inputs and base-workspace now fetch preserved wrappers
+(expires 2027-03-22; base inner pin
+`0895d0a84a9ee252ffc437a4e70328be86fb885ced67756174fcb8311fba17d5`,
+contents verified identical to the original base-workspace zip
+2026-12-23). Residual expiry: first-failure-lean-sources is still
+fetched from run 50672883891 (expires 2027-03-20, no preserved
+wrapper yet); its tarball digest is pinned in the workflow.
