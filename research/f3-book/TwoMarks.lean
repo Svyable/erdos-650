@@ -712,8 +712,8 @@ private theorem core_mirrors {d e N s s' δ m1 p1 m2 p2 : ℕ} (lm1 : d ∣ m1 �
     (s1 : ∀ X, X ∣ m1 → X ∣ p1 → X ∣ s) (ds : ¬ d ∣ s) (es : ¬ e ∣ s)
     (s2 : ∀ X, X ∣ m2 → X ∣ p2 → X ∣ s') (ds' : ¬ d ∣ s') (es' : ¬ e ∣ s')
     (rm : ∀ X, X ∣ m1 → X ∣ m2 → X ∣ δ) (rp : ∀ X, X ∣ p1 → X ∣ p2 → X ∣ δ)
-    (pos : 0 < δ) (bnd : 2*δ < 3*N)
-    (hc : ∀ δ : ℕ, 0 < δ → 2*δ < 3*N → d ∣ δ → e ∣ δ → False) : (d ∣ m1 ↔ ¬ d ∣ m2) := by
+    (pos : 0 < δ) (bnd : 3*δ < 4*N)
+    (hc : ∀ δ : ℕ, 0 < δ → 3*δ < 4*N → d ∣ δ → e ∣ δ → False) : (d ∣ m1 ↔ ¬ d ∣ m2) := by
   constructor
   · intro h1 h2
     have ep1 : e ∣ p1 := lp1.resolve_left (fun h => ds (s1 d h1 h))
@@ -738,7 +738,7 @@ private theorem core_end_mirror {d e N g f A B m p q : ℕ}
     (rBp : ∀ X, X ∣ B → X ∣ p → X ∣ 2*g - f)
     (dg : ¬ d ∣ 2*g) (eg : ¬ e ∣ 2*g) (df : ¬ d ∣ 2*f) (ef : ¬ e ∣ 2*f)
     (fg : f < g) (gN : g < N) (big : 3*N ≤ 3*f + g) (hd3 : N ≤ 3*d) (he3 : N ≤ 3*e)
-    (hc : ∀ δ : ℕ, 0 < δ → 2*δ < 3*N → d ∣ δ → e ∣ δ → False) : False := by
+    (hc : ∀ δ : ℕ, 0 < δ → 3*δ < 4*N → d ∣ δ → e ∣ δ → False) : False := by
   have dg1 : ¬ d ∣ g := fun h => dg (Dvd.dvd.mul_left h 2)
   have eg1 : ¬ e ∣ g := fun h => eg (Dvd.dvd.mul_left h 2)
   have df1 : ¬ d ∣ f := fun h => df (Dvd.dvd.mul_left h 2)
@@ -754,7 +754,7 @@ private theorem core_end_mirror {d e N g f A B m p q : ℕ}
       exact Dvd.dvd.mul_left h1 2
     exact (Nat.dvd_add_iff_right h2).mpr h3
   have pos : 0 < 2*g - f := by omega
-  have bnd : 2*(2*g - f) < 3*N := by omega
+  have bnd : 3*(2*g - f) < 4*N := by omega
   rcases lA with hA | hA <;> rcases lB with hB | hB <;> rcases lm with hm | hm <;>
     rcases lp with hp | hp <;> rcases lq with hq | hq
   all_goals first
@@ -831,7 +831,7 @@ private theorem pair_bb {d e y a b : ℕ} (hx : 0 ≤ x) (hd3 : N ≤ 3*d) (he3 
       (by omega) (by omega) hd3 he3)
 
 private theorem pair_mm {d e y a b : ℕ} (hx : 0 ≤ x)
-    (hc : ∀ δ : ℕ, 0 < δ → 2*δ < 3*N → d ∣ δ → e ∣ δ → False)
+    (hc : ∀ δ : ℕ, 0 < δ → 3*δ < 4*N → d ∣ δ → e ∣ δ → False)
     (Pa : SingleProfile x N d e y a) (Pb : SingleProfile x N d e y b) (hab : a ≠ b)
     (ma : x < (y : ℝ) - a) (ma' : (y : ℝ) + a < x + 3*N)
     (mb : x < (y : ℝ) - b) (mb' : (y : ℝ) + b < x + 3*N) : (d ∣ y - a ↔ ¬ d ∣ y - b) := by
@@ -857,7 +857,7 @@ private theorem pair_mm {d e y a b : ℕ} (hx : 0 ≤ x)
 
 /-- A forward end and a mirror never share a mark. -/
 private theorem pair_fm {d e y g f : ℕ} (hx : 0 ≤ x) (hd3 : N ≤ 3*d) (he3 : N ≤ 3*e)
-    (hc : ∀ δ : ℕ, 0 < δ → 2*δ < 3*N → d ∣ δ → e ∣ δ → False)
+    (hc : ∀ δ : ℕ, 0 < δ → 3*δ < 4*N → d ∣ δ → e ∣ δ → False)
     (Pg : SingleProfile x N d e y g) (Pf : SingleProfile x N d e y f)
     (fg : (y : ℝ) - g ≤ x) (mf : x < (y : ℝ) - f) (mf' : (y : ℝ) + f < x + 3*N) : False := by
   have g' : (g : ℝ) < N := by exact_mod_cast Pg.lt
@@ -886,7 +886,7 @@ private theorem pair_fm {d e y g f : ℕ} (hx : 0 ≤ x) (hd3 : N ≤ 3*d) (he3 
 
 /-- A backward end and a mirror never share a mark. -/
 private theorem pair_bm {d e y g f : ℕ} (hx : 0 ≤ x) (hd3 : N ≤ 3*d) (he3 : N ≤ 3*e)
-    (hc : ∀ δ : ℕ, 0 < δ → 2*δ < 3*N → d ∣ δ → e ∣ δ → False)
+    (hc : ∀ δ : ℕ, 0 < δ → 3*δ < 4*N → d ∣ δ → e ∣ δ → False)
     (Pg : SingleProfile x N d e y g) (Pf : SingleProfile x N d e y f)
     (bg : x < (y : ℝ) - g) (bg' : x + 3*N ≤ (y : ℝ) + g)
     (mf : x < (y : ℝ) - f) (mf' : (y : ℝ) + f < x + 3*N) : False := by
@@ -964,11 +964,12 @@ theorem window_both_marks_two (W : Window x N S M) (deficit : M.card < S.card)
   have kc := key c hc
   omega
 
-/-- At most two threaded steps meet the outside marks only at a given mark `y`. -/
-theorem window_single_point_two (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (he : e ∈ S)
+/-- The one-mark bound with the common-mark condition weakened to: no common multiple `δ` of
+the two lattices with `3δ < 4N`. -/
+private theorem single_point_gen (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (he : e ∈ S)
     (deficit : M.card < S.card) (small : S.card ≤ 16) (ne : M.Nonempty) {Y : Finset ℕ}
     (cover : ∀ m ∈ M, d ∣ m ∨ e ∣ m ∨ m ∈ Y)
-    (common : ∀ u ∈ M, ∀ v ∈ M, d ∣ u → e ∣ u → d ∣ v → e ∣ v → u = v) (y : ℕ)
+    (hcom : ∀ δ : ℕ, 0 < δ → 3*δ < 4*N → d ∣ δ → e ∣ δ → False) (y : ℕ)
     (A : Finset ℕ) (sub : A ⊆ S)
     (hA : ∀ g ∈ A, g < N ∧ ¬ d ∣ 2*g ∧ ¬ e ∣ 2*g ∧ Threaded x N Y g ∧ SingleAt x N Y g y) :
     A.card ≤ 2 := by
@@ -978,8 +979,6 @@ theorem window_single_point_two (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) 
   have hx : 0 ≤ x := by linarith [W.left]
   have hd3 := window_third W hd deficit small ne
   have he3 := window_third W he deficit small ne
-  have hcom : ∀ δ : ℕ, 0 < δ → 2*δ < 3*N → d ∣ δ → e ∣ δ → False :=
-    fun δ p q h1 h2 => two_common W ne hd common p q h1 h2
   have P : ∀ g ∈ A, SingleProfile x N d e y g := fun g hg => by
     obtain ⟨gN, nd, nE, th, sg⟩ := hA g hg
     exact profile_of W deficit small ne cover (sub hg) gN nd nE th sg
@@ -1021,6 +1020,17 @@ theorem window_single_point_two (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) 
       (pair_mm hx hcom Pa Pc hac ka.1 ka.2 (km c Pc).1 (km c Pc).2)
       (pair_mm hx hcom Pb Pc hbc (km b Pb).1 (km b Pb).2 (km c Pc).1 (km c Pc).2)
 
+/-- At most two threaded steps meet the outside marks only at a given mark `y`. -/
+theorem window_single_point_two (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (he : e ∈ S)
+    (deficit : M.card < S.card) (small : S.card ≤ 16) (ne : M.Nonempty) {Y : Finset ℕ}
+    (cover : ∀ m ∈ M, d ∣ m ∨ e ∣ m ∨ m ∈ Y)
+    (common : ∀ u ∈ M, ∀ v ∈ M, d ∣ u → e ∣ u → d ∣ v → e ∣ v → u = v) (y : ℕ)
+    (A : Finset ℕ) (sub : A ⊆ S)
+    (hA : ∀ g ∈ A, g < N ∧ ¬ d ∣ 2*g ∧ ¬ e ∣ 2*g ∧ Threaded x N Y g ∧ SingleAt x N Y g y) :
+    A.card ≤ 2 :=
+  single_point_gen W hd he deficit small ne cover
+    (fun δ p q h1 h2 => two_common W ne hd common p (by omega) h1 h2) y A sub hA
+
 private theorem threaded_hit (W : Window x N S M) (ne : M.Nonempty) {g : ℕ} {Y : Finset ℕ}
     (hg : g ∈ S) (lt : g < N) (th : Threaded x N Y g) :
     ∃ u ∈ Y, g ∣ u ∧ x < u ∧ (u : ℝ) < x + 3*N := by
@@ -1035,7 +1045,7 @@ private theorem threaded_hit (W : Window x N S M) (ne : M.Nonempty) {g : ℕ} {Y
 private theorem threaded_six_lt (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (he : e ∈ S)
     (deficit : M.card < S.card) (small : S.card ≤ 16) (ne : M.Nonempty) {Y : Finset ℕ}
     (cover : ∀ m ∈ M, d ∣ m ∨ e ∣ m ∨ m ∈ Y) {y1 y2 : ℕ} (hY : ∀ m ∈ Y, m = y1 ∨ m = y2)
-    (lt : y1 < y2) (common : ∀ u ∈ M, ∀ v ∈ M, d ∣ u → e ∣ u → d ∣ v → e ∣ v → u = v)
+    (lt : y1 < y2) (hcom : ∀ δ : ℕ, 0 < δ → 3*δ < 4*N → d ∣ δ → e ∣ δ → False)
     (T : Finset ℕ) (sub : T ⊆ S)
     (hT : ∀ g ∈ T, g < N ∧ ¬ d ∣ 2*g ∧ ¬ e ∣ 2*g ∧ Threaded x N Y g) : T.card ≤ 6 := by
   classical
@@ -1047,12 +1057,12 @@ private theorem threaded_six_lt (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) 
     (fun g hg => by
       obtain ⟨hgT, h⟩ := mem_filter.mp hg
       exact ⟨(hT g hgT).1, (hT g hgT).2.2.2, h⟩)
-  have c1 : A1.card ≤ 2 := window_single_point_two W hd he deficit small ne cover common y1 A1
+  have c1 : A1.card ≤ 2 := single_point_gen W hd he deficit small ne cover hcom y1 A1
     (fun g hg => sub (mem_filter.mp hg).1)
     (fun g hg => by
       obtain ⟨hgT, h⟩ := mem_filter.mp hg
       exact ⟨(hT g hgT).1, (hT g hgT).2.1, (hT g hgT).2.2.1, (hT g hgT).2.2.2, h⟩)
-  have c2 : A2.card ≤ 2 := window_single_point_two W hd he deficit small ne cover common y2 A2
+  have c2 : A2.card ≤ 2 := single_point_gen W hd he deficit small ne cover hcom y2 A2
     (fun g hg => sub (mem_filter.mp hg).1)
     (fun g hg => by
       obtain ⟨hgT, h⟩ := mem_filter.mp hg
@@ -1085,6 +1095,23 @@ private theorem threaded_six_lt (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) 
   have k3 := card_union_le B A1
   omega
 
+/-- The six-step bound under the weakened common-mark condition. -/
+private theorem threaded_six_gen (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (he : e ∈ S)
+    (deficit : M.card < S.card) (small : S.card ≤ 16) (ne : M.Nonempty) {Y : Finset ℕ}
+    (cover : ∀ m ∈ M, d ∣ m ∨ e ∣ m ∨ m ∈ Y) (y1 y2 : ℕ) (hY : ∀ m ∈ Y, m = y1 ∨ m = y2)
+    (hcom : ∀ δ : ℕ, 0 < δ → 3*δ < 4*N → d ∣ δ → e ∣ δ → False)
+    (T : Finset ℕ) (sub : T ⊆ S)
+    (hT : ∀ g ∈ T, g < N ∧ ¬ d ∣ 2*g ∧ ¬ e ∣ 2*g ∧ Threaded x N Y g) : T.card ≤ 6 := by
+  rcases lt_trichotomy y1 y2 with l | l | l
+  · exact threaded_six_lt W hd he deficit small ne cover hY l hcom T sub hT
+  · refine threaded_six_lt W hd he deficit small ne cover (y1 := y1) (y2 := y1 + 1)
+      (fun m hm => ?_) (by omega) hcom T sub hT
+    rcases hY m hm with h | h
+    · exact .inl h
+    · exact .inl (h.trans l.symm)
+  · exact threaded_six_lt W hd he deficit small ne cover (fun m hm => (hY m hm).symm) l
+      hcom T sub hT
+
 /-- With the outside marks among `y1, y2` and at most one common mark of the two lattices,
 at most six steps are threaded through the outside marks. -/
 theorem window_threaded_six (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (he : e ∈ S)
@@ -1092,16 +1119,9 @@ theorem window_threaded_six (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (he 
     (cover : ∀ m ∈ M, d ∣ m ∨ e ∣ m ∨ m ∈ Y) (y1 y2 : ℕ) (hY : ∀ m ∈ Y, m = y1 ∨ m = y2)
     (common : ∀ u ∈ M, ∀ v ∈ M, d ∣ u → e ∣ u → d ∣ v → e ∣ v → u = v)
     (T : Finset ℕ) (sub : T ⊆ S)
-    (hT : ∀ g ∈ T, g < N ∧ ¬ d ∣ 2*g ∧ ¬ e ∣ 2*g ∧ Threaded x N Y g) : T.card ≤ 6 := by
-  rcases lt_trichotomy y1 y2 with l | l | l
-  · exact threaded_six_lt W hd he deficit small ne cover hY l common T sub hT
-  · refine threaded_six_lt W hd he deficit small ne cover (y1 := y1) (y2 := y1 + 1)
-      (fun m hm => ?_) (by omega) common T sub hT
-    rcases hY m hm with h | h
-    · exact .inl h
-    · exact .inl (h.trans l.symm)
-  · exact threaded_six_lt W hd he deficit small ne cover (fun m hm => (hY m hm).symm) l
-      common T sub hT
+    (hT : ∀ g ∈ T, g < N ∧ ¬ d ∣ 2*g ∧ ¬ e ∣ 2*g ∧ Threaded x N Y g) : T.card ≤ 6 :=
+  threaded_six_gen W hd he deficit small ne cover y1 y2 hY
+    (fun δ p q h1 h2 => two_common W ne hd common p (by omega) h1 h2) T sub hT
 
 /-- Shapes (8,5) and (8,6) close: with the outside marks among `y1, y2` and at most one common
 mark of the two lattices, the family has at most fifteen steps. -/
@@ -1162,7 +1182,7 @@ outside marks). -/
 private theorem threaded_by_marks (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (he : e ∈ S)
     (deficit : M.card < S.card) (small : S.card ≤ 16) (ne : M.Nonempty) {Y : Finset ℕ}
     (cover : ∀ m ∈ M, d ∣ m ∨ e ∣ m ∨ m ∈ Y) (YM : ∀ m ∈ Y, m ∈ M) (two : Y.card ≤ 2)
-    (common : ∀ u ∈ M, ∀ v ∈ M, d ∣ u → e ∣ u → d ∣ v → e ∣ v → u = v)
+    (hcom : ∀ δ : ℕ, 0 < δ → 3*δ < 4*N → d ∣ δ → e ∣ δ → False)
     (T : Finset ℕ) (sub : T ⊆ S)
     (hT : ∀ g ∈ T, g < N ∧ ¬ d ∣ 2*g ∧ ¬ e ∣ 2*g ∧ Threaded x N Y g) :
     T.card ≤ 3 * Y.card := by
@@ -1181,7 +1201,7 @@ private theorem threaded_by_marks (W : Window x N S M) {d e : ℕ} (hd : d ∈ S
       rw [hy, mem_singleton] at hu
       exact hu
     obtain ⟨ylo, yhi, -⟩ := (W.marks y).mp (YM y yY)
-    have c2 := window_single_point_two W hd he deficit small ne cover common y T sub
+    have c2 := single_point_gen W hd he deficit small ne cover hcom y T sub
       (fun g hg => by
         obtain ⟨gN, nd, nE, th⟩ := hT g hg
         obtain ⟨u, hu, dv⟩ := threaded_meets W ne (sub hg) gN th
@@ -1190,10 +1210,10 @@ private theorem threaded_by_marks (W : Window x N S M) {d e : ℕ} (hd : d ∈ S
         exact ⟨gN, nd, nE, th, ⟨yY, dv, ylo, yhi, fun v hv _ _ _ => one v hv⟩⟩)
     omega
   · obtain ⟨a, b, -, hab⟩ := card_eq_two.mp h2
-    have c6 := window_threaded_six W hd he deficit small ne cover a b
+    have c6 := threaded_six_gen W hd he deficit small ne cover a b
       (fun m hm => by
         rw [hab, mem_insert, mem_singleton] at hm
-        exact hm) common T sub hT
+        exact hm) hcom T sub hT
     omega
 
 /-- **No 13-mark pair with at most one common mark.** Two selected rows of a deficient family
@@ -1236,7 +1256,7 @@ theorem window_pair_cap_common (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (
       (mem_inter.mpr ⟨mem_filter.mpr ⟨hv, dv⟩, mem_filter.mpr ⟨hv, ev⟩⟩)
   obtain ⟨T, sub, prop, le⟩ := window_pair_ledger W (M \ (inside M d ∪ inside M e)) cover
   have tT := threaded_by_marks W hd he deficit small ne cover (fun m hm => (mem_sdiff.mp hm).1)
-    (by omega) common T sub prop
+    (by omega) (fun δ p q h1 h2 => two_common W ne hd common p (by omega) h1 h2) T sub prop
   have h1 := half_le_hits W hd deficit small (by omega)
   have h2 := half_le_hits W he deficit small (by omega)
   omega
@@ -1266,6 +1286,168 @@ theorem window_pair_cap (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (he : e 
     omega
   · omega
 
+/-! ## The (8,7) pair
+
+`window_pair_cap` leaves one 13-mark shape: an eight-hit row `d` and a seven-hit row `e`
+sharing two marks. Here `d < e` (eight-hit minimum), `N ≤ 3d` and `6e < 3N`, so every
+positive common multiple of the two lattices is at least `4N/3`. That is all the one-mark
+bound needs. The eight-hit row also absorbs the step `N` into its slots: `2g/d = 6` forces
+`g = 3d = N`. -/
+
+private theorem far_common {N d e δ : ℕ} (hd3 : N ≤ 3*d) (he6 : e * 6 < 3*N) (de : d < e)
+    (pos : 0 < δ) (h1 : d ∣ δ) (h2 : e ∣ δ) : 4*N ≤ 3*δ := by
+  obtain ⟨k, hk⟩ := h1
+  obtain ⟨j, hj⟩ := h2
+  by_contra c
+  have k3 : k ≤ 3 := by
+    by_contra c'
+    have := Nat.mul_le_mul_left d (show 4 ≤ k by omega)
+    omega
+  have j1 : 1 ≤ j := by
+    rcases Nat.eq_zero_or_pos j with h | h
+    · rw [h, Nat.mul_zero] at hj
+      omega
+    · exact h
+  have j2 : j ≤ 2 := by
+    by_contra c'
+    have h3 := Nat.mul_le_mul_left e (show 3 ≤ j by omega)
+    have h4 := Nat.mul_le_mul_left d k3
+    omega
+  rcases (show k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 by omega) with h | h | h | h <;>
+    rcases (show j = 1 ∨ j = 2 by omega) with h' | h' <;> subst h <;> subst h' <;> omega
+
+/-- An eight-hit row's half-commensurate steps together with `N` number at most five. -/
+private theorem half_eight_N (W : Window x N S M) {d : ℕ} (hd : d ∈ S)
+    (deficit : M.card < S.card) (small : S.card ≤ 16) (eight : (inside M d).card = 8) :
+    (S.filter fun g => d ∣ 2*g ∨ g = N).card ≤ 5 := by
+  have dp := (W.steps d hd).1
+  obtain ⟨a, ha, -, -, -⟩ := far_pair (h := 7) dp (by omega)
+  have ne : M.Nonempty := ⟨a, (mem_filter.mp ha).1⟩
+  have hN := window_third W hd deficit small ne
+  have sp := row_span W (h := 7) dp (by omega)
+  have sub : S.filter (fun g => d ∣ 2*g ∨ g = N) ⊆
+      insert N ((range 4).image fun k => d*(k+2)/2) := by
+    intro g hg
+    obtain ⟨hgS, h⟩ := mem_filter.mp hg
+    have gN := (W.steps g hgS).2
+    have g3 := window_third W hgS deficit small ne
+    rcases h with ⟨k, hk⟩ | h
+    · by_cases k6 : k = 6
+      · subst k6
+        exact mem_insert.mpr (.inl (by omega))
+      · have k2 : 2 ≤ k := by
+          by_contra c
+          have := Nat.mul_le_mul_left d (show k ≤ 1 by omega)
+          omega
+        have k5 : k ≤ 5 := by
+          by_contra c
+          have := Nat.mul_le_mul_left d (show 7 ≤ k by omega)
+          omega
+        refine mem_insert.mpr (.inr (mem_image.mpr ⟨k - 2, mem_range.mpr (by omega), ?_⟩))
+        show d * (k - 2 + 2) / 2 = g
+        rw [show k - 2 + 2 = k by omega]
+        omega
+    · exact mem_insert.mpr (.inl h)
+  have c1 := card_le_card sub
+  have c2 := card_insert_le N ((range 4).image fun k => d*(k+2)/2)
+  have c3 : ((range 4).image fun k => d*(k+2)/2).card ≤ 4 :=
+    card_image_le.trans (card_range 4).le
+  omega
+
+/-- The ledger with `N` charged to the row `d`. -/
+private theorem pair_ledger_N (W : Window x N S M) {d e : ℕ} (Y : Finset ℕ)
+    (cover : ∀ m ∈ M, d ∣ m ∨ e ∣ m ∨ m ∈ Y) :
+    ∃ T ⊆ S, (∀ g ∈ T, g < N ∧ ¬ d ∣ 2*g ∧ ¬ e ∣ 2*g ∧ Threaded x N Y g) ∧
+      S.card ≤ (S.filter fun g => d ∣ 2*g ∨ g = N).card + (S.filter fun g => e ∣ 2*g).card +
+        T.card := by
+  classical
+  refine ⟨S.filter fun g => g < N ∧ ¬ d ∣ 2*g ∧ ¬ e ∣ 2*g ∧ Threaded x N Y g,
+    filter_subset _ _, fun g hg => (mem_filter.mp hg).2, ?_⟩
+  have sub : S ⊆ ((S.filter fun g => d ∣ 2*g ∨ g = N) ∪ (S.filter fun g => e ∣ 2*g)) ∪
+      (S.filter fun g => g < N ∧ ¬ d ∣ 2*g ∧ ¬ e ∣ 2*g ∧ Threaded x N Y g) := by
+    intro g hg
+    have gN := (W.steps g hg).2
+    by_cases hd : d ∣ 2*g ∨ g = N
+    · exact mem_union_left _ (mem_union_left _ (mem_filter.mpr ⟨hg, hd⟩))
+    by_cases he : e ∣ 2*g
+    · exact mem_union_left _ (mem_union_right _ (mem_filter.mpr ⟨hg, he⟩))
+    rw [not_or] at hd
+    refine mem_union_right _ (mem_filter.mpr ⟨hg, by omega, hd.1, he, ?_⟩)
+    unfold Threaded
+    intro u dv lo hi
+    rcases forcing W cover hg dv lo hi with h | h | h
+    · exact (hd.1 h).elim
+    · exact (he h).elim
+    · exact h
+  have c1 := card_union_le
+    ((S.filter fun g => d ∣ 2*g ∨ g = N) ∪ (S.filter fun g => e ∣ 2*g))
+    (S.filter fun g => g < N ∧ ¬ d ∣ 2*g ∧ ¬ e ∣ 2*g ∧ Threaded x N Y g)
+  have c3 := card_union_le (S.filter fun g => d ∣ 2*g ∨ g = N) (S.filter fun g => e ∣ 2*g)
+  have c4 := card_le_card sub
+  omega
+
+/-- **The (8,7) pair.** An eight-hit row and a seven-hit row of a deficient family cover at
+most twelve marks. -/
+theorem window_pair_eight_seven (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (he : e ∈ S)
+    (deficit : M.card < S.card) (small : S.card ≤ 16) (eight : (inside M d).card = 8)
+    (seven : (inside M e).card = 7) :
+    (inside M d ∪ inside M e).card ≤ 12 := by
+  classical
+  by_contra big
+  rw [not_le] at big
+  have dp := (W.steps d hd).1
+  have ep := (W.steps e he).1
+  obtain ⟨a, ha, -, -, -⟩ := far_pair (h := 7) dp (by omega)
+  have ne : M.Nonempty := ⟨a, (mem_filter.mp ha).1⟩
+  have hd3 := window_third W hd deficit small ne
+  have he6 := row_span W (h := 6) ep (by omega)
+  have de : d < e := by
+    have le := window_eight_minimum W hd he deficit small eight
+    rcases Nat.lt_or_ge d e with h | h
+    · exact h
+    · have eq : d = e := by omega
+      subst eq
+      omega
+  have hcom : ∀ δ : ℕ, 0 < δ → 3*δ < 4*N → d ∣ δ → e ∣ δ → False := fun δ p q h1 h2 => by
+    have := far_common hd3 he6 de p h1 h2
+    omega
+  have usub : inside M d ∪ inside M e ⊆ M := fun m hm => by
+    rcases mem_union.mp hm with h | h
+    · exact (mem_filter.mp h).1
+    · exact (mem_filter.mp h).1
+  have cY := card_sdiff_add_card_eq_card usub
+  have cover : ∀ m ∈ M, d ∣ m ∨ e ∣ m ∨ m ∈ M \ (inside M d ∪ inside M e) := by
+    intro m hm
+    by_cases h1 : d ∣ m
+    · exact .inl h1
+    by_cases h2 : e ∣ m
+    · exact .inr (.inl h2)
+    refine .inr (.inr (mem_sdiff.mpr ⟨hm, fun h => ?_⟩))
+    rcases mem_union.mp h with h | h
+    · exact h1 (mem_filter.mp h).2
+    · exact h2 (mem_filter.mp h).2
+  obtain ⟨T, sub, prop, le⟩ := pair_ledger_N W (M \ (inside M d ∪ inside M e)) cover
+  have tT := threaded_by_marks W hd he deficit small ne cover (fun m hm => (mem_sdiff.mp hm).1)
+    (by omega) hcom T sub prop
+  have h1 := half_eight_N W hd deficit small eight
+  have h2 := window_half_seven W he deficit small seven
+  omega
+
+/-- **No 13-mark pair.** Two distinct selected rows of a deficient family of at most sixteen
+steps cover at most twelve marks. -/
+theorem window_pair_twelve (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (he : e ∈ S)
+    (deficit : M.card < S.card) (small : S.card ≤ 16) (de : d ≠ e) :
+    (inside M d ∪ inside M e).card ≤ 12 := by
+  obtain ⟨c13, eq⟩ := window_pair_cap W hd he deficit small de
+  by_contra big
+  rw [not_le] at big
+  obtain ⟨-, h | h⟩ := eq (by omega)
+  · have := window_pair_eight_seven W hd he deficit small h.1 h.2
+    omega
+  · have := window_pair_eight_seven W he hd deficit small h.2 h.1
+    rw [union_comm] at this
+    omega
+
 end F3Book
 
 #print axioms F3Book.threaded_meets
@@ -1287,3 +1469,5 @@ end F3Book
 #print axioms F3Book.window_pair_cap_common
 #print axioms F3Book.window_two_eight
 #print axioms F3Book.window_pair_cap
+#print axioms F3Book.window_pair_eight_seven
+#print axioms F3Book.window_pair_twelve

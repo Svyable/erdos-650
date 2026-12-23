@@ -51,7 +51,7 @@ jobs:
           lake env lean -DwarningAsError=true "$combined" | tee audit.log
           python3 - <<'PY'
           import pathlib,re
-          expected = {'F3Book.threaded_meets', 'F3Book.window_pair_ledger', 'F3Book.window_half_six', 'F3Book.window_half_eight', 'F3Book.window_half_seven', 'F3Book.window_half_five_six', 'F3Book.window_eight_minimum', 'F3Book.window_pair_wall_eight', 'F3Book.window_pair_wall_seven', 'F3Book.window_pair_neck_eight', 'F3Book.window_pair_neck_seven', 'F3Book.window_both_marks_two', 'F3Book.window_single_point_two', 'F3Book.window_threaded_six', 'F3Book.window_pair_eight_closed', 'F3Book.window_pair_seven_closed', 'F3Book.window_pair_cap_common', 'F3Book.window_two_eight', 'F3Book.window_pair_cap'}
+          expected = {'F3Book.threaded_meets', 'F3Book.window_pair_ledger', 'F3Book.window_half_six', 'F3Book.window_half_eight', 'F3Book.window_half_seven', 'F3Book.window_half_five_six', 'F3Book.window_eight_minimum', 'F3Book.window_pair_wall_eight', 'F3Book.window_pair_wall_seven', 'F3Book.window_pair_neck_eight', 'F3Book.window_pair_neck_seven', 'F3Book.window_both_marks_two', 'F3Book.window_single_point_two', 'F3Book.window_threaded_six', 'F3Book.window_pair_eight_closed', 'F3Book.window_pair_seven_closed', 'F3Book.window_pair_cap_common', 'F3Book.window_two_eight', 'F3Book.window_pair_cap', 'F3Book.window_pair_eight_seven', 'F3Book.window_pair_twelve'}
           allowed = {'propext','Classical.choice','Quot.sound'}
           rows = re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)", pathlib.Path("audit.log").read_text())
           assert len(rows) == len(expected) and {x for x,_ in rows} == expected, rows
