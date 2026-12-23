@@ -1,0 +1,100 @@
+name: Archival replay of open 3N first failure at 17
+# Standalone replay from the preserved Dec 20 artifacts, without the
+# original assembly jobs: download every artifact zip of run 50579422593
+# plus the source archive of run 50672883891, verify each zip SHA-256
+# against research/f3-source-archive/inputs.json (and the source tarball
+# against its published digest), unpack the donor oleans into one
+# workspace, and compose-sixteen.sh rebuilds RankedRank15 +
+# KernelClosure.first_failure warning-fatal on Lean v4.33.1 / pinned
+# Mathlib, with every donor import deleted in turn as a negative control
+# and a transitive axiom audit (standard three only).
+# The same zips are preserved locally with identical digests; this
+# workflow is the reproducible record while the Actions copies live.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f3-archival-replay.yml'
+      - 'research/f3-kernel-trees/PRESERVATION.md'
+      - 'research/f3-source-archive/inputs.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+env:
+  MATHLIB_SHA: 0df444a360eaa60ab8c11dca51a86af692955474
+  ASSEMBLY_RUN: '50579422593'
+  SOURCE_RUN: '50672883891'
+  SOURCE_TAR_SHA256: caf09f498aa64d0898024d64288ad08e7db34532cce5e9e9e36c4b1d5d21227f
+jobs:
+  archival-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: leanprover-community/mathlib4, ref: '${{ env.MATHLIB_SHA }}', path: mathlib-pinned, persist-credentials: false}
+      - name: Install Lean and pinned imports
+        run: bash research/f3-kernel-trees/ci-lean.sh
+      - name: Download preserved artifact zips and verify digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/zips"
+          python3 - <<'PY'
+          import json, os, subprocess, hashlib, pathlib
+          inputs = json.load(open('research/f3-source-archive/inputs.json'))
+          zips = pathlib.Path(os.environ['RUNNER_TEMP']) / 'zips'
+          for e in inputs:
+              out = zips / f"{e['name']}.zip"
+              with open(out, 'wb') as f:
+                  subprocess.run(['gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{e['id']}/zip"],
+                                 stdout=f, check=True)
+              h = hashlib.sha256(out.read_bytes()).hexdigest()
+              assert h == e['sha256'], f"{e['name']} digest mismatch {h}"
+              print(f"verified {e['name']} {h}")
+          print(f"inputs.json verified {len(inputs)}/{len(inputs)}")
+          PY
+          # base-workspace and the source archive are not in inputs.json;
+          # fetch them by run and verify the source tarball digest.
+          gh run download "$ASSEMBLY_RUN" --name base-workspace --dir "$RUNNER_TEMP/base"
+          gh run download "$SOURCE_RUN" --name first-failure-lean-sources --dir "$RUNNER_TEMP/src-archive"
+          echo "$SOURCE_TAR_SHA256  $RUNNER_TEMP/src-archive/FirstFailure.tar.zst" | sha256sum --strict -c -
+      - name: One workspace from the preserved donor oleans
+        shell: bash
+        run: |
+          set -euo pipefail
+          w="$RUNNER_TEMP/work"; mkdir -p "$w" "$RUNNER_TEMP/unzip"
+          unzip -o -q "$RUNNER_TEMP/zips/lower-workspace.zip" -d "$RUNNER_TEMP/unzip"
+          tar -C "$w" -I zstd -xf "$RUNNER_TEMP/unzip/lower.tar.zst"
+          for z in "$RUNNER_TEMP"/zips/donor-*.zip; do
+            rm -rf "$RUNNER_TEMP/unzip"; mkdir -p "$RUNNER_TEMP/unzip"
+            unzip -o -q "$z" -d "$RUNNER_TEMP/unzip"
+            for t in "$RUNNER_TEMP"/unzip/*.tar.zst; do tar -C "$w" -I zstd -xf "$t"; done
+          done
+          test "$(ls -d "$w"/P15_* | wc -l)" = 26
+          (cd "$w" && sha256sum --strict -c --ignore-missing "$RUNNER_TEMP/base/SHA256SUMS-olean.txt")
+          find "$w" -name '*.olean*' -exec touch {} +
+          rm -f "$w/RankedRank15.olean" "$w/FirstFailure.olean" "$w/FirstFailureSkeleton.olean"
+      - name: Archival replay — RankedRank15, every donor required, first failure at 17
+        shell: bash
+        run: |
+          set -euo pipefail
+          F3_MATHLIB="$PWD/mathlib-pinned" research/f3-kernel-trees/compose-sixteen.sh "$RUNNER_TEMP/work" \
+            2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -F "'KernelClosure.first_failure' depends on axioms: [propext, Classical.choice, Quot.sound]" \
+            "$RUNNER_TEMP/work/FirstFailure.log"
+          echo "ARCHIVAL REPLAY PASS: KernelClosure.first_failure rebuilt from preserved artifacts, standard axioms only" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: archival-replay-logs
+          path: |
+            ${{ runner.temp }}/work/RankedRank15.log
+            ${{ runner.temp }}/work/FirstFailure*.log
+            ${{ runner.temp }}/work/*.expected-failure.txt
+          retention-days: 90
+          if-no-files-found: warn

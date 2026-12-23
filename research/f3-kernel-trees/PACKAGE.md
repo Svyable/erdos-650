@@ -1,7 +1,7 @@
 # Open-3N f₃ package prep (draft — not submitted)
 
 **Exact label:** open-3N variant result, assembled in Lean 2026-12-20,
-archival replay outstanding. Not the original Erdős 650 open-2N
+archival replay PASS 2026-12-22 (run 51199875345; see PRESERVATION.md). Not the original Erdős 650 open-2N
 statement. No Palomar/upstream submission is made or claimed ready;
 submission is Sven Hardy Benson's per-action decision.
 
@@ -28,14 +28,16 @@ i.e. the first failure of `f₃(m) = m` is at `m = 17`
   expires 2027-03-20. Donor artifacts of run 50579422593 expire
   2026-12-27.
 
-## Remaining certification step (the wall)
+## Archival replay (done 2026-12-22)
 
-Standalone archival replay from the preserved source archive, without
-the original run's artifacts: unpack, build `KernelClosure.first_failure`
-warning-fatal on the pinned toolchain, transitive axiom audit
-(standard three only), missing-donor control must fail. Until that
-replay is on record this package is **draft**, whatever the assembled
-run shows.
+All donor/source artifacts preserved locally before the 2026-12-27
+expiry (30 zips, 3.9 GB, 28/28 `inputs.json` digests verified) and
+standalone archival replay PASS in run 51199875345: RankedRank15 +
+`KernelClosure.first_failure` rebuilt warning-fatal on the pinned
+toolchain from the preserved artifacts, all 26 donor-import negative
+controls failed as required, axioms standard three only. Record:
+`PRESERVATION.md`. Remaining before submission: prior-art/priority
+audit and Sven's explicit go-ahead.
 
 ## License scope
 
