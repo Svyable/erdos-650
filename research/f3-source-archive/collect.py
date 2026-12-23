@@ -1,5 +1,18 @@
-"""Recover generated Lean sources, without trusting binaries from prior runs."""
+"""Recover generated Lean sources, without trusting binaries from prior runs.
+
+Inputs are the preserved wrapper artifacts (preserved-50578012427-*,
+expires 2027-03-22), same pins as research/f3-fresh/inputs.json: each
+wrapper contains PROVENANCE.txt, optionally SHA256SUMS, and one inner
+zip.  The inner zip is verified against the pinned sha256 before any
+source is read; wrapper SHA256SUMS must agree with that pin and
+PROVENANCE.txt must name source run 50578012427.  The original
+assembly-run artifact id/sha256 stay in inputs.json for provenance
+only (the preserved inner zips are byte-different containers of the
+same file contents; see research/f3-fresh/restore.py).  Only .lean
+sources are read out of the inner zip / its .tar.zst payloads.
+"""
 import hashlib
+import io
 import json
 import subprocess
 import tarfile
@@ -8,6 +21,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+SOURCE_RUN = "50578012427"
 EXTERNAL = {"Mathlib", "Lean", "Init", "Std", "Batteries", "Qq", "Aesop"}
 files = {}
 deps = {}
@@ -60,10 +74,26 @@ def collect(item, out):
         url = "repos/Svyable/erdos-650/actions/artifacts/{}/zip".format(item["id"])
         with z.open("wb") as dst:
             subprocess.run(["gh", "api", url], stdout=dst, check=True)
-        with z.open("rb") as src:
-            if hashlib.file_digest(src, "sha256").hexdigest() != item["sha256"]:
-                raise ValueError("digest mismatch " + item["name"])
-        with zipfile.ZipFile(z) as archive:
+        with zipfile.ZipFile(z) as wrapper:
+            names = wrapper.namelist()
+            if item["inner"] not in names:
+                raise ValueError(
+                    "inner missing " + item["name"] + ": " + repr(names))
+            if "PROVENANCE.txt" in names:
+                provenance = wrapper.read("PROVENANCE.txt").decode()
+                if "source_run=" + SOURCE_RUN not in provenance:
+                    raise ValueError(
+                        "unexpected provenance " + item["name"]
+                        + ": " + repr(provenance))
+            if "SHA256SUMS" in names:
+                sums = wrapper.read("SHA256SUMS").decode().strip()
+                if sums != item["sha256"] + "  " + item["inner"]:
+                    raise ValueError(
+                        "wrapper SHA256SUMS mismatch " + item["name"])
+            inner = wrapper.read(item["inner"])
+        if hashlib.sha256(inner).hexdigest() != item["sha256"]:
+            raise ValueError("digest mismatch " + item["name"])
+        with zipfile.ZipFile(io.BytesIO(inner)) as archive:
             for name in archive.namelist():
                 if name.endswith(".lean"):
                     with archive.open(name) as src:
@@ -91,6 +121,8 @@ def main():
     import shutil
     manifest = ROOT / "inputs.json"
     inputs = json.loads(manifest.read_text())
+    if len(inputs) != 28:
+        raise ValueError("expected 28 inputs, got " + str(len(inputs)))
     donors = {a["name"][6:] + ".All" for a in inputs if a["name"].startswith("donor-")}
     if len(donors) != 26:
         raise ValueError("expected 26 donors")

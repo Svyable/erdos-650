@@ -8,8 +8,12 @@ generated sources and compiled modules from several prior jobs.
 Credit belongs to the contributors recorded in that history, including the
 AI-assisted proof and certificate generation described in the repository.
 
-The recovery script checks the SHA-256 of each downloaded ZIP against inputs.json.
-It reads only Lean sources from those archives. It walks ordinary one-line module
+The recovery script downloads the preserved wrapper artifacts
+(preserved-50578012427-*, expires 2027-03-22; same pins as
+research/f3-fresh/inputs.json), verifies each inner ZIP against the
+SHA-256 pin in inputs.json (wrapper SHA256SUMS and PROVENANCE.txt must
+agree), and reads only Lean sources from those inner archives. The
+original assembly-run ids/digests remain in inputs.json for provenance. It walks ordinary one-line module
 imports starting at FirstFailure and requires all 26 donor roots to be reachable.
 It does not elaborate Lean. The order file is a replay aid, not proof evidence.
 
@@ -32,5 +36,8 @@ printf 'import FirstFailure\n#print axioms KernelClosure.first_failure\n' | lean
 
 Check the final report for standard axioms only. Independent replay, a
 statement comparison and a license review are separate steps before registry
-submission. The source ZIPs expire in December 2026, so retain the generated
-tarball and its digest. The Actions copy is temporary.
+submission. The preserved wrappers expire 2027-03-22, so retain the
+generated tarball and its digest. The Actions copy is temporary. Note
+the tarball embeds inputs.json and this README, so its digest differs
+from the originally published caf09f49... tarball after the preserved
+repoint; the invariant is the .lean closure (order.txt / SHA256SUMS).

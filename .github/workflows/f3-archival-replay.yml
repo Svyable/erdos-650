@@ -1,8 +1,9 @@
 name: Archival replay of open 3N first failure at 17
 # Standalone replay from the preserved Dec 20 artifacts, without the
-# original assembly jobs: download every artifact zip of run 50579422593
-# plus the source archive of run 50672883891, verify each zip SHA-256
-# against research/f3-source-archive/inputs.json (and the source tarball
+# original assembly jobs: download the preserved wrapper artifacts
+# (preserved-50578012427-*, expires 2027-03-22) pinned in
+# research/f3-source-archive/inputs.json, verify each inner zip SHA-256
+# against that pin (and the source tarball
 # against its published digest), unpack the donor oleans into one
 # workspace, and compose-sixteen.sh rebuilds RankedRank15 +
 # KernelClosure.first_failure warning-fatal on Lean v4.33.1 / pinned
@@ -44,16 +45,34 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/zips"
           python3 - <<'PY'
-          import json, os, subprocess, hashlib, pathlib
+          import io, json, os, subprocess, hashlib, pathlib, zipfile
           inputs = json.load(open('research/f3-source-archive/inputs.json'))
+          if len(inputs) != 28:
+              raise SystemExit(f"expected 28 inputs, got {len(inputs)}")
           zips = pathlib.Path(os.environ['RUNNER_TEMP']) / 'zips'
           for e in inputs:
-              out = zips / f"{e['name']}.zip"
-              with open(out, 'wb') as f:
+              wrapper_path = zips / f"{e['name']}.wrapper.zip"
+              with open(wrapper_path, 'wb') as f:
                   subprocess.run(['gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{e['id']}/zip"],
                                  stdout=f, check=True)
-              h = hashlib.sha256(out.read_bytes()).hexdigest()
-              assert h == e['sha256'], f"{e['name']} digest mismatch {h}"
+              with zipfile.ZipFile(wrapper_path) as wrapper:
+                  names = wrapper.namelist()
+                  if e['inner'] not in names:
+                      raise SystemExit(f"{e['name']}: inner {e['inner']} missing from {names}")
+                  if 'PROVENANCE.txt' in names:
+                      provenance = wrapper.read('PROVENANCE.txt').decode()
+                      if 'source_run=50578012427' not in provenance:
+                          raise SystemExit(f"{e['name']}: unexpected provenance {provenance!r}")
+                  if 'SHA256SUMS' in names:
+                      sums = wrapper.read('SHA256SUMS').decode().strip()
+                      if sums != f"{e['sha256']}  {e['inner']}":
+                          raise SystemExit(f"{e['name']}: wrapper SHA256SUMS {sums!r} != pin")
+                  inner = wrapper.read(e['inner'])
+              h = hashlib.sha256(inner).hexdigest()
+              if h != e['sha256']:
+                  raise SystemExit(f"{e['name']} digest mismatch {h}")
+              (zips / f"{e['name']}.zip").write_bytes(inner)
+              wrapper_path.unlink()
               print(f"verified {e['name']} {h}")
           print(f"inputs.json verified {len(inputs)}/{len(inputs)}")
           PY
