@@ -1,0 +1,16 @@
+(16, 4, 7, 4, 0) mode=nodeg split=pure flags=None top=False: unsat 20.3s
+(16, 4, 7, 4, 1) mode=base split=pure flags=None top=False: unsat 0.2s
+(16, 4, 7, 4, 1) mode=base split=long flags=None top=False: unsat 3.4s
+(16, 4, 7, 4, 1) mode=nodeg split=pure flags=None top=False: unsat 3.2s
+(16, 4, 7, 4, 1) mode=nodeg split=long flags=None top=False: unsat 6.1s
+(16, 4, 7, 4, 0) mode=base split=pure flags=None top=False: unsat 37.2s
+(16, 4, 7, 4, 0) mode=nodeg split=all flags=(0, 1) top=True: unsat 57.4s
+(16, 4, 7, 4, 0) mode=base split=all flags=(0, 1) top=True: unsat 64.2s
+(16, 4, 7, 4, 0) mode=nodeg split=long flags=None top=False: unsat 134.7s
+(16, 4, 7, 4, 0) mode=base split=long flags=None top=False: unsat 136.9s
+(17, 6, 4, 6, 0) mode=base split=pure flags=None top=False: sat 8.1s
+(16, 4, 7, 4, 0) mode=dual4 split=all flags=(0, 1) top=True: unsat 76.1s
+(17, 6, 4, 6, 0) mode=base split=long flags=None top=False: unsat 64.7s
+(17, 6, 4, 6, 0) mode=nodeg split=long flags=None top=False: unsat 87.1s
+(16, 4, 7, 4, 0) mode=base split=all flags=(0, 0) top=True: unsat 277.3s
+(16, 4, 7, 4, 0) mode=dual4 split=all flags=(0, 0) top=True: unsat 334.8s
