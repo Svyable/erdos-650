@@ -509,6 +509,632 @@ theorem window_pair_neck_seven (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (
   have := neck T sub prop
   omega
 
+/-! ## Two outside marks: at most six threaded steps
+
+Let the outside marks be `y1 < y2`. A threaded step meets `Y` at one or both marks.
+
+* `window_both_marks_two`: at most two steps meet both marks. Such a step divides
+  `D = y2 - y1` with `D ∈ {g, 2g, 3g}`, and `D = g` and `D = 3g'` cannot both happen because
+  `g < N ≤ 3g'`.
+* `window_single_point_two`: at most two steps meet `Y` only at a given mark `y`. Such a step is
+  a forward end (`y - g` is not a hit), a backward end (`y + g` is not a hit) or a mirror (both
+  are hits). Two ends of one direction sit on opposite lattices, forward and backward ends never
+  share a mark, two mirrors sit on opposite lattices, and an end and a mirror never share a mark
+  (otherwise `g - f` or `2g - f` is a short common multiple of the two lattices).
+* `window_threaded_six`: hence at most `2 + 2 + 2 = 6` threaded steps.
+* `window_pair_eight_closed`, `window_pair_seven_closed`: the neck holds, so each 13-mark pair
+  shape carries at most fifteen steps.
+-/
+
+/-- The step `g` meets `Y` inside the window only at the mark `y`. -/
+structure SingleAt (x : ℝ) (N : ℕ) (Y : Finset ℕ) (g y : ℕ) : Prop where
+  mem : y ∈ Y
+  dvd : g ∣ y
+  lo : x < y
+  hi : (y : ℝ) < x + 3*N
+  only : ∀ u ∈ Y, g ∣ u → x < u → (u : ℝ) < x + 3*N → u = y
+
+/-- What a threaded step that meets `Y` only at `y` looks like near `y`. -/
+structure SingleProfile (x : ℝ) (N d e y g : ℕ) : Prop where
+  pos : 0 < g
+  lt : g < N
+  third : N ≤ 3*g
+  nd : ¬ d ∣ 2*g
+  ne : ¬ e ∣ 2*g
+  ylo : x < y
+  yhi : (y : ℝ) < x + 3*N
+  dvd : g ∣ y
+  low : (y : ℝ) ≤ x + 3*g
+  high : x + 3*N ≤ (y : ℝ) + 3*g
+  lat : ∀ u : ℕ, g ∣ u → x < u → (u : ℝ) < x + 3*N → u ≠ y → d ∣ u ∨ e ∣ u
+
+private theorem step_gap {X a b t : ℕ} (e : b = a + t) (h1 : X ∣ a) (h2 : X ∣ b) : X ∣ t :=
+  (Nat.dvd_add_iff_right h1).mpr (by rw [← e]; exact h2)
+
+private theorem iff_swap {P Q : Prop} (h : Q ↔ ¬ P) : P ↔ ¬ Q :=
+  ⟨fun hp hq => h.mp hq hp, fun hq => Classical.byContradiction fun hp => hq (h.mpr hp)⟩
+
+private theorem no_three {P Q R : Prop} (h1 : P ↔ ¬ Q) (h2 : P ↔ ¬ R) (h3 : Q ↔ ¬ R) :
+    False := by
+  tauto
+
+/-- Under `c ≤ 1`, no positive common multiple of the two lattices is shorter than `3N/2`. -/
+private theorem two_common (W : Window x N S M) (ne : M.Nonempty) {d e : ℕ} (hd : d ∈ S)
+    (common : ∀ u ∈ M, ∀ v ∈ M, d ∣ u → e ∣ u → d ∣ v → e ∣ v → u = v)
+    {δ : ℕ} (pos : 0 < δ) (bnd : 2*δ < 3*N) (hdδ : d ∣ δ) (heδ : e ∣ δ) : False := by
+  obtain ⟨a, l, r⟩ := base W ne
+  have h1 := Nat.lt_mul_div_succ a pos
+  have h0 := Nat.mul_div_le a δ
+  generalize a / δ = q at h1 h0
+  have h3 : δ * (q + 1) + δ + 1 ≤ a + 3*N := by
+    rw [Nat.mul_add, Nat.mul_one]
+    omega
+  have lo : x < ((δ * (q + 1) : ℕ) : ℝ) := by
+    have h2 : ((a + 1 : ℕ) : ℝ) ≤ ((δ * (q + 1) : ℕ) : ℝ) := Nat.cast_le.mpr h1
+    push_cast at h2 ⊢
+    linarith
+  have hi : ((δ * (q + 1) + δ : ℕ) : ℝ) < x + 3*N := by
+    have h4 := (Nat.cast_le (α := ℝ)).mpr h3
+    push_cast at h4 ⊢
+    linarith
+  have d0 : (0:ℝ) ≤ δ := Nat.cast_nonneg δ
+  have du : d ∣ δ * (q + 1) := dvd_trans hdδ (dvd_mul_right δ _)
+  have eu : e ∣ δ * (q + 1) := dvd_trans heδ (dvd_mul_right δ _)
+  have mu : δ * (q + 1) ∈ M :=
+    (W.marks _).mpr ⟨lo, by push_cast at hi ⊢; linarith, d, hd, du⟩
+  have mv : δ * (q + 1) + δ ∈ M :=
+    (W.marks _).mpr ⟨by push_cast at lo ⊢; linarith, hi, d, hd, Nat.dvd_add du hdδ⟩
+  have := common _ mu _ mv du eu (Nat.dvd_add du hdδ) (Nat.dvd_add eu heδ)
+  omega
+
+private theorem single_lat (W : Window x N S M) {d e g y : ℕ} {Y : Finset ℕ}
+    (cover : ∀ m ∈ M, d ∣ m ∨ e ∣ m ∨ m ∈ Y) (hg : g ∈ S) (sg : SingleAt x N Y g y) :
+    ∀ u : ℕ, g ∣ u → x < u → (u : ℝ) < x + 3*N → u ≠ y → d ∣ u ∨ e ∣ u := by
+  intro u dv lo hi hne
+  rcases cover u ((W.marks u).mpr ⟨lo, hi, g, hg, dv⟩) with h | h | h
+  · exact .inl h
+  · exact .inr h
+  · exact (hne (sg.only u h dv lo hi)).elim
+
+private theorem single_low (W : Window x N S M) {g y : ℕ} {Y : Finset ℕ} (hg : g ∈ S)
+    (th : Threaded x N Y g) (sg : SingleAt x N Y g y) : (y : ℝ) ≤ x + 3*g := by
+  have g0 := (W.steps g hg).1
+  have hx := W.left
+  have yhi := sg.hi
+  have gpos : (0:ℝ) < g := by exact_mod_cast g0
+  by_contra c
+  push_neg at c
+  have le : 3*g ≤ y := by
+    have : ((3*g : ℕ) : ℝ) ≤ y := by push_cast; linarith
+    exact_mod_cast this
+  have hu : ((y - 3*g : ℕ) : ℝ) = (y : ℝ) - 3*g := by
+    rw [Nat.cast_sub le]
+    push_cast
+    try ring
+  have dv : g ∣ y - 3*g := (Nat.dvd_add_iff_right (dvd_mul_left g 3)).mpr
+    (by rw [show 3*g + (y - 3*g) = y by omega]; exact sg.dvd)
+  have lo : x < ((y - 3*g : ℕ) : ℝ) := by rw [hu]; linarith
+  have hi : ((y - 3*g : ℕ) : ℝ) + 2*g < x + 3*N := by rw [hu]; linarith
+  rcases th _ dv lo hi with h | h | h
+  · have := sg.only _ h dv lo (by linarith)
+    omega
+  · have := sg.only _ h (Nat.dvd_add dv (dvd_refl g)) (by push_cast; linarith)
+      (by push_cast; linarith)
+    omega
+  · have := sg.only _ h (Nat.dvd_add dv (dvd_mul_left g 2)) (by push_cast; linarith)
+      (by push_cast; linarith)
+    omega
+
+private theorem single_high (W : Window x N S M) {g y : ℕ} {Y : Finset ℕ} (hg : g ∈ S)
+    (th : Threaded x N Y g) (sg : SingleAt x N Y g y) : x + 3*N ≤ (y : ℝ) + 3*g := by
+  have g0 := (W.steps g hg).1
+  have gpos : (0:ℝ) < g := by exact_mod_cast g0
+  have ylo := sg.lo
+  by_contra c
+  push_neg at c
+  have dv : g ∣ y + g := Nat.dvd_add sg.dvd (dvd_refl g)
+  rcases th (y + g) dv (by push_cast; linarith) (by push_cast; linarith) with h | h | h
+  · have := sg.only _ h dv (by push_cast; linarith) (by push_cast; linarith)
+    omega
+  · have := sg.only _ h (Nat.dvd_add dv (dvd_refl g)) (by push_cast; linarith)
+      (by push_cast; linarith)
+    omega
+  · have := sg.only _ h (Nat.dvd_add dv (dvd_mul_left g 2)) (by push_cast; linarith)
+      (by push_cast; linarith)
+    omega
+
+private theorem profile_of (W : Window x N S M) (deficit : M.card < S.card)
+    (small : S.card ≤ 16) (ne : M.Nonempty) {d e g y : ℕ} {Y : Finset ℕ}
+    (cover : ∀ m ∈ M, d ∣ m ∨ e ∣ m ∨ m ∈ Y) (hg : g ∈ S) (lt : g < N) (nd : ¬ d ∣ 2*g)
+    (nE : ¬ e ∣ 2*g) (th : Threaded x N Y g) (sg : SingleAt x N Y g y) :
+    SingleProfile x N d e y g :=
+  ⟨(W.steps g hg).1, lt, window_third W hg deficit small ne, nd, nE, sg.lo, sg.hi, sg.dvd,
+    single_low W hg th sg, single_high W hg th sg, single_lat W cover hg sg⟩
+
+private theorem up_hit {d e y g k : ℕ} (P : SingleProfile x N d e y g) (k0 : 0 < k)
+    (hi : (y : ℝ) + k*g < x + 3*N) : d ∣ y + k*g ∨ e ∣ y + k*g := by
+  have g0 : (0:ℝ) ≤ k*g := mul_nonneg (Nat.cast_nonneg k) (Nat.cast_nonneg g)
+  have ylo := P.ylo
+  have kg := Nat.mul_pos k0 P.pos
+  exact P.lat (y + k*g) (Nat.dvd_add P.dvd (dvd_mul_left g k)) (by push_cast; linarith)
+    (by push_cast; exact hi) (by omega)
+
+private theorem down_hit {d e y g k : ℕ} (P : SingleProfile x N d e y g) (k0 : 0 < k)
+    (hx : 0 ≤ x) (lo : x < (y : ℝ) - k*g) : k*g ≤ y ∧ (d ∣ y - k*g ∨ e ∣ y - k*g) := by
+  have g0 : (0:ℝ) ≤ k*g := mul_nonneg (Nat.cast_nonneg k) (Nat.cast_nonneg g)
+  have le : k*g ≤ y := by
+    have : ((k*g : ℕ) : ℝ) ≤ y := by push_cast; linarith
+    exact_mod_cast this
+  have kg := Nat.mul_pos k0 P.pos
+  have yhi := P.yhi
+  refine ⟨le, P.lat (y - k*g) ?_ ?_ ?_ (by omega)⟩
+  · exact (Nat.dvd_add_iff_right (dvd_mul_left g k)).mpr
+      (by rw [show k*g + (y - k*g) = y by omega]; exact P.dvd)
+  · rw [Nat.cast_sub le]
+    push_cast
+    exact lo
+  · rw [Nat.cast_sub le]
+    push_cast
+    linarith
+
+private theorem up1 {d e y g : ℕ} (P : SingleProfile x N d e y g)
+    (hi : (y : ℝ) + g < x + 3*N) : d ∣ y + g ∨ e ∣ y + g := by
+  simpa using up_hit (k := 1) P one_pos (by simpa using hi)
+
+private theorem up2 {d e y g : ℕ} (P : SingleProfile x N d e y g)
+    (hi : (y : ℝ) + 2*g < x + 3*N) : d ∣ y + 2*g ∨ e ∣ y + 2*g :=
+  up_hit (k := 2) P (by norm_num) (by push_cast; exact hi)
+
+private theorem down1 {d e y g : ℕ} (P : SingleProfile x N d e y g) (hx : 0 ≤ x)
+    (lo : x < (y : ℝ) - g) : g ≤ y ∧ (d ∣ y - g ∨ e ∣ y - g) := by
+  simpa using down_hit (k := 1) P one_pos hx (by simpa using lo)
+
+private theorem down2 {d e y g : ℕ} (P : SingleProfile x N d e y g) (hx : 0 ≤ x)
+    (lo : x < (y : ℝ) - 2*g) : 2*g ≤ y ∧ (d ∣ y - 2*g ∨ e ∣ y - 2*g) :=
+  down_hit (k := 2) P (by norm_num) hx (by push_cast; exact lo)
+
+/-! ### Arithmetic cores -/
+
+/-- Two ends of one direction lie on opposite lattices. -/
+private theorem core_ends {d e N δ pa pb : ℕ} (la : d ∣ pa ∨ e ∣ pa) (lb : d ∣ pb ∨ e ∣ pb)
+    (r : ∀ X, X ∣ pa → X ∣ pb → X ∣ δ) (pos : 0 < δ) (sm : 4*δ < N) (hd3 : N ≤ 3*d)
+    (he3 : N ≤ 3*e) : (d ∣ pa ↔ ¬ d ∣ pb) := by
+  constructor
+  · intro ha hb
+    have := Nat.le_of_dvd pos (r d ha hb)
+    omega
+  · intro hb
+    by_contra ha
+    have := Nat.le_of_dvd pos (r e (la.resolve_left ha) (lb.resolve_left hb))
+    omega
+
+/-- Two mirrors lie on opposite lattices. -/
+private theorem core_mirrors {d e N s s' δ m1 p1 m2 p2 : ℕ} (lm1 : d ∣ m1 ∨ e ∣ m1)
+    (lp1 : d ∣ p1 ∨ e ∣ p1) (lm2 : d ∣ m2 ∨ e ∣ m2) (lp2 : d ∣ p2 ∨ e ∣ p2)
+    (s1 : ∀ X, X ∣ m1 → X ∣ p1 → X ∣ s) (ds : ¬ d ∣ s) (es : ¬ e ∣ s)
+    (s2 : ∀ X, X ∣ m2 → X ∣ p2 → X ∣ s') (ds' : ¬ d ∣ s') (es' : ¬ e ∣ s')
+    (rm : ∀ X, X ∣ m1 → X ∣ m2 → X ∣ δ) (rp : ∀ X, X ∣ p1 → X ∣ p2 → X ∣ δ)
+    (pos : 0 < δ) (bnd : 2*δ < 3*N)
+    (hc : ∀ δ : ℕ, 0 < δ → 2*δ < 3*N → d ∣ δ → e ∣ δ → False) : (d ∣ m1 ↔ ¬ d ∣ m2) := by
+  constructor
+  · intro h1 h2
+    have ep1 : e ∣ p1 := lp1.resolve_left (fun h => ds (s1 d h1 h))
+    have ep2 : e ∣ p2 := lp2.resolve_left (fun h => ds' (s2 d h2 h))
+    exact hc δ pos bnd (rm d h1 h2) (rp e ep1 ep2)
+  · intro h2
+    by_contra h1
+    have em1 : e ∣ m1 := lm1.resolve_left h1
+    have em2 : e ∣ m2 := lm2.resolve_left h2
+    have dp1 : d ∣ p1 := lp1.resolve_right (fun h => es (s1 e em1 h))
+    have dp2 : d ∣ p2 := lp2.resolve_right (fun h => es' (s2 e em2 h))
+    exact hc δ pos bnd (rp d dp1 dp2) (rm e em1 em2)
+
+/-- An end `g` and a mirror `f` at one mark: the five hits `A, B` (end) and `m, p, q`
+(mirror) cannot be placed on two lattices. -/
+private theorem core_end_mirror {d e N g f A B m p q : ℕ}
+    (lA : d ∣ A ∨ e ∣ A) (lB : d ∣ B ∨ e ∣ B) (lm : d ∣ m ∨ e ∣ m) (lp : d ∣ p ∨ e ∣ p)
+    (lq : d ∣ q ∨ e ∣ q)
+    (rAB : ∀ X, X ∣ A → X ∣ B → X ∣ g) (rmp : ∀ X, X ∣ m → X ∣ p → X ∣ 2*f)
+    (rpq : ∀ X, X ∣ p → X ∣ q → X ∣ f) (rAp : ∀ X, X ∣ A → X ∣ p → X ∣ g - f)
+    (rAm : ∀ X, X ∣ A → X ∣ m → X ∣ g + f) (rmq : ∀ X, X ∣ m → X ∣ q → X ∣ 3*f)
+    (rBp : ∀ X, X ∣ B → X ∣ p → X ∣ 2*g - f)
+    (dg : ¬ d ∣ 2*g) (eg : ¬ e ∣ 2*g) (df : ¬ d ∣ 2*f) (ef : ¬ e ∣ 2*f)
+    (fg : f < g) (gN : g < N) (big : 3*N ≤ 3*f + g) (hd3 : N ≤ 3*d) (he3 : N ≤ 3*e)
+    (hc : ∀ δ : ℕ, 0 < δ → 2*δ < 3*N → d ∣ δ → e ∣ δ → False) : False := by
+  have dg1 : ¬ d ∣ g := fun h => dg (Dvd.dvd.mul_left h 2)
+  have eg1 : ¬ e ∣ g := fun h => eg (Dvd.dvd.mul_left h 2)
+  have df1 : ¬ d ∣ f := fun h => df (Dvd.dvd.mul_left h 2)
+  have ef1 : ¬ e ∣ f := fun h => ef (Dvd.dvd.mul_left h 2)
+  have short : ∀ X, N ≤ 3*X → X ∣ g - f → False := fun X hX h => by
+    have := Nat.le_of_dvd (by omega) h
+    omega
+  have comb : ∀ X, X ∣ A → X ∣ m → X ∣ q → X ∣ 2*g - f := fun X hA hm hq => by
+    have h1 := rAm X hA hm
+    have h2 := rmq X hm hq
+    have h3 : X ∣ 3*f + (2*g - f) := by
+      rw [show 3*f + (2*g - f) = 2*(g + f) by omega]
+      exact Dvd.dvd.mul_left h1 2
+    exact (Nat.dvd_add_iff_right h2).mpr h3
+  have pos : 0 < 2*g - f := by omega
+  have bnd : 2*(2*g - f) < 3*N := by omega
+  rcases lA with hA | hA <;> rcases lB with hB | hB <;> rcases lm with hm | hm <;>
+    rcases lp with hp | hp <;> rcases lq with hq | hq
+  all_goals first
+    | exact dg1 (rAB _ hA hB)
+    | exact eg1 (rAB _ hA hB)
+    | exact df (rmp _ hm hp)
+    | exact ef (rmp _ hm hp)
+    | exact df1 (rpq _ hp hq)
+    | exact ef1 (rpq _ hp hq)
+    | exact short _ hd3 (rAp _ hA hp)
+    | exact short _ he3 (rAp _ hA hp)
+    | exact hc _ pos bnd (comb _ hA hm hq) (rBp _ hB hp)
+    | exact hc _ pos bnd (rBp _ hB hp) (comb _ hA hm hq)
+
+/-! ### Pairs of one-mark steps at the same mark -/
+
+private theorem pair_fb {d e y a b : ℕ} (Pa : SingleProfile x N d e y a)
+    (Pb : SingleProfile x N d e y b) (fa : (y : ℝ) - a ≤ x) (bb : x + 3*N ≤ (y : ℝ) + b) :
+    False := by
+  have a' : (a : ℝ) < N := by exact_mod_cast Pa.lt
+  have b' : (b : ℝ) < N := by exact_mod_cast Pb.lt
+  have a0 : (0 : ℝ) ≤ a := Nat.cast_nonneg a
+  linarith
+
+private theorem pair_ff {d e y a b : ℕ} (hd3 : N ≤ 3*d) (he3 : N ≤ 3*e)
+    (Pa : SingleProfile x N d e y a) (Pb : SingleProfile x N d e y b) (hab : a ≠ b)
+    (fa : (y : ℝ) - a ≤ x) (fb : (y : ℝ) - b ≤ x) : (d ∣ y + a ↔ ¬ d ∣ y + b) := by
+  have a' : (a : ℝ) < N := by exact_mod_cast Pa.lt
+  have b' : (b : ℝ) < N := by exact_mod_cast Pb.lt
+  have a0 : (0 : ℝ) ≤ a := Nat.cast_nonneg a
+  have b0 : (0 : ℝ) ≤ b := Nat.cast_nonneg b
+  have a4 : 3*N ≤ 4*a := by
+    have h := Pa.high
+    have : ((3*N : ℕ) : ℝ) ≤ ((4*a : ℕ) : ℝ) := by push_cast; linarith
+    exact_mod_cast this
+  have b4 : 3*N ≤ 4*b := by
+    have h := Pb.high
+    have : ((3*N : ℕ) : ℝ) ≤ ((4*b : ℕ) : ℝ) := by push_cast; linarith
+    exact_mod_cast this
+  have la := up1 Pa (by linarith)
+  have lb := up1 Pb (by linarith)
+  have aN := Pa.lt
+  have bN := Pb.lt
+  rcases lt_or_gt_of_ne hab with l | l
+  · exact core_ends la lb
+      (fun X h1 h2 => step_gap (show y + b = (y + a) + (b - a) by omega) h1 h2)
+      (by omega) (by omega) hd3 he3
+  · exact iff_swap (core_ends lb la
+      (fun X h1 h2 => step_gap (show y + a = (y + b) + (a - b) by omega) h1 h2)
+      (by omega) (by omega) hd3 he3)
+
+private theorem pair_bb {d e y a b : ℕ} (hx : 0 ≤ x) (hd3 : N ≤ 3*d) (he3 : N ≤ 3*e)
+    (Pa : SingleProfile x N d e y a) (Pb : SingleProfile x N d e y b) (hab : a ≠ b)
+    (ba : x < (y : ℝ) - a) (ba' : x + 3*N ≤ (y : ℝ) + a)
+    (bb : x < (y : ℝ) - b) (bb' : x + 3*N ≤ (y : ℝ) + b) : (d ∣ y - a ↔ ¬ d ∣ y - b) := by
+  have a4 : 3*N ≤ 4*a := by
+    have h := Pa.low
+    have : ((3*N : ℕ) : ℝ) ≤ ((4*a : ℕ) : ℝ) := by push_cast; linarith
+    exact_mod_cast this
+  have b4 : 3*N ≤ 4*b := by
+    have h := Pb.low
+    have : ((3*N : ℕ) : ℝ) ≤ ((4*b : ℕ) : ℝ) := by push_cast; linarith
+    exact_mod_cast this
+  obtain ⟨ale, la⟩ := down1 Pa hx ba
+  obtain ⟨ble, lb⟩ := down1 Pb hx bb
+  have aN := Pa.lt
+  have bN := Pb.lt
+  rcases lt_or_gt_of_ne hab with l | l
+  · exact core_ends la lb
+      (fun X h1 h2 => step_gap (show y - a = (y - b) + (b - a) by omega) h2 h1)
+      (by omega) (by omega) hd3 he3
+  · exact iff_swap (core_ends lb la
+      (fun X h1 h2 => step_gap (show y - b = (y - a) + (a - b) by omega) h2 h1)
+      (by omega) (by omega) hd3 he3)
+
+private theorem pair_mm {d e y a b : ℕ} (hx : 0 ≤ x)
+    (hc : ∀ δ : ℕ, 0 < δ → 2*δ < 3*N → d ∣ δ → e ∣ δ → False)
+    (Pa : SingleProfile x N d e y a) (Pb : SingleProfile x N d e y b) (hab : a ≠ b)
+    (ma : x < (y : ℝ) - a) (ma' : (y : ℝ) + a < x + 3*N)
+    (mb : x < (y : ℝ) - b) (mb' : (y : ℝ) + b < x + 3*N) : (d ∣ y - a ↔ ¬ d ∣ y - b) := by
+  obtain ⟨ale, lma⟩ := down1 Pa hx ma
+  have lpa := up1 Pa ma'
+  obtain ⟨ble, lmb⟩ := down1 Pb hx mb
+  have lpb := up1 Pb mb'
+  have aN := Pa.lt
+  have bN := Pb.lt
+  rcases lt_or_gt_of_ne hab with l | l
+  · exact core_mirrors lma lpa lmb lpb
+      (fun X h1 h2 => step_gap (show y + a = (y - a) + 2*a by omega) h1 h2) Pa.nd Pa.ne
+      (fun X h1 h2 => step_gap (show y + b = (y - b) + 2*b by omega) h1 h2) Pb.nd Pb.ne
+      (fun X h1 h2 => step_gap (show y - a = (y - b) + (b - a) by omega) h2 h1)
+      (fun X h1 h2 => step_gap (show y + b = (y + a) + (b - a) by omega) h1 h2)
+      (by omega) (by omega) hc
+  · exact iff_swap (core_mirrors lmb lpb lma lpa
+      (fun X h1 h2 => step_gap (show y + b = (y - b) + 2*b by omega) h1 h2) Pb.nd Pb.ne
+      (fun X h1 h2 => step_gap (show y + a = (y - a) + 2*a by omega) h1 h2) Pa.nd Pa.ne
+      (fun X h1 h2 => step_gap (show y - b = (y - a) + (a - b) by omega) h2 h1)
+      (fun X h1 h2 => step_gap (show y + a = (y + b) + (a - b) by omega) h1 h2)
+      (by omega) (by omega) hc)
+
+/-- A forward end and a mirror never share a mark. -/
+private theorem pair_fm {d e y g f : ℕ} (hx : 0 ≤ x) (hd3 : N ≤ 3*d) (he3 : N ≤ 3*e)
+    (hc : ∀ δ : ℕ, 0 < δ → 2*δ < 3*N → d ∣ δ → e ∣ δ → False)
+    (Pg : SingleProfile x N d e y g) (Pf : SingleProfile x N d e y f)
+    (fg : (y : ℝ) - g ≤ x) (mf : x < (y : ℝ) - f) (mf' : (y : ℝ) + f < x + 3*N) : False := by
+  have g' : (g : ℝ) < N := by exact_mod_cast Pg.lt
+  have g0 : (0 : ℝ) ≤ g := Nat.cast_nonneg g
+  have f0 : (0 : ℝ) ≤ f := Nat.cast_nonneg f
+  have flt : (f : ℝ) < g := by linarith
+  have lt : f < g := by exact_mod_cast flt
+  have big : 3*N ≤ 3*f + g := by
+    have h := Pf.high
+    have : ((3*N : ℕ) : ℝ) ≤ ((3*f + g : ℕ) : ℝ) := by push_cast; linarith
+    exact_mod_cast this
+  have lA := up1 Pg (by linarith)
+  have lB := up2 Pg (by linarith)
+  obtain ⟨fle, lm⟩ := down1 Pf hx mf
+  have lp := up1 Pf mf'
+  have lq := up2 Pf (by linarith)
+  exact core_end_mirror lA lB lm lp lq
+    (fun X h1 h2 => step_gap (show y + 2*g = (y + g) + g by omega) h1 h2)
+    (fun X h1 h2 => step_gap (show y + f = (y - f) + 2*f by omega) h1 h2)
+    (fun X h1 h2 => step_gap (show y + 2*f = (y + f) + f by omega) h1 h2)
+    (fun X h1 h2 => step_gap (show y + g = (y + f) + (g - f) by omega) h2 h1)
+    (fun X h1 h2 => step_gap (show y + g = (y - f) + (g + f) by omega) h2 h1)
+    (fun X h1 h2 => step_gap (show y + 2*f = (y - f) + 3*f by omega) h1 h2)
+    (fun X h1 h2 => step_gap (show y + 2*g = (y + f) + (2*g - f) by omega) h2 h1)
+    Pg.nd Pg.ne Pf.nd Pf.ne lt Pg.lt big hd3 he3 hc
+
+/-- A backward end and a mirror never share a mark. -/
+private theorem pair_bm {d e y g f : ℕ} (hx : 0 ≤ x) (hd3 : N ≤ 3*d) (he3 : N ≤ 3*e)
+    (hc : ∀ δ : ℕ, 0 < δ → 2*δ < 3*N → d ∣ δ → e ∣ δ → False)
+    (Pg : SingleProfile x N d e y g) (Pf : SingleProfile x N d e y f)
+    (bg : x < (y : ℝ) - g) (bg' : x + 3*N ≤ (y : ℝ) + g)
+    (mf : x < (y : ℝ) - f) (mf' : (y : ℝ) + f < x + 3*N) : False := by
+  have g' : (g : ℝ) < N := by exact_mod_cast Pg.lt
+  have g0 : (0 : ℝ) ≤ g := Nat.cast_nonneg g
+  have f0 : (0 : ℝ) ≤ f := Nat.cast_nonneg f
+  have flt : (f : ℝ) < g := by linarith
+  have lt : f < g := by exact_mod_cast flt
+  have big : 3*N ≤ 3*f + g := by
+    have h := Pf.low
+    have : ((3*N : ℕ) : ℝ) ≤ ((3*f + g : ℕ) : ℝ) := by push_cast; linarith
+    exact_mod_cast this
+  obtain ⟨gle, lA⟩ := down1 Pg hx bg
+  obtain ⟨g2le, lB⟩ := down2 Pg hx (by linarith)
+  have lm := up1 Pf mf'
+  obtain ⟨fle, lp⟩ := down1 Pf hx mf
+  obtain ⟨f2le, lq⟩ := down2 Pf hx (by linarith)
+  exact core_end_mirror lA lB lm lp lq
+    (fun X h1 h2 => step_gap (show y - g = (y - 2*g) + g by omega) h2 h1)
+    (fun X h1 h2 => step_gap (show y + f = (y - f) + 2*f by omega) h2 h1)
+    (fun X h1 h2 => step_gap (show y - f = (y - 2*f) + f by omega) h2 h1)
+    (fun X h1 h2 => step_gap (show y - f = (y - g) + (g - f) by omega) h1 h2)
+    (fun X h1 h2 => step_gap (show y + f = (y - g) + (g + f) by omega) h1 h2)
+    (fun X h1 h2 => step_gap (show y + f = (y - 2*f) + 3*f by omega) h2 h1)
+    (fun X h1 h2 => step_gap (show y - f = (y - 2*g) + (2*g - f) by omega) h1 h2)
+    Pg.nd Pg.ne Pf.nd Pf.ne lt Pg.lt big hd3 he3 hc
+
+/-! ### The three bounds -/
+
+/-- At most two threaded steps meet both outside marks. -/
+theorem window_both_marks_two (W : Window x N S M) (deficit : M.card < S.card)
+    (small : S.card ≤ 16) (ne : M.Nonempty) {Y : Finset ℕ} {y1 y2 : ℕ}
+    (hY : ∀ m ∈ Y, m = y1 ∨ m = y2) (lt : y1 < y2) (B : Finset ℕ) (sub : B ⊆ S)
+    (hB : ∀ g ∈ B, g < N ∧ Threaded x N Y g ∧ g ∣ y1 ∧ g ∣ y2 ∧ x < y1 ∧
+      (y2 : ℝ) < x + 3*N) :
+    B.card ≤ 2 := by
+  have key : ∀ g ∈ B, y2 - y1 = g ∨ y2 - y1 = 2*g ∨ y2 - y1 = 3*g := by
+    intro g hg
+    obtain ⟨gN, th, h1, h2, lo, hi⟩ := hB g hg
+    have g0 := (W.steps g (sub hg)).1
+    have dv : g ∣ y2 - y1 := step_gap (show y2 = y1 + (y2 - y1) by omega) h1 h2
+    have le : y2 - y1 ≤ 3*g := by
+      by_contra c
+      have gpos : (0:ℝ) < g := by exact_mod_cast g0
+      have c' : ((y1 + g + 2*g : ℕ) : ℝ) < y2 := by
+        exact_mod_cast (show y1 + g + 2*g < y2 by omega)
+      push_cast at c'
+      rcases th (y1 + g) (Nat.dvd_add h1 (dvd_refl g)) (by push_cast; linarith)
+        (by push_cast; linarith) with h | h | h
+      · rcases hY _ h with e | e <;> omega
+      · rcases hY _ h with e | e <;> omega
+      · rcases hY _ h with e | e <;> omega
+    obtain ⟨k, hk⟩ := dv
+    have k1 : 1 ≤ k := by
+      rcases Nat.eq_zero_or_pos k with h | h
+      · rw [h, Nat.mul_zero] at hk
+        omega
+      · exact h
+    have k3 : k ≤ 3 := by
+      by_contra c
+      have := Nat.mul_le_mul_left g (show 4 ≤ k by omega)
+      omega
+    rcases (show k = 1 ∨ k = 2 ∨ k = 3 by omega) with h | h | h <;> subst h <;> omega
+  by_contra big
+  rw [not_le] at big
+  obtain ⟨a, ha, b, hb, c, hc, hab, hac, hbc⟩ := Finset.two_lt_card.mp big
+  have ta := window_third W (sub ha) deficit small ne
+  have tb := window_third W (sub hb) deficit small ne
+  have tc := window_third W (sub hc) deficit small ne
+  have la := (hB a ha).1
+  have lb := (hB b hb).1
+  have lc := (hB c hc).1
+  have ka := key a ha
+  have kb := key b hb
+  have kc := key c hc
+  omega
+
+/-- At most two threaded steps meet the outside marks only at a given mark `y`. -/
+theorem window_single_point_two (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (he : e ∈ S)
+    (deficit : M.card < S.card) (small : S.card ≤ 16) (ne : M.Nonempty) {Y : Finset ℕ}
+    (cover : ∀ m ∈ M, d ∣ m ∨ e ∣ m ∨ m ∈ Y)
+    (common : ∀ u ∈ M, ∀ v ∈ M, d ∣ u → e ∣ u → d ∣ v → e ∣ v → u = v) (y : ℕ)
+    (A : Finset ℕ) (sub : A ⊆ S)
+    (hA : ∀ g ∈ A, g < N ∧ ¬ d ∣ 2*g ∧ ¬ e ∣ 2*g ∧ Threaded x N Y g ∧ SingleAt x N Y g y) :
+    A.card ≤ 2 := by
+  by_contra big
+  rw [not_le] at big
+  obtain ⟨a, ha, b, hb, c, hc, hab, hac, hbc⟩ := Finset.two_lt_card.mp big
+  have hx : 0 ≤ x := by linarith [W.left]
+  have hd3 := window_third W hd deficit small ne
+  have he3 := window_third W he deficit small ne
+  have hcom : ∀ δ : ℕ, 0 < δ → 2*δ < 3*N → d ∣ δ → e ∣ δ → False :=
+    fun δ p q h1 h2 => two_common W ne hd common p q h1 h2
+  have P : ∀ g ∈ A, SingleProfile x N d e y g := fun g hg => by
+    obtain ⟨gN, nd, nE, th, sg⟩ := hA g hg
+    exact profile_of W deficit small ne cover (sub hg) gN nd nE th sg
+  have Pa := P a ha
+  have Pb := P b hb
+  have Pc := P c hc
+  have kind : ∀ g : ℕ, (y : ℝ) - g ≤ x ∨ (x < (y : ℝ) - g ∧ x + 3*N ≤ (y : ℝ) + g) ∨
+      (x < (y : ℝ) - g ∧ (y : ℝ) + g < x + 3*N) := by
+    intro g
+    rcases le_or_lt ((y : ℝ) - g) x with h | h
+    · exact .inl h
+    · rcases le_or_lt (x + 3*N) ((y : ℝ) + g) with h' | h'
+      · exact .inr (.inl ⟨h, h'⟩)
+      · exact .inr (.inr ⟨h, h'⟩)
+  rcases kind a with ka | ka | ka
+  · have kf : ∀ g : ℕ, SingleProfile x N d e y g → (y : ℝ) - g ≤ x := fun g Pg => by
+      rcases kind g with h | h | h
+      · exact h
+      · exact (pair_fb Pa Pg ka h.2).elim
+      · exact (pair_fm hx hd3 he3 hcom Pa Pg ka h.1 h.2).elim
+    exact no_three (pair_ff hd3 he3 Pa Pb hab ka (kf b Pb))
+      (pair_ff hd3 he3 Pa Pc hac ka (kf c Pc)) (pair_ff hd3 he3 Pb Pc hbc (kf b Pb) (kf c Pc))
+  · have kb : ∀ g : ℕ, SingleProfile x N d e y g →
+        x < (y : ℝ) - g ∧ x + 3*N ≤ (y : ℝ) + g := fun g Pg => by
+      rcases kind g with h | h | h
+      · exact (pair_fb Pg Pa h ka.2).elim
+      · exact h
+      · exact (pair_bm hx hd3 he3 hcom Pa Pg ka.1 ka.2 h.1 h.2).elim
+    exact no_three (pair_bb hx hd3 he3 Pa Pb hab ka.1 ka.2 (kb b Pb).1 (kb b Pb).2)
+      (pair_bb hx hd3 he3 Pa Pc hac ka.1 ka.2 (kb c Pc).1 (kb c Pc).2)
+      (pair_bb hx hd3 he3 Pb Pc hbc (kb b Pb).1 (kb b Pb).2 (kb c Pc).1 (kb c Pc).2)
+  · have km : ∀ g : ℕ, SingleProfile x N d e y g →
+        x < (y : ℝ) - g ∧ (y : ℝ) + g < x + 3*N := fun g Pg => by
+      rcases kind g with h | h | h
+      · exact (pair_fm hx hd3 he3 hcom Pg Pa h ka.1 ka.2).elim
+      · exact (pair_bm hx hd3 he3 hcom Pg Pa h.1 h.2 ka.1 ka.2).elim
+      · exact h
+    exact no_three (pair_mm hx hcom Pa Pb hab ka.1 ka.2 (km b Pb).1 (km b Pb).2)
+      (pair_mm hx hcom Pa Pc hac ka.1 ka.2 (km c Pc).1 (km c Pc).2)
+      (pair_mm hx hcom Pb Pc hbc (km b Pb).1 (km b Pb).2 (km c Pc).1 (km c Pc).2)
+
+private theorem threaded_hit (W : Window x N S M) (ne : M.Nonempty) {g : ℕ} {Y : Finset ℕ}
+    (hg : g ∈ S) (lt : g < N) (th : Threaded x N Y g) :
+    ∃ u ∈ Y, g ∣ u ∧ x < u ∧ (u : ℝ) < x + 3*N := by
+  obtain ⟨u, dv, lo, hi⟩ := three_hits W ne hg lt
+  have g0 : (0:ℝ) ≤ g := Nat.cast_nonneg g
+  rcases th u dv lo hi with h | h | h
+  · exact ⟨u, h, dv, lo, by linarith⟩
+  · exact ⟨u + g, h, Nat.dvd_add dv (dvd_refl g), by push_cast; linarith, by push_cast; linarith⟩
+  · exact ⟨u + 2*g, h, Nat.dvd_add dv (dvd_mul_left g 2), by push_cast; linarith,
+      by push_cast; linarith⟩
+
+private theorem threaded_six_lt (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (he : e ∈ S)
+    (deficit : M.card < S.card) (small : S.card ≤ 16) (ne : M.Nonempty) {Y : Finset ℕ}
+    (cover : ∀ m ∈ M, d ∣ m ∨ e ∣ m ∨ m ∈ Y) {y1 y2 : ℕ} (hY : ∀ m ∈ Y, m = y1 ∨ m = y2)
+    (lt : y1 < y2) (common : ∀ u ∈ M, ∀ v ∈ M, d ∣ u → e ∣ u → d ∣ v → e ∣ v → u = v)
+    (T : Finset ℕ) (sub : T ⊆ S)
+    (hT : ∀ g ∈ T, g < N ∧ ¬ d ∣ 2*g ∧ ¬ e ∣ 2*g ∧ Threaded x N Y g) : T.card ≤ 6 := by
+  classical
+  let B := T.filter fun g => g ∣ y1 ∧ g ∣ y2 ∧ x < y1 ∧ (y2 : ℝ) < x + 3*N
+  let A1 := T.filter fun g => SingleAt x N Y g y1
+  let A2 := T.filter fun g => SingleAt x N Y g y2
+  have cB : B.card ≤ 2 := window_both_marks_two W deficit small ne hY lt B
+    (fun g hg => sub (mem_filter.mp hg).1)
+    (fun g hg => by
+      obtain ⟨hgT, h⟩ := mem_filter.mp hg
+      exact ⟨(hT g hgT).1, (hT g hgT).2.2.2, h⟩)
+  have c1 : A1.card ≤ 2 := window_single_point_two W hd he deficit small ne cover common y1 A1
+    (fun g hg => sub (mem_filter.mp hg).1)
+    (fun g hg => by
+      obtain ⟨hgT, h⟩ := mem_filter.mp hg
+      exact ⟨(hT g hgT).1, (hT g hgT).2.1, (hT g hgT).2.2.1, (hT g hgT).2.2.2, h⟩)
+  have c2 : A2.card ≤ 2 := window_single_point_two W hd he deficit small ne cover common y2 A2
+    (fun g hg => sub (mem_filter.mp hg).1)
+    (fun g hg => by
+      obtain ⟨hgT, h⟩ := mem_filter.mp hg
+      exact ⟨(hT g hgT).1, (hT g hgT).2.1, (hT g hgT).2.2.1, (hT g hgT).2.2.2, h⟩)
+  have cov : T ⊆ B ∪ A1 ∪ A2 := by
+    intro g hg
+    obtain ⟨gN, -, -, th⟩ := hT g hg
+    obtain ⟨u, hu, dv, lo, hi⟩ := threaded_hit W ne (sub hg) gN th
+    rcases hY u hu with e | e
+    · rw [e] at hu dv lo hi
+      by_cases hb : g ∣ y2 ∧ (y2 : ℝ) < x + 3*N
+      · exact mem_union_left _ (mem_union_left _ (mem_filter.mpr ⟨hg, dv, hb.1, lo, hb.2⟩))
+      · refine mem_union_left _ (mem_union_right _ (mem_filter.mpr ⟨hg, hu, dv, lo, hi, ?_⟩))
+        intro v hv dvv lov hiv
+        rcases hY v hv with e' | e'
+        · exact e'
+        · rw [e'] at dvv hiv
+          exact (hb ⟨dvv, hiv⟩).elim
+    · rw [e] at hu dv lo hi
+      by_cases hb : g ∣ y1 ∧ x < y1
+      · exact mem_union_left _ (mem_union_left _ (mem_filter.mpr ⟨hg, hb.1, dv, hb.2, hi⟩))
+      · refine mem_union_right _ (mem_filter.mpr ⟨hg, hu, dv, lo, hi, ?_⟩)
+        intro v hv dvv lov hiv
+        rcases hY v hv with e' | e'
+        · rw [e'] at dvv lov
+          exact (hb ⟨dvv, lov⟩).elim
+        · exact e'
+  have k1 := card_le_card cov
+  have k2 := card_union_le (B ∪ A1) A2
+  have k3 := card_union_le B A1
+  omega
+
+/-- With the outside marks among `y1, y2` and at most one common mark of the two lattices,
+at most six steps are threaded through the outside marks. -/
+theorem window_threaded_six (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (he : e ∈ S)
+    (deficit : M.card < S.card) (small : S.card ≤ 16) (ne : M.Nonempty) {Y : Finset ℕ}
+    (cover : ∀ m ∈ M, d ∣ m ∨ e ∣ m ∨ m ∈ Y) (y1 y2 : ℕ) (hY : ∀ m ∈ Y, m = y1 ∨ m = y2)
+    (common : ∀ u ∈ M, ∀ v ∈ M, d ∣ u → e ∣ u → d ∣ v → e ∣ v → u = v)
+    (T : Finset ℕ) (sub : T ⊆ S)
+    (hT : ∀ g ∈ T, g < N ∧ ¬ d ∣ 2*g ∧ ¬ e ∣ 2*g ∧ Threaded x N Y g) : T.card ≤ 6 := by
+  rcases lt_trichotomy y1 y2 with l | l | l
+  · exact threaded_six_lt W hd he deficit small ne cover hY l common T sub hT
+  · refine threaded_six_lt W hd he deficit small ne cover (y1 := y1) (y2 := y1 + 1)
+      (fun m hm => ?_) (by omega) common T sub hT
+    rcases hY m hm with h | h
+    · exact .inl h
+    · exact .inl (h.trans l.symm)
+  · exact threaded_six_lt W hd he deficit small ne cover (fun m hm => (hY m hm).symm) l
+      common T sub hT
+
+/-- Shapes (8,5) and (8,6) close: with the outside marks among `y1, y2` and at most one common
+mark of the two lattices, the family has at most fifteen steps. -/
+theorem window_pair_eight_closed (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (he : e ∈ S)
+    (deficit : M.card < S.card) (small : S.card ≤ 16) (Y : Finset ℕ)
+    (cover : ∀ m ∈ M, d ∣ m ∨ e ∣ m ∨ m ∈ Y) (eight : (inside M d).card = 8)
+    (mid : (inside M e).card = 5 ∨ (inside M e).card = 6) (y1 y2 : ℕ)
+    (hY : ∀ m ∈ Y, m = y1 ∨ m = y2)
+    (common : ∀ u ∈ M, ∀ v ∈ M, d ∣ u → e ∣ u → d ∣ v → e ∣ v → u = v) :
+    S.card ≤ 15 := by
+  have ne : M.Nonempty := by
+    obtain ⟨a, ha⟩ := card_pos.mp (show 0 < (inside M d).card by omega)
+    exact ⟨a, (mem_filter.mp ha).1⟩
+  exact window_pair_neck_eight W hd he deficit small Y cover eight mid
+    (fun T sub prop => window_threaded_six W hd he deficit small ne cover y1 y2 hY common T sub prop)
+
+/-- Shape (7,6) closes: with the outside marks among `y1, y2` and at most one common mark of
+the two lattices, the family has at most fifteen steps. -/
+theorem window_pair_seven_closed (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (he : e ∈ S)
+    (deficit : M.card < S.card) (small : S.card ≤ 16) (Y : Finset ℕ)
+    (cover : ∀ m ∈ M, d ∣ m ∨ e ∣ m ∨ m ∈ Y) (seven : (inside M d).card = 7)
+    (six : (inside M e).card = 6) (y1 y2 : ℕ) (hY : ∀ m ∈ Y, m = y1 ∨ m = y2)
+    (common : ∀ u ∈ M, ∀ v ∈ M, d ∣ u → e ∣ u → d ∣ v → e ∣ v → u = v) :
+    S.card ≤ 15 := by
+  have ne : M.Nonempty := by
+    obtain ⟨a, ha⟩ := card_pos.mp (show 0 < (inside M d).card by omega)
+    exact ⟨a, (mem_filter.mp ha).1⟩
+  exact window_pair_neck_seven W hd he deficit small Y cover seven six
+    (fun T sub prop => (window_threaded_six W hd he deficit small ne cover y1 y2 hY common T sub
+      prop).trans (by norm_num))
+
 end F3Book
 
 #print axioms F3Book.threaded_meets
@@ -522,3 +1148,8 @@ end F3Book
 #print axioms F3Book.window_pair_wall_seven
 #print axioms F3Book.window_pair_neck_eight
 #print axioms F3Book.window_pair_neck_seven
+#print axioms F3Book.window_both_marks_two
+#print axioms F3Book.window_single_point_two
+#print axioms F3Book.window_threaded_six
+#print axioms F3Book.window_pair_eight_closed
+#print axioms F3Book.window_pair_seven_closed
