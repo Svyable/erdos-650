@@ -603,18 +603,16 @@ private theorem single_low (W : Window x N S M) {g y : ℕ} {Y : Finset ℕ} (hg
   have yhi := sg.hi
   have gpos : (0:ℝ) < g := by exact_mod_cast g0
   by_contra c
-  push_neg at c
+  rw [not_le] at c
   have le : 3*g ≤ y := by
     have : ((3*g : ℕ) : ℝ) ≤ y := by push_cast; linarith
     exact_mod_cast this
-  have hu : ((y - 3*g : ℕ) : ℝ) = (y : ℝ) - 3*g := by
-    rw [Nat.cast_sub le]
-    push_cast
-    try ring
+  have hu : ((y - 3*g : ℕ) : ℝ) + 3*g = y := by
+    exact_mod_cast (show y - 3*g + 3*g = y by omega)
   have dv : g ∣ y - 3*g := (Nat.dvd_add_iff_right (dvd_mul_left g 3)).mpr
     (by rw [show 3*g + (y - 3*g) = y by omega]; exact sg.dvd)
-  have lo : x < ((y - 3*g : ℕ) : ℝ) := by rw [hu]; linarith
-  have hi : ((y - 3*g : ℕ) : ℝ) + 2*g < x + 3*N := by rw [hu]; linarith
+  have lo : x < ((y - 3*g : ℕ) : ℝ) := by linarith
+  have hi : ((y - 3*g : ℕ) : ℝ) + 2*g < x + 3*N := by linarith
   rcases th _ dv lo hi with h | h | h
   · have := sg.only _ h dv lo (by linarith)
     omega
@@ -631,7 +629,7 @@ private theorem single_high (W : Window x N S M) {g y : ℕ} {Y : Finset ℕ} (h
   have gpos : (0:ℝ) < g := by exact_mod_cast g0
   have ylo := sg.lo
   by_contra c
-  push_neg at c
+  rw [not_le] at c
   have dv : g ∣ y + g := Nat.dvd_add sg.dvd (dvd_refl g)
   rcases th (y + g) dv (by push_cast; linarith) (by push_cast; linarith) with h | h | h
   · have := sg.only _ h dv (by push_cast; linarith) (by push_cast; linarith)
@@ -991,9 +989,9 @@ theorem window_single_point_two (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) 
   have kind : ∀ g : ℕ, (y : ℝ) - g ≤ x ∨ (x < (y : ℝ) - g ∧ x + 3*N ≤ (y : ℝ) + g) ∨
       (x < (y : ℝ) - g ∧ (y : ℝ) + g < x + 3*N) := by
     intro g
-    rcases le_or_lt ((y : ℝ) - g) x with h | h
+    rcases le_or_gt ((y : ℝ) - g) x with h | h
     · exact .inl h
-    · rcases le_or_lt (x + 3*N) ((y : ℝ) + g) with h' | h'
+    · rcases le_or_gt (x + 3*N) ((y : ℝ) + g) with h' | h'
       · exact .inr (.inl ⟨h, h'⟩)
       · exact .inr (.inr ⟨h, h'⟩)
   rcases kind a with ka | ka | ka
