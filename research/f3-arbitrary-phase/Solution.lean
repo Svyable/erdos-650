@@ -9,6 +9,7 @@ public import Mathlib.Tactic.FinCases
 public import Mathlib.Tactic.IntervalCases
 public import Mathlib.Tactic.Positivity
 public import Mathlib.Tactic.Ring
+public import Mathlib.Data.Finset.Max
 
 @[expose] public section
 noncomputable section
@@ -76,9 +77,10 @@ open Finset
 namespace Phase
 variable {ι : Type} (x N : ℝ) (p d : ι → ℝ)
 
-theorem two_cuts (hd : Function.Injective d) (h : ∀ i, 0 < d i ∧ d i ≤ N)
+theorem cut_pair (hd : Function.Injective d) (h : ∀ i, 0 < d i ∧ d i ≤ N)
     (U : Finset ι) :
-    8 * U.card ≤ (U.biUnion (menu x N p d)).card ^ 2 + 4 := by
+    8 * U.card ≤ (U.biUnion (menu x N p d)).card ^ 2 + 4 ∧
+    (U.card = 10 → 10 ≤ (U.biUnion (menu x N p d)).card) := by
   let A := U.biUnion (menu x N p d)
   let L := A.filter (· ≤ x+N)
   let B := A.filter (fun y => ¬ y ≤ x+N)
@@ -88,9 +90,7 @@ theorem two_cuts (hd : Function.Injective d) (h : ∀ i, 0 < d i ∧ d i ≤ N)
     have t : L.card + B.card = A.card := card_filter_add_card_filter_not _
     have u : M.card + R.card = B.card := card_filter_add_card_filter_not _
     omega
-  have left : U.card ≤ L.card * M.card := by
-    rw [← card_product]
-    apply card_le_card_of_injOn (edge p d (x+N)) _ (edge_inj p d hd _).injOn
+  have maps : Set.MapsTo (edge p d (x+N)) ↑U ↑(L ×ˢ M) := by
     intro i hi
     obtain ⟨a,b⟩ := h i
     obtain ⟨l,r,_⟩ := cross (p i) (d i) (x+N) a
@@ -104,6 +104,9 @@ theorem two_cuts (hd : Function.Injective d) (h : ∀ i, 0 < d i ∧ d i ≤ N)
       ⟨by simp [e],show e.2 < x+3*N by linarith⟩⟩
     exact mem_product.mpr ⟨mem_filter.mpr ⟨first,v⟩,
       mem_filter.mpr ⟨mem_filter.mpr ⟨second,not_le.mpr w⟩,z⟩⟩
+  have left : U.card ≤ L.card * M.card := by
+    rw [← card_product]
+    exact card_le_card_of_injOn _ maps (edge_inj p d hd _).injOn
   let V := U.filter (fun i => d i < N)
   have one : U.card ≤ V.card + 1 := by
     have z : (U.filter (fun i => ¬ d i < N)).card ≤ 1 := by
@@ -131,15 +134,101 @@ theorem two_cuts (hd : Function.Injective d) (h : ∀ i, 0 < d i ∧ d i ≤ N)
     exact mem_product.mpr ⟨mem_filter.mpr ⟨mem_filter.mpr ⟨first,not_le.mpr z⟩,v⟩,
       mem_filter.mpr ⟨mem_filter.mpr ⟨second,not_le.mpr (by change x+N < e.2; linarith)⟩,
         not_le.mpr w⟩⟩
-  change 8 * U.card ≤ A.card ^ 2 + 4
-  rw [← count]
-  have am (l m r : ℕ) : 4*(l*m+m*r) ≤ (l+m+r)^2 := by
-    suffices (4:ℤ)*(l*m+m*r) ≤ ((l:ℤ)+m+r)^2 by exact_mod_cast this
-    nlinarith [sq_nonneg ((l : ℤ) + r - m)]
-  have := am L.card M.card R.card
-  omega
+  constructor
+  ·
+    change 8 * U.card ≤ A.card ^ 2 + 4
+    rw [← count]
+    have am (l m r : ℕ) : 4*(l*m+m*r) ≤ (l+m+r)^2 := by
+      suffices (4:ℤ)*(l*m+m*r) ≤ ((l:ℤ)+m+r)^2 by exact_mod_cast this
+      nlinarith [sq_nonneg ((l : ℤ) + r - m)]
+    have := am L.card M.card R.card
+    omega
+  
+  intro ten
+  change 10 ≤ A.card
+  by_contra! few
+  have sizes : L.card = 2 ∧ M.card = 5 ∧ R.card = 2 := by
+    generalize M.card = m at count left right ⊢
+    have mm : m ≤ 9 := by omega
+    interval_cases m <;> omega
+  obtain ⟨lc,mc,rc⟩ := sizes
+  have full : U.image (edge p d (x+N)) = L ×ˢ M := by
+    apply eq_of_subset_of_card_le (image_subset_iff.mpr maps)
+    rw [card_product,card_image_of_injective _ (edge_inj p d hd _),ten,lc,mc]
+  have grid (l : ℝ) (hl : l ∈ L) (m : ℝ) (hm : m ∈ M) :
+      ∃ i ∈ U, Hit (p i) (d i) m ∧ d i = m-l := by
+    have g : (l,m) ∈ L ×ˢ M := mem_product.mpr ⟨hl,hm⟩
+    rw [← full] at g
+    obtain ⟨i,hi,e⟩ := mem_image.mp g
+    have a := congrArg Prod.fst e
+    have b := congrArg Prod.snd e
+    simp only [edge] at a b
+    refine ⟨i,hi,?_,by linarith⟩
+    rw [← b]
+    exact (cross (p i) (d i) (x+N) (h i).1).2.2.2
+  have ln : L.Nonempty := card_pos.mp (by omega)
+  have mn : M.Nonempty := card_pos.mp (by omega)
+  let t := M.max' mn
+  let b := L.max' ln
+  have ht : t ∈ M := max'_mem _ _
+  have hb : b ∈ L := max'_mem _ _
+  have below (S : Finset ℝ) (z : ℝ) (hz : z ∈ S) (size : 2 ≤ S.card) :
+      ∃ y ∈ S, y ≠ z := by
+    by_contra! e
+    have sub : S ⊆ {z} := fun y hy => mem_singleton.mpr (e y hy)
+    have := card_le_card sub
+    rw [card_singleton] at this
+    omega
+  obtain ⟨a,ha,na⟩ := below L b hb lc.ge
+  have ab : a < b := lt_of_le_of_ne (le_max' _ _ ha) na
+  have bl := (mem_filter.mp hb).2
+  obtain ⟨i,_,_,eq⟩ := grid a ha t ht
+  have strict : t < x+2*N := by linarith [(h i).2]
+  have next (l : ℝ) (hl : l ∈ L) (m : ℝ) (hm : m ∈ M) :
+      ∃ y ∈ R, m+(m-l) ≤ y ∧ y ≤ t+(m-l) := by
+    obtain ⟨j,hj,hit,e⟩ := grid l hl m hm
+    obtain ⟨pos,up⟩ := h j
+    obtain ⟨lo,hi,_⟩ := cross (p j) (d j) (x+2*N) pos
+    let u := prev (p j) (d j) (x+2*N)
+    have low : x+N < u := by unfold u; linarith
+    have mid : u ∈ M := by
+      have ua : u ∈ A := mem_biUnion.mpr ⟨j,hj,mem_filter.mpr
+        ⟨by simp [edge,u],show u < x+3*N by unfold u; linarith⟩⟩
+      exact mem_filter.mpr ⟨mem_filter.mpr ⟨ua,not_le.mpr low⟩,lo⟩
+    have ut : u ≤ t := le_max' _ _ mid
+    have mu : m ≤ u := by
+      obtain ⟨z,hz⟩ := hit
+      have mz := (mem_filter.mp hm).2
+      have q : z ≤ ⌊(x+2*N-p j)/d j⌋ :=
+        Int.le_floor.mpr ((le_div_iff₀ pos).mpr (by linarith))
+      unfold u prev
+      linarith [mul_le_mul_of_nonneg_right (Int.cast_le.mpr q : (z : ℝ) ≤ _) pos.le]
+    have top : u+d j < x+3*N := by linarith
+    have ya : u+d j ∈ A := mem_biUnion.mpr ⟨j,hj,mem_filter.mpr
+      ⟨by simp [edge,u],top⟩⟩
+    have yr : u+d j ∈ R := mem_filter.mpr
+      ⟨mem_filter.mpr ⟨ya,not_le.mpr (by linarith)⟩,not_le.mpr hi⟩
+    exact ⟨_,yr,by linarith,by linarith⟩
+  obtain ⟨v,hv,nv⟩ := below M t ht (by omega)
+  have vt : v < t := lt_of_le_of_ne (le_max' _ _ hv) nv
+  obtain ⟨u,hu,lu,uu⟩ := next b hb v hv
+  obtain ⟨w,hw,lw,uw⟩ := next b hb t ht
+  obtain ⟨z,hz,lz,uz⟩ := next a ha t ht
+  have uw' : u < w := by linarith
+  have wz : w < z := by linarith
+  have sub : ({u,w,z} : Finset ℝ) ⊆ R := by
+    intro y hy
+    simp only [mem_insert,mem_singleton] at hy
+    rcases hy with rfl|rfl|rfl <;> assumption
+  have c := card_le_card sub
+  simp [uw'.ne,wz.ne,(uw'.trans wz).ne,rc] at c
 
-theorem through_nine (m : ℕ) (hm : m ≤ 9) : Good m := by
+theorem two_cuts (hd : Function.Injective d) (h : ∀ i, 0 < d i ∧ d i ≤ N)
+    (U : Finset ι) :
+    8 * U.card ≤ (U.biUnion (menu x N p d)).card ^ 2 + 4 :=
+  (cut_pair x N p d hd h U).1
+
+theorem through_ten (m : ℕ) (hm : m ≤ 10) : Good m := by
   intro x N _ p d hd h
   suffices hh : ∃ f, Function.Injective f ∧ ∀ i, f i ∈ menu x N p d i by
     obtain ⟨f,hf,mem⟩ := hh
@@ -149,6 +238,9 @@ theorem through_nine (m : ℕ) (hm : m ≤ 9) : Good m := by
   have b := two_cuts x N p d hd h U
   have u : U.card ≤ m := by simpa using card_le_univ U
   by_contra! lt
+  have small : U.card ≤ 9 := by
+    have := (cut_pair x N p d hd h U).2
+    omega
   generalize (U.biUnion (menu x N p d)).card = n at b lt
   have : n ≤ 8 := by omega
   interval_cases n <;> norm_num at b <;> omega
@@ -295,7 +387,7 @@ namespace Phase
 def Obstruction (m : ℕ) : Prop :=
   ∃ (x N : ℝ) (p d : Fin m → ℝ) (U : Finset (Fin m)) (A : Finset ℝ),
     0 < N ∧ Function.Injective d ∧ (∀ i, 0 < d i ∧ d i ≤ N) ∧
-    10 ≤ U.card ∧ A.card + 1 = U.card ∧ 8 * U.card ≤ A.card ^ 2 + 4 ∧
+    11 ≤ U.card ∧ A.card + 1 = U.card ∧ 8 * U.card ≤ A.card ^ 2 + 4 ∧
     ∀ i ∈ U, ∀ y, x < y → y < x + 3*N → Hit (p i) (d i) y → y ∈ A
 
 theorem exact_obstruction (m : ℕ) : ¬ Good m ↔ Obstruction m := by
@@ -322,6 +414,13 @@ theorem exact_obstruction (m : ℕ) : ¬ Good m ↔ Obstruction m := by
         generalize B.card = n at le bound
         have : n ≤ 8 := by omega
         interval_cases n <;> norm_num at bound <;> omega
+      have lower : 10 ≤ B.card := by
+        by_cases eq : U.card = 10
+        · exact (cut_pair x N p d hd h U).2 eq
+        have up : 11 ≤ U.card := by omega
+        by_contra! e
+        generalize B.card = n at e bound
+        interval_cases n <;> norm_num at bound <;> omega
       suffices extend : ∀ t : ℕ, B.card ≤ t → t ≤ U.card →
           ∃ A : Finset ℝ, A.card = t ∧ ∀ y ∈ A, ∃ i ∈ U, ok i y by
         obtain ⟨A,e,v⟩ := extend U.card (by omega) le_rfl
@@ -338,11 +437,7 @@ theorem exact_obstruction (m : ℕ) : ¬ Good m ↔ Obstruction m := by
           have sq : 8 * V.card ≤ A.card ^ 2 + 4 := by
             have : B.card ^ 2 ≤ A.card ^ 2 := Nat.pow_le_pow_left (by omega) _
             omega
-          have large : 10 ≤ V.card := by
-            by_contra! q
-            have l : A.card ≤ 8 := by omega
-            generalize A.card = a at l sq sz
-            interval_cases a <;> norm_num at sq <;> omega
+          have large : 11 ≤ V.card := by omega
           apply no
           refine ⟨x,N,p,d,V,A,hN,hd,h,large,by omega,sq,?_⟩
           intro i hi y a b c
@@ -375,8 +470,8 @@ end
 
 
 /-- Arbitrary real phases and pairwise distinct positive steps at most N. -/
-theorem Phase.bounds : (∀ m ≤ 9, Phase.Good m) ∧ ¬ Phase.Good 17 :=
-  ⟨Phase.through_nine, Phase.seventeen⟩
+theorem Phase.bounds : (∀ m ≤ 10, Phase.Good m) ∧ ¬ Phase.Good 17 :=
+  ⟨Phase.through_ten, Phase.seventeen⟩
 
 #print axioms Phase.bounds
 #print axioms Phase.rank_bound

@@ -8,17 +8,17 @@ distinct representatives from (pᵢ + dᵢℤ) ∩ (x,x+3N). Both ends are exclu
 * Phase.rank_bound guarantees at least r representatives for m progressions
   whenever r ≤ m and (r−1)² + 4 < 8m. For positive m this gives at least
   min(m, ⌈√(8m−4)⌉) matches. At m=16 this bound gives 12.
-* Phase.bounds proves full matching for m ≤ 9 and failure at 17. The
+* Phase.bounds proves full matching for m ≤ 10 and failure at 17. The
   obstruction uses N=302, x=0 and 17 explicitly phased progressions on
   16 marks. The tables use kernel evaluation. They are derived from the
   17-pair pattern of Svyable/erdos-650 PR 45, rescaled to small integers.
 * Phase.exact_obstruction in Solution proves that failure is equivalent to a
-  subfamily of k ≥ 10 progressions covered by k−1 points, with
+  subfamily of k ≥ 11 progressions covered by k−1 points, with
   8k ≤ (k−1)²+4. Every eligible hit must be covered. The proof grows the
   cut menus and applies Hall to a finite union of witnesses. It needs no
   rationality assumption or discretization.
 
-Full matching for 10 through 16 remains outside this Lean certificate.
+Full matching for 11 through 16 remains outside this Lean certificate.
 The separate computational verification does not enter any Lean proof.
 No original 2N result or claim to priority is included.
 
@@ -36,6 +36,17 @@ step N can lose its last point. Writing b=L+M+R gives
 Add m−r common dummy points to every menu. If a subfamily failed Hall,
 then b+(m−r)<k. Necessarily b≥8, and r−1≥b+(m−k). Squaring gives
 (r−1)²≥b²+8(m−k)≥8m−4, a contradiction. Remove the dummy assignments.
+
+## Why ten works
+
+If ten labels fit on at most nine marks, the two product bounds force
+(L,M,R)=(2,5,2). Thus all ten pairs at the first cut occur. Write a<b
+for the left points and t for the largest middle point. The pair (a,t)
+forces t < x+2N because t−a ≤ N and a<b ≤ x+N. The progressions
+through (a,t) and (b,t) next hit 2t−a and 2t−b in the right band.
+For any earlier middle point v, the progression through (b,v) has
+last middle hit at most t, so its first right hit is at most t+v−b,
+strictly below both. Three right points contradict R=2.
 
 ## Standalone replay
 
