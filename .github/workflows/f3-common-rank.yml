@@ -1,0 +1,44 @@
+name: Open 3N common rank spine
+on:
+  pull_request:
+    paths: ['research/650-common-rank/**', '.github/workflows/f3-common-rank.yml']
+  push:
+    paths: ['research/650-common-rank/**', '.github/workflows/f3-common-rank.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          lint: false
+          test: false
+      - name: Replay exact common rank proofs and affine sweep
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+          target=research/650-common-rank/CommonRank.lean
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$target"; then exit 1; fi
+          mkdir -p .lake/build/lib/lean
+          lake env lean -DwarningAsError=true --root=research/650-common-rank -o .lake/build/lib/lean/CommonRank.olean "$target" | tee rank-audit.log
+          lake env leanchecker -v CommonRank
+          python3 - <<'PY'
+          import re
+          s=open('rank-audit.log').read()
+          for n in ('shared_rank','three_rank_cycle','three_rank_order','six_rank_shape_count'):
+              name='F3CommonRank.'+n
+              m=re.search(re.escape("'"+name+"'")+r" depends on axioms: \[([^\]]*)\]",s)
+              if m: axs={x.strip() for x in m.group(1).split(',') if x.strip()}
+              elif "'"+name+"' does not depend on any axioms" in s: axs=set()
+              else: raise RuntimeError(name)
+              if not axs<={'propext','Classical.choice','Quot.sound'}: raise RuntimeError((name,axs))
+          PY
+          node research/650-common-rank/check_three_six.js
