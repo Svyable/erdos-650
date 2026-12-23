@@ -1,79 +1,70 @@
-# Erdős Problem 650: matching integers to distinct multiples
+# Distinct representatives in an open 3N interval
 
-**Label (root package below): unconditional classical formalization
-(port + bridge + corollaries) — not novel mathematics, not a novel
-resolution, not conditional, not a reduction.** Registry-formalization
-rows only. This label scopes the original open-2N package; it does not
-describe the whole repository.
+For arbitrary real phases pᵢ and distinct positive real steps dᵢ ≤ N, choose
+distinct representatives from (pᵢ + dᵢℤ) ∩ (x,x+3N). Both ends are excluded.
 
-**Open-3N variant (`research/`):** separate lane. `f₃(13) = 13` is proved
-unconditionally in Lean (`Erdos650ThirteenClosure.f3_thirteen`,
-[research/f3-thirteen-closure/](research/f3-thirteen-closure/); `PURE`
-kernel, priority provisional / prior-art audit separate, no priority
-claim). The first-failure threshold was assembled 2026-12-20:
-`KernelClosure.first_failure : IsLeast {m | f3 m < m} 17` — all 26 donor
-cases plus lower ranks in one pinned CI workspace, 174 declarations
-axiom-audited, standard axioms only (PRs #135/#148; see
-[research/f3-kernel-trees/CLOSURE-MAP.md](research/f3-kernel-trees/CLOSURE-MAP.md)).
-Exact label: open-3N variant result, not the original 2N problem; standalone
-archival replay from the preserved source archive is the remaining
-certification step, and any Palomar/package submission is Sven's decision.
+## Kernel results
 
-For `A ⊆ {1,…,N}` with `|A| = m`, let `f(m)` be the largest `r` such that
-every interval in `[1,∞)` of length `2N` contains `r` distinct integers,
-each divisible by a distinct element of `A` (definition and statements
-verbatim from google-deepmind/formal-conjectures
-`FormalConjectures/ErdosProblems/650.lean`, main `9c07ad10`, fetched
-2026-12-11). This package proves, in Lean 4 / Mathlib `v4.28.0` (pinned to the source formalization's toolchain; the port does not elaborate under v4.35.0-rc2 — see PORT-CHANGES.md):
+* Phase.rank_bound guarantees at least r representatives for m progressions
+  whenever r ≤ m and (r−1)² + 4 < 8m. For positive m this gives at least
+  min(m, ⌈√(8m−4)⌉) matches. At m=16 this bound gives 12.
+* Phase.bounds proves full matching for m ≤ 9 and failure at 17. The
+  obstruction uses N=302, x=0 and 17 explicitly phased progressions on
+  16 marks. The tables use kernel evaluation. They are derived from the
+  17-pair pattern of Svyable/erdos-650 PR 45, rescaled to small integers.
+* Phase.exact_obstruction in Solution proves that failure is equivalent to a
+  subfamily of k ≥ 10 progressions covered by k−1 points, with
+  8k ≤ (k−1)²+4. Every eligible hit must be covered. The proof grows the
+  cut menus and applies Hall to a finite union of witnesses. It needs no
+  rationality assumption or discretization.
 
-| Theorem | Statement | Source |
-|---|---|---|
-| `Erdos650.erdos_650.parts.i` | `f m = min m ⌈2√m⌉₊` | van Doorn–Li–Tang [VLT26], arXiv:2603.28636 |
-| `Erdos650.erdos_650.parts.ii` | `¬ ∀ m, (f m : ℝ) ≤ √m` | corollary at `m = 2` |
-| `Erdos650.erdos_650.variants.erdos_selfridge` | `f (m^2) ≤ 2m` | Erdős–Selfridge [Er78]/[Er86c]; corollary of the formula |
+Full matching for 10 through 16 remains outside this Lean certificate.
+The separate computational verification does not enter any Lean proof.
+No original 2N result or claim to priority is included.
 
-Not claimed: `erdos_650.variants.erdos_suranyi` (`√m ≤ f m`), already
-registered as PALOMAR-2026-12-04-000087. A full Palomar registry scan
-2026-12-11 (2,577 entries) found no entry for the three theorems above;
-`parts.i` is `formal_proof`-linked in formal-conjectures to the source
-formalization ported here, `parts.ii` and `erdos_selfridge` are unlinked
-`sorry`s there.
+## The argument
 
-## Provenance
+Split the window into (x,x+N], (x+N,x+2N], (x+2N,x+3N).
+Keep both endpoints of the consecutive step crossing each cut when
+inside the window. For any k labels let L,M,R be the numbers of distinct
+retained points in the three bands. A crossing pair determines the step
+by subtraction. Thus LM ≥ k and MR ≥ k−1, since only the unique possible
+step N can lose its last point. Writing b=L+M+R gives
 
-`Solution/Port.lean` is Wouter van Doorn's Lean formalization of the exact
-formula (obtained with Aristotle, Harmonic), copied from
-[Woett/Lean-files `ErdosProblem650.lean`](https://github.com/Woett/Lean-files/blob/main/ErdosProblem650.lean)
-(fetched 2026-12-11; header records Lean v4.28.0) with full attribution.
-That repository carries no license file (checked 2026-12-11); the original
-authors retain all rights in the ported file. Port changes are listed in
-`PORT-CHANGES.md`.
+    b² ≥ 4M(L+R) ≥ 8k−4.
 
-The ported definition `erdos_f` (positive `A`, interval length `2·max A`,
-any real offset, integer `b`) differs from the formal-conjectures `f`
-(`A ⊆ {1,…,N}`, length `2N`, offset `≥ 1`, natural `b`). `Solution.lean`
-proves they agree (`f_eq_erdos_f`): forward by `N = max A`; backward by
-periodicity of the matching property with period `∏ a ∈ A`, shifting the
-offset up to `≥ 1` and the matching back down. The three registered
-theorems are then the ported formula and its corollaries.
+Add m−r common dummy points to every menu. If a subfamily failed Hall,
+then b+(m−r)<k. Necessarily b≥8, and r−1≥b+(m−k). Squaring gives
+(r−1)²≥b²+8(m−k)≥8m−4, a contradiction. Remove the dummy assignments.
 
-## Verify
+## Standalone replay
 
-```bash
-lake exe cache get
-lake build
-lake env lean Solution.lean   # prints the axiom audit for the three theorems
-```
+Use the files in this directory alone with elan, git and Bash on Linux.
+Run `bash verify.sh` from a fresh copy. The script fetches pinned upstream
+Mathlib dependencies, compiles both modules separately in a clean temporary
+directory with warnings fatal, checks the axiom reports, and runs
+`leanchecker --fresh -v Solution`. No project artifacts or donor files are
+used. Upstream library caches speed up elaboration. The fresh kernel replay
+rechecks imported declarations as well.
 
-CI builds both modules and requires the three theorems to depend only on
-`propext`, `Classical.choice`, `Quot.sound`, with no `sorry` in the
-solution path (`Challenge.lean` carries the comparator `sorry`s by design).
+For manual inspection start with Hit and Good at the top of Challenge,
+rank_bound near the end, and bounds on its last lines. The Challenge
+contains proofs too, to avoid any holes. Neither module imports the other.
+Comparator targets bounds and rank_bound. The additional residual theorem
+is audited in Solution only. The metadata and configuration are a draft,
+pending independent Comparator validation and registry review. Isolate this
+directory as a project before registry intake. The surrounding repository
+includes an independently licensed classical port.
 
-Submission to Palomar and any upstream formal-conjectures PR are Sven's
-per-action decisions; nothing here has been submitted.
+## Prior work and credit
 
-Bridge naming: `Erdos650.max_element_equiv` is the named form of
-`admissible_eq` (fc `N`-interval formulation = ported `2 * max A`
-formulation). No new claim for the root package; its classical port
-label and the source license flag above are unchanged (the open-3N
-lane above is separate).
+Sven Hardy Benson, with AI assistance for the proof and Lean implementation.
+The integer pattern is from https://github.com/Svyable/erdos-650/pull/45.
+The two-cut idea builds on the repository's integer-window arguments.
+Van Doorn, Li and Tang, https://arxiv.org/abs/2603.28636, pp. 1–2,
+solve the common-origin problem for multiplier 2 and discuss extension
+below 3. They report an earlier √(6m) distinct-multiple count at 3.
+That count concerns the size of the union. Here the argument obtains
+a matching for arbitrary real phases and controls every subfamily.
+Targeted searches for arbitrary phases, 3N, distinct representatives and
+the 8m bound did not establish priority. No first-discovery claim is made.

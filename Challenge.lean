@@ -1,42 +1,296 @@
-/-
-  Erdős Problem 650 — Challenge (Palomar-style package).
+module
 
-  Definition and theorem statements copied from
-  `FormalConjectures/ErdosProblems/650.lean`
-  (google-deepmind/formal-conjectures, `main` 9c07ad10, fetched live
-  2026-12-11), where all three are still `sorry`. `parts.i` carries a
-  `formal_proof` link there to Woett/Lean-files (the ported proof in
-  `Solution/Port.lean`); `parts.ii` and `variants.erdos_selfridge`
-  have no link. A full Palomar registry scan on 2026-12-11 (2,577
-  entries) found exactly one entry for problem 650:
-  `erdos_650.variants.erdos_suranyi` (PALOMAR-2026-12-04-000087),
-  which is therefore NOT claimed here. No entry covers the three
-  theorems below.
+public import Mathlib.Algebra.Order.Archimedean.Real.Basic
+public import Mathlib.Combinatorics.Hall.Finite
+public import Mathlib.Data.Finset.Prod
+public import Mathlib.Tactic.Linarith
+public import Mathlib.Tactic.NormNum
+public import Mathlib.Tactic.FinCases
+public import Mathlib.Tactic.IntervalCases
+public import Mathlib.Tactic.Positivity
+public import Mathlib.Tactic.Ring
 
-  Classical results, formalized/ported — not new mathematics.
-  `Solution.lean` proves the theorems; it does not import this file
-  (Palomar convention: the comparator checks the two agree).
--/
-import Mathlib
+@[expose] public section
+noncomputable section
+open Finset
+namespace Phase
 
-namespace Erdos650
+/-- Membership in the doubly infinite progression of phase p and step d. -/
+def Hit (p d y : ℝ) : Prop := ∃ z : ℤ, y = p + z * d
 
-/--
-`f m` is the largest `r` such that whenever `A ⊆ {1, …, N}` has `m` elements, every interval
-in `[1, ∞)` of length `2 * N` contains `r` distinct integers `b 0, …, b (r - 1)`, each `b i`
-being divisible by some `a i ∈ A`, where `a 0, …, a (r - 1)` are distinct. -/
-noncomputable def f (m : ℕ) : ℕ :=
-  sSup {r : ℕ | ∀ N : ℕ, ∀ A ⊆ Finset.Icc 1 N, A.card = m → ∀ x : ℝ, 1 ≤ x →
-    ∃ a b : Fin r → ℕ, (Function.Injective a) ∧ (Function.Injective b) ∧
-      (∀ i, a i ∈ A) ∧ (∀ i, (b i : ℝ) ∈ Set.Ioo x (x + 2 * (N : ℝ))) ∧ (∀ i, a i ∣ b i)}
+/-- Universal existence of distinct representatives in an open window of length 3N. -/
+def Good (m : ℕ) : Prop :=
+  ∀ (x N : ℝ), 0 < N → ∀ p d : Fin m → ℝ, Function.Injective d →
+  (∀ i, 0 < d i ∧ d i ≤ N) →
+  ∃ f : Fin m → ℝ, Function.Injective f ∧
+    ∀ i, x < f i ∧ f i < x + 3*N ∧ Hit (p i) (d i) (f i)
 
-theorem erdos_650.parts.i (m : ℕ) : f m = min m ⌈2 * Real.sqrt m⌉₊ := by
-  sorry
+def prev (p d t : ℝ) : ℝ := p + ⌊(t-p)/d⌋ * d
 
-theorem erdos_650.parts.ii : ¬ ∀ m : ℕ, (f m : ℝ) ≤ Real.sqrt m := by
-  sorry
+theorem cross (p d t : ℝ) (hd : 0 < d) :
+    prev p d t ≤ t ∧ t < prev p d t + d ∧
+    Hit p d (prev p d t) ∧ Hit p d (prev p d t + d) := by
+  unfold prev
+  have h := (le_div_iff₀ hd).mp (Int.floor_le ((t-p)/d))
+  have g := (div_lt_iff₀ hd).mp (Int.lt_floor_add_one ((t-p)/d))
+  refine ⟨by linarith, by linarith, ⟨_,rfl⟩, ⟨⌊(t-p)/d⌋+1, ?_⟩⟩
+  push_cast
+  ring
 
-theorem erdos_650.variants.erdos_selfridge (m : ℕ) : f (m ^ 2) ≤ 2 * m := by
-  sorry
+variable {ι : Type} (x N : ℝ) (p d : ι → ℝ)
 
-end Erdos650
+def edge (t : ℝ) (i : ι) := (prev (p i) (d i) t, prev (p i) (d i) t + d i)
+
+theorem edge_inj (hd : Function.Injective d) (t : ℝ) :
+    Function.Injective (edge p d t) := by
+  intro i j e
+  have a := congrArg Prod.fst e
+  have b := congrArg Prod.snd e
+  simp only [edge] at a b
+  apply hd
+  linarith
+
+def menu (i : ι) : Finset ℝ :=
+  let a := edge p d (x+N) i
+  let b := edge p d (x+2*N) i
+  ({a.1,a.2,b.1,b.2} : Finset ℝ).filter (· < x+3*N)
+
+theorem sound (h : ∀ i, 0 < d i ∧ d i ≤ N) (i : ι) (y : ℝ)
+    (hy : y ∈ menu x N p d i) :
+    x < y ∧ y < x+3*N ∧ Hit (p i) (d i) y := by
+  obtain ⟨a,b⟩ := h i
+  obtain ⟨_,u,v,w⟩ := cross (p i) (d i) (x+N) a
+  obtain ⟨_,r,s,t⟩ := cross (p i) (d i) (x+2*N) a
+  obtain ⟨e,lt⟩ := mem_filter.mp hy
+  simp only [edge, mem_insert, mem_singleton] at e
+  rcases e with rfl|rfl|rfl|rfl
+  · exact ⟨by linarith,lt,v⟩
+  · exact ⟨by linarith,lt,w⟩
+  · exact ⟨by linarith,lt,s⟩
+  · exact ⟨by linarith,lt,t⟩
+end Phase
+end
+
+noncomputable section
+open Finset
+namespace Phase
+variable {ι : Type} (x N : ℝ) (p d : ι → ℝ)
+
+theorem two_cuts (hd : Function.Injective d) (h : ∀ i, 0 < d i ∧ d i ≤ N)
+    (U : Finset ι) :
+    8 * U.card ≤ (U.biUnion (menu x N p d)).card ^ 2 + 4 := by
+  let A := U.biUnion (menu x N p d)
+  let L := A.filter (· ≤ x+N)
+  let B := A.filter (fun y => ¬ y ≤ x+N)
+  let M := B.filter (· ≤ x+2*N)
+  let R := B.filter (fun y => ¬ y ≤ x+2*N)
+  have count : L.card + M.card + R.card = A.card := by
+    have t : L.card + B.card = A.card := card_filter_add_card_filter_not _
+    have u : M.card + R.card = B.card := card_filter_add_card_filter_not _
+    omega
+  have left : U.card ≤ L.card * M.card := by
+    rw [← card_product]
+    apply card_le_card_of_injOn (edge p d (x+N)) _ (edge_inj p d hd _).injOn
+    intro i hi
+    obtain ⟨a,b⟩ := h i
+    obtain ⟨l,r,_⟩ := cross (p i) (d i) (x+N) a
+    let e := edge p d (x+N) i
+    have v : e.1 ≤ x+N := l
+    have w : x+N < e.2 := r
+    have z : e.2 ≤ x+2*N := by change prev _ _ _ + _ ≤ _; linarith
+    have first : e.1 ∈ A := mem_biUnion.mpr ⟨i,hi,mem_filter.mpr
+      ⟨by simp [e],show e.1 < x+3*N by linarith⟩⟩
+    have second : e.2 ∈ A := mem_biUnion.mpr ⟨i,hi,mem_filter.mpr
+      ⟨by simp [e],show e.2 < x+3*N by linarith⟩⟩
+    exact mem_product.mpr ⟨mem_filter.mpr ⟨first,v⟩,
+      mem_filter.mpr ⟨mem_filter.mpr ⟨second,not_le.mpr w⟩,z⟩⟩
+  let V := U.filter (fun i => d i < N)
+  have one : U.card ≤ V.card + 1 := by
+    have z : (U.filter (fun i => ¬ d i < N)).card ≤ 1 := by
+      apply card_le_one.mpr
+      intro i hi j hj
+      exact hd (((h i).2.antisymm (not_lt.mp (mem_filter.mp hi).2)).trans
+        ((h j).2.antisymm (not_lt.mp (mem_filter.mp hj).2)).symm)
+    have t := card_filter_add_card_filter_not (s := U) (fun i => d i < N)
+    dsimp [V]
+    omega
+  have right : V.card ≤ M.card * R.card := by
+    rw [← card_product]
+    apply card_le_card_of_injOn (edge p d (x+2*N)) _ (edge_inj p d hd _).injOn
+    intro i hi
+    obtain ⟨ui,b⟩ := mem_filter.mp hi
+    obtain ⟨l,r,_⟩ := cross (p i) (d i) (x+2*N) (h i).1
+    let e := edge p d (x+2*N) i
+    have v : e.1 ≤ x+2*N := l
+    have w : x+2*N < e.2 := r
+    have z : x+N < e.1 := by change _ < prev _ _ _; linarith
+    have t : e.2 < x+3*N := by change prev _ _ _ + _ < _; linarith
+    have first : e.1 ∈ A := mem_biUnion.mpr ⟨i,ui,mem_filter.mpr
+      ⟨by simp [e],show e.1 < x+3*N by linarith⟩⟩
+    have second : e.2 ∈ A := mem_biUnion.mpr ⟨i,ui,mem_filter.mpr ⟨by simp [e],t⟩⟩
+    exact mem_product.mpr ⟨mem_filter.mpr ⟨mem_filter.mpr ⟨first,not_le.mpr z⟩,v⟩,
+      mem_filter.mpr ⟨mem_filter.mpr ⟨second,not_le.mpr (by change x+N < e.2; linarith)⟩,
+        not_le.mpr w⟩⟩
+  change 8 * U.card ≤ A.card ^ 2 + 4
+  rw [← count]
+  have am (l m r : ℕ) : 4*(l*m+m*r) ≤ (l+m+r)^2 := by
+    suffices (4:ℤ)*(l*m+m*r) ≤ ((l:ℤ)+m+r)^2 by exact_mod_cast this
+    nlinarith [sq_nonneg ((l : ℤ) + r - m)]
+  have := am L.card M.card R.card
+  omega
+
+theorem through_nine (m : ℕ) (hm : m ≤ 9) : Good m := by
+  intro x N _ p d hd h
+  suffices hh : ∃ f, Function.Injective f ∧ ∀ i, f i ∈ menu x N p d i by
+    obtain ⟨f,hf,mem⟩ := hh
+    exact ⟨f,hf,fun i => sound x N p d h i _ (mem i)⟩
+  apply (all_card_le_biUnion_card_iff_existsInjective' _).mp
+  intro U
+  have b := two_cuts x N p d hd h U
+  have u : U.card ≤ m := by simpa using card_le_univ U
+  by_contra! lt
+  generalize (U.biUnion (menu x N p d)).card = n at b lt
+  have : n ≤ 8 := by omega
+  interval_cases n <;> norm_num at b <;> omega
+
+end Phase
+end
+
+noncomputable section
+open Finset
+namespace Phase
+
+def stepZ (i : Fin 17) : ℤ :=
+  [274,277,278,281,282,284,285,287,288,289,291,292,294,295,298,299,302][i.val]!
+
+def startZ (i : Fin 17) : ℤ :=
+  [271,265,271,271,263,265,257,265,257,263,251,257,251,257,251,243,243][i.val]!
+
+def pool : Finset ℤ := {243,251,257,263,265,271,542,545,549,552,819,827,833,839,841,847}
+
+set_option maxHeartbeats 4000000 in
+theorem tables :
+    (∀ i j, stepZ i = stepZ j → i = j) ∧
+    pool.card = 16 ∧
+    ∀ i, 0 < stepZ i ∧ stepZ i ≤ 302 ∧ startZ i ≤ stepZ i ∧
+      906 ≤ startZ i + 3 * stepZ i ∧
+      startZ i ∈ pool ∧ startZ i + stepZ i ∈ pool ∧ startZ i + 2*stepZ i ∈ pool := by
+  decide +kernel
+
+theorem seventeen : ¬ Good 17 := by
+  intro h
+  obtain ⟨inj,size,b⟩ := tables
+  obtain ⟨f,hf,hit⟩ := h 0 302 (by norm_num) (fun i => (startZ i : ℝ))
+    (fun i => (stepZ i : ℝ)) (by
+      intro i j e
+      exact inj i j (Int.cast_injective (α := ℝ) e)) (by
+      intro i
+      exact ⟨by exact_mod_cast (b i).1,by exact_mod_cast (b i).2.1⟩)
+  have sub : univ.image f ⊆ pool.image (fun a : ℤ => (a : ℝ)) := by
+    intro y hy
+    obtain ⟨i,_,rfl⟩ := mem_image.mp hy
+    obtain ⟨lo,hi,z,e⟩ := hit i
+    obtain ⟨pos,_,a,c,m0,m1,m2⟩ := b i
+    rw [e] at lo hi
+    norm_num at hi
+    have low : 0 < startZ i + z * stepZ i := by exact_mod_cast lo
+    have high : startZ i + z * stepZ i < 906 := by exact_mod_cast hi
+    have z0 : 0 ≤ z := by
+      by_contra! hz
+      have := mul_le_mul_of_nonneg_right (show z ≤ -1 by omega) pos.le
+      linarith
+    have z2 : z ≤ 2 := by
+      by_contra! hz
+      have := mul_le_mul_of_nonneg_right (show 3 ≤ z by omega) pos.le
+      linarith
+    refine mem_image.mpr ⟨startZ i + z * stepZ i,?_,by push_cast; exact e.symm⟩
+    interval_cases z
+    · simpa using m0
+    · simpa using m1
+    · exact m2
+  have le := (card_le_card sub).trans card_image_le
+  rw [card_image_of_injective _ hf,card_univ,Fintype.card_fin,size] at le
+  omega
+
+end Phase
+end
+
+noncomputable section
+open Finset
+namespace Phase
+
+theorem deficiency (m r k b : ℕ) (hr : r ≤ m)
+    (h : (r-1)^2+4 < 8*m) (u : k ≤ m) (v : 8*k ≤ b^2+4) :
+    k ≤ b + (m-r) := by
+  by_contra! small
+  have big : 8 ≤ b := by
+    by_contra! e
+    interval_cases b <;> norm_num at v <;> omega
+  have a : b + (m-k) ≤ r-1 := by omega
+  have sq := Nat.pow_le_pow_left a 2
+  have mk : m = k + (m-k) := by omega
+  nlinarith [Nat.mul_le_mul_right (m-k) big]
+
+/-- A partial transversal represented by the indices which receive real points. -/
+theorem rank_bound (m r : ℕ) (hr : r ≤ m) (h : (r-1)^2+4 < 8*m)
+    (x N : ℝ) (p d : Fin m → ℝ) (hd : Function.Injective d)
+    (step : ∀ i, 0 < d i ∧ d i ≤ N) :
+    ∃ (S : Finset (Fin m)) (f : Fin m → ℝ), r ≤ S.card ∧ Set.InjOn f S ∧
+      ∀ i ∈ S, x < f i ∧ f i < x+3*N ∧ Hit (p i) (d i) (f i) := by
+  classical
+  let T := menu x N p d
+  let D : Finset (ℝ ⊕ Fin (m-r)) := univ.image Sum.inr
+  let F (i : Fin m) : Finset (ℝ ⊕ Fin (m-r)) := (T i).image Sum.inl ∪ D
+  have dc : D.card = m-r := by
+    unfold D
+    rw [card_image_of_injective _ Sum.inr_injective,card_univ,Fintype.card_fin]
+  have hall (U : Finset (Fin m)) : U.card ≤ (U.biUnion F).card := by
+    rcases U.eq_empty_or_nonempty with rfl|⟨a,ha⟩
+    · simp
+    let B := U.biUnion T
+    let C : Finset (ℝ ⊕ Fin (m-r)) := B.image Sum.inl
+    have dis : Disjoint C D := by
+      apply disjoint_left.mpr
+      intro z hz zz
+      obtain ⟨b,_,rfl⟩ := mem_image.mp hz
+      simp [D] at zz
+    have sub : C ∪ D ⊆ U.biUnion F := by
+      intro z hz
+      rcases mem_union.mp hz with c|e
+      · obtain ⟨b,hb,rfl⟩ := mem_image.mp c
+        obtain ⟨i,hi,t⟩ := mem_biUnion.mp hb
+        exact mem_biUnion.mpr ⟨i,hi,mem_union_left _ (mem_image_of_mem _ t)⟩
+      · exact mem_biUnion.mpr ⟨a,ha,mem_union_right _ e⟩
+    apply le_trans _ (card_le_card sub)
+    rw [card_union_of_disjoint dis,dc,show C.card = B.card from
+      card_image_of_injective _ Sum.inl_injective]
+    exact deficiency m r _ _ hr h (by simpa using card_le_univ U) (two_cuts x N p d hd step U)
+  obtain ⟨g,inj,mem⟩ := (all_card_le_biUnion_card_iff_existsInjective' F).mp hall
+  let S := univ.filter (fun i => g i ∉ D)
+  let f (i : Fin m) := Sum.elim id (fun _ => (0:ℝ)) (g i)
+  have val (i : Fin m) (hi : i ∈ S) : g i = Sum.inl (f i) ∧ f i ∈ T i := by
+    have t := (mem_union.mp (mem i)).resolve_right (mem_filter.mp hi).2
+    obtain ⟨b,hb,e⟩ := mem_image.mp t
+    simp [f,← e,hb]
+  refine ⟨S,f,?_,?_,fun i hi => sound x N p d step i _ (val i hi).2⟩
+  · have le : (univ \ S).card ≤ D.card := by
+      apply card_le_card_of_injOn g _ inj.injOn
+      intro i hi
+      by_contra z
+      exact (mem_sdiff.mp hi).2 (mem_filter.mpr ⟨mem_univ _,z⟩)
+    have a := card_sdiff_add_card_eq_card (subset_univ S)
+    rw [card_univ,Fintype.card_fin] at a
+    omega
+  · intro i hi j hj eq
+    apply inj
+    rw [(val i hi).1,(val j hj).1,eq]
+end Phase
+end
+
+
+/-- Arbitrary real phases and pairwise distinct positive steps at most N. -/
+theorem Phase.bounds : (∀ m ≤ 9, Phase.Good m) ∧ ¬ Phase.Good 17 :=
+  ⟨Phase.through_nine, Phase.seventeen⟩
+
+#print axioms Phase.bounds
+#print axioms Phase.rank_bound

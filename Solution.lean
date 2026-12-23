@@ -1,228 +1,383 @@
-/-
-  Erdős Problem 650 — Solution.
+module
 
-  Proves, with definition and statements identical to `Challenge.lean`
-  / formal-conjectures `FormalConjectures/ErdosProblems/650.lean`
-  (main 9c07ad10, fetched 2026-12-11):
+public import Mathlib.Algebra.Order.Archimedean.Real.Basic
+public import Mathlib.Combinatorics.Hall.Finite
+public import Mathlib.Data.Finset.Prod
+public import Mathlib.Tactic.Linarith
+public import Mathlib.Tactic.NormNum
+public import Mathlib.Tactic.FinCases
+public import Mathlib.Tactic.IntervalCases
+public import Mathlib.Tactic.Positivity
+public import Mathlib.Tactic.Ring
 
-  * `erdos_650.parts.i` — `f m = min m ⌈2√m⌉₊` (van Doorn–Li–Tang
-    [VLT26], arXiv:2603.28636; Lean formalization by van Doorn with
-    Aristotle, ported in `Solution/Port.lean` with attribution);
-  * `erdos_650.parts.ii` — `¬ ∀ m, f m ≤ √m` (corollary at `m = 2`);
-  * `erdos_650.variants.erdos_selfridge` — `f (m^2) ≤ 2m`
-    (Erdős–Selfridge [Er78]/[Er86c]; corollary of the exact formula).
+@[expose] public section
+noncomputable section
+open Finset
+namespace Phase
 
-  `erdos_650.variants.erdos_suranyi` is already registered
-  (PALOMAR-2026-12-04-000087) and is not claimed here.
+/-- Membership in the doubly infinite progression of phase p and step d. -/
+def Hit (p d y : ℝ) : Prop := ∃ z : ℤ, y = p + z * d
 
-  The one new step in this package is the bridge `f_eq_erdos_f`: the
-  formal-conjectures definition (sets `A ⊆ {1,…,N}`, intervals of
-  length `2N` in `[1,∞)`) and the ported definition `erdos_f`
-  (positive sets `A`, intervals of length `2·max A` at any real
-  offset, integer `b`) have the same admissible `r`. Forward: take
-  `N = max A`. Backward: the matching property at offset `x` is
-  periodic with period `∏ a ∈ A` (every `a ∈ A` divides the period),
-  so shift the offset up to `≥ 1`, apply the fc property at
-  `N = max A`, and shift the matching back down.
+/-- Universal existence of distinct representatives in an open window of length 3N. -/
+def Good (m : ℕ) : Prop :=
+  ∀ (x N : ℝ), 0 < N → ∀ p d : Fin m → ℝ, Function.Injective d →
+  (∀ i, 0 < d i ∧ d i ≤ N) →
+  ∃ f : Fin m → ℝ, Function.Injective f ∧
+    ∀ i, x < f i ∧ f i < x + 3*N ∧ Hit (p i) (d i) (f i)
 
-  Classical formalization/port plus corollaries — not new mathematics,
-  no novel resolution claimed.
--/
-import Solution.Port
+def prev (p d t : ℝ) : ℝ := p + ⌊(t-p)/d⌋ * d
 
-namespace Erdos650
+theorem cross (p d t : ℝ) (hd : 0 < d) :
+    prev p d t ≤ t ∧ t < prev p d t + d ∧
+    Hit p d (prev p d t) ∧ Hit p d (prev p d t + d) := by
+  unfold prev
+  have h := (le_div_iff₀ hd).mp (Int.floor_le ((t-p)/d))
+  have g := (div_lt_iff₀ hd).mp (Int.lt_floor_add_one ((t-p)/d))
+  refine ⟨by linarith, by linarith, ⟨_,rfl⟩, ⟨⌊(t-p)/d⌋+1, ?_⟩⟩
+  push_cast
+  ring
 
-/--
-`f m` is the largest `r` such that whenever `A ⊆ {1, …, N}` has `m` elements, every interval
-in `[1, ∞)` of length `2 * N` contains `r` distinct integers `b 0, …, b (r - 1)`, each `b i`
-being divisible by some `a i ∈ A`, where `a 0, …, a (r - 1)` are distinct. -/
-noncomputable def f (m : ℕ) : ℕ :=
-  sSup {r : ℕ | ∀ N : ℕ, ∀ A ⊆ Finset.Icc 1 N, A.card = m → ∀ x : ℝ, 1 ≤ x →
-    ∃ a b : Fin r → ℕ, (Function.Injective a) ∧ (Function.Injective b) ∧
-      (∀ i, a i ∈ A) ∧ (∀ i, (b i : ℝ) ∈ Set.Ioo x (x + 2 * (N : ℝ))) ∧ (∀ i, a i ∣ b i)}
+variable {ι : Type} (x N : ℝ) (p d : ι → ℝ)
 
-/-- The fc admissible set and the ported `erdos_f` admissible set agree. -/
-theorem admissible_eq (m : ℕ) :
-    {r : ℕ | ∀ N : ℕ, ∀ A ⊆ Finset.Icc 1 N, A.card = m → ∀ x : ℝ, 1 ≤ x →
-      ∃ a b : Fin r → ℕ, (Function.Injective a) ∧ (Function.Injective b) ∧
-        (∀ i, a i ∈ A) ∧ (∀ i, (b i : ℝ) ∈ Set.Ioo x (x + 2 * (N : ℝ))) ∧ (∀ i, a i ∣ b i)}
-    = {r : ℕ | ∀ (A : Finset ℕ), (∀ a ∈ A, 0 < a) → A.card = m →
-        ∀ (x : ℝ), HasDivMatching A (Finset.Ioo ⌊x⌋ ⌈x + 2 * ↑(A.sup id)⌉) r} := by
-  ext r
-  constructor
-  · -- fc property ⇒ ported property, by periodicity with period `∏ a ∈ A`.
-    intro hr A hApos hAcard x
-    set L := ∏ a ∈ A, a with hL
-    have hLpos : 0 < L := Finset.prod_pos hApos
-    obtain ⟨k, hk⟩ := exists_nat_gt (1 - x)
-    have hshift : (1 : ℝ) ≤ x + (k * L : ℕ) := by
-      have h1 : (k : ℝ) ≤ ((k * L : ℕ) : ℝ) := by
-        exact_mod_cast Nat.le_mul_of_pos_right k hLpos
-      push_cast at h1
-      push_cast
-      linarith
-    have hAsub : A ⊆ Finset.Icc 1 (A.sup id) := by
-      intro a ha
-      exact Finset.mem_Icc.mpr ⟨hApos a ha, Finset.le_sup (f := id) ha⟩
-    obtain ⟨a, b, ha_inj, hb_inj, haA, hbI, hab⟩ :=
-      hr (A.sup id) A hAsub hAcard (x + (k * L : ℕ)) hshift
-    refine ⟨a, fun i => (b i : ℤ) - (k * L : ℕ), ha_inj, ?_, haA, ?_, ?_⟩
-    · intro i j hij
-      apply hb_inj
-      have : (b i : ℤ) = (b j : ℤ) := by linarith [hij]
-      exact_mod_cast this
-    · intro i
-      obtain ⟨hlo, hhi⟩ := hbI i
-      rw [Finset.mem_Ioo]
-      constructor
-      · have h1 : x < ((b i : ℤ) - (k * L : ℕ) : ℝ) := by
-          push_cast
-          push_cast at hlo
-          linarith
-        have h2 : (⌊x⌋ : ℝ) ≤ x := Int.floor_le x
-        have h3 : (⌊x⌋ : ℝ) < (((b i : ℤ) - (k * L : ℕ) : ℤ) : ℝ) := by
-          push_cast
-          push_cast at h1
-          linarith
-        exact_mod_cast h3
-      · have h1 : ((b i : ℤ) - (k * L : ℕ) : ℝ) < x + 2 * ((A.sup id : ℕ) : ℝ) := by
-          push_cast
-          push_cast at hhi
-          linarith
-        have h2 : x + 2 * ((A.sup id : ℕ) : ℝ) ≤ ⌈x + 2 * ((A.sup id : ℕ) : ℝ)⌉ :=
-          Int.le_ceil _
-        have h3 : (((b i : ℤ) - (k * L : ℕ) : ℤ) : ℝ)
-            < (⌈x + 2 * ((A.sup id : ℕ) : ℝ)⌉ : ℝ) := by
-          push_cast
-          push_cast at h1
-          linarith
-        exact_mod_cast h3
-    · intro i
-      have haL : a i ∣ L := Finset.dvd_prod_of_mem _ (haA i)
-      have h1 : (a i : ℤ) ∣ (b i : ℤ) := by exact_mod_cast hab i
-      have h2 : (a i : ℤ) ∣ ((k * L : ℕ) : ℤ) := by
-        exact_mod_cast Dvd.dvd.mul_left haL k
-      exact dvd_sub h1 h2
-  · -- Ported property ⇒ fc property: `max A ≤ N`, and `b > x ≥ 1` is a natural.
-    intro hr N A hAsub hAcard x hx
-    have hApos : ∀ a ∈ A, 0 < a := fun a ha => (Finset.mem_Icc.mp (hAsub ha)).1
-    have hsup : A.sup id ≤ N :=
-      Finset.sup_le fun a ha => (Finset.mem_Icc.mp (hAsub ha)).2
-    obtain ⟨a, b, ha_inj, hb_inj, haA, hbI, hab⟩ := hr A hApos hAcard x
-    have hbpos : ∀ i, 0 < b i := by
-      intro i
-      have hmem := Finset.mem_Ioo.mp (hbI i)
-      have h1 : x < (b i : ℝ) := by
-        have hfloor : (⌊x⌋ : ℝ) < (b i : ℝ) := by exact_mod_cast hmem.1
-        have : x < ⌊x⌋ + 1 := Int.lt_floor_add_one x
-        have h2 : (⌊x⌋ : ℝ) + 1 ≤ (b i : ℝ) := by
-          have : ⌊x⌋ + 1 ≤ b i := hmem.1
-          exact_mod_cast this
-        linarith
-      have : (0 : ℝ) < (b i : ℝ) := by linarith
-      exact_mod_cast this
-    refine ⟨a, fun i => (b i).toNat, ha_inj, ?_, haA, ?_, ?_⟩
-    · intro i j hij
-      apply hb_inj
-      have h1 : ((b i).toNat : ℤ) = ((b j).toNat : ℤ) := by exact_mod_cast hij
-      rwa [Int.toNat_of_nonneg (hbpos i).le, Int.toNat_of_nonneg (hbpos j).le] at h1
-    · intro i
-      have hmem := Finset.mem_Ioo.mp (hbI i)
-      have hcast : (((b i).toNat : ℕ) : ℝ) = (b i : ℝ) := by
-        rw [← Int.cast_natCast, Int.toNat_of_nonneg (hbpos i).le]
-      rw [hcast, Set.mem_Ioo]
-      constructor
-      · have h2 : (⌊x⌋ : ℝ) + 1 ≤ (b i : ℝ) := by
-          have : ⌊x⌋ + 1 ≤ b i := hmem.1
-          exact_mod_cast this
-        have h3 : x < ⌊x⌋ + 1 := Int.lt_floor_add_one x
-        linarith
-      · have h2 : (b i : ℝ) < x + 2 * ((A.sup id : ℕ) : ℝ) := by
-          have hle : b i + 1 ≤ ⌈x + 2 * ((A.sup id : ℕ) : ℝ)⌉ := hmem.2
-          have hceil : (⌈x + 2 * ((A.sup id : ℕ) : ℝ)⌉ : ℝ) < x + 2 * ((A.sup id : ℕ) : ℝ) + 1 :=
-            Int.ceil_lt_add_one _
-          have hcast2 : ((b i + 1 : ℤ) : ℝ) ≤ (⌈x + 2 * ((A.sup id : ℕ) : ℝ)⌉ : ℝ) := by
-            exact_mod_cast hle
-          push_cast at hcast2
-          linarith
-        have hsupR : ((A.sup id : ℕ) : ℝ) ≤ (N : ℝ) := by exact_mod_cast hsup
-        linarith
-    · intro i
-      have h1 : (a i : ℤ) ∣ ((b i).toNat : ℤ) := by
-        rw [Int.toNat_of_nonneg (hbpos i).le]
-        exact hab i
-      exact Int.natCast_dvd_natCast.mp h1
+def edge (t : ℝ) (i : ι) := (prev (p i) (d i) t, prev (p i) (d i) t + d i)
 
-/-- The fc function `f` is the ported `erdos_f`. -/
-theorem f_eq_erdos_f (m : ℕ) : f m = erdos_f m := by
-  unfold f erdos_f
-  rw [admissible_eq m]
-
-theorem erdos_650.parts.i (m : ℕ) : f m = min m ⌈2 * Real.sqrt m⌉₊ := by
-  rcases Nat.eq_zero_or_pos m with rfl | hm
-  · simp only [Nat.cast_zero, Real.sqrt_zero, mul_zero, Nat.ceil_zero, min_eq_left (Nat.zero_le 0)]
-    apply le_antisymm _ (Nat.zero_le _)
-    apply csSup_le
-    · exact ⟨0, fun N A _ _ x _ =>
-        ⟨fun i => i.elim0, fun i => i.elim0, fun i => i.elim0, fun i => i.elim0,
-          fun i => i.elim0, fun i => i.elim0, fun i => i.elim0⟩⟩
-    · intro r hr
-      by_contra h
-      push_neg at h
-      obtain ⟨a, b, -, -, haA, -, -⟩ := hr 0 ∅ (by simp) rfl 1 le_rfl
-      exact absurd (haA ⟨0, h⟩) (Finset.notMem_empty _)
-  · rw [f_eq_erdos_f]
-    exact erdos_f_eq m hm
-
-theorem erdos_650.parts.ii : ¬ ∀ m : ℕ, (f m : ℝ) ≤ Real.sqrt m := by
-  intro h
-  have h2 := h 2
-  rw [erdos_650.parts.i 2] at h2
-  have hceil : ⌈2 * Real.sqrt (2 : ℕ)⌉₊ = 3 := by
-    rw [Nat.ceil_eq_iff (by positivity)]
-    constructor
-    · have : (1 : ℝ) < Real.sqrt 2 := by
-        rw [Real.lt_sqrt (by norm_num)]; norm_num
-      push_cast
-      linarith
-    · have : Real.sqrt (2 : ℝ) ≤ 3 / 2 := by
-        rw [Real.sqrt_le_iff]
-        constructor <;> norm_num
-      push_cast
-      linarith
-  rw [hceil] at h2
-  norm_num at h2
-  have : Real.sqrt (2 : ℝ) < 2 := by
-    rw [Real.sqrt_lt' (by norm_num)]; norm_num
-  push_cast at h2
+theorem edge_inj (hd : Function.Injective d) (t : ℝ) :
+    Function.Injective (edge p d t) := by
+  intro i j e
+  have a := congrArg Prod.fst e
+  have b := congrArg Prod.snd e
+  simp only [edge] at a b
+  apply hd
   linarith
 
-theorem erdos_650.variants.erdos_selfridge (m : ℕ) : f (m ^ 2) ≤ 2 * m := by
-  rw [erdos_650.parts.i (m ^ 2)]
-  apply le_trans (min_le_right _ _)
-  have hsqrt : Real.sqrt ((m ^ 2 : ℕ) : ℝ) = m := by
-    push_cast
-    exact Real.sqrt_sq (Nat.cast_nonneg m)
-  rw [hsqrt]
-  have : (2 : ℝ) * m = ((2 * m : ℕ) : ℝ) := by push_cast; ring
-  rw [this, Nat.ceil_natCast]
+def menu (i : ι) : Finset ℝ :=
+  let a := edge p d (x+N) i
+  let b := edge p d (x+2*N) i
+  ({a.1,a.2,b.1,b.2} : Finset ℝ).filter (· < x+3*N)
+
+theorem sound (h : ∀ i, 0 < d i ∧ d i ≤ N) (i : ι) (y : ℝ)
+    (hy : y ∈ menu x N p d i) :
+    x < y ∧ y < x+3*N ∧ Hit (p i) (d i) y := by
+  obtain ⟨a,b⟩ := h i
+  obtain ⟨_,u,v,w⟩ := cross (p i) (d i) (x+N) a
+  obtain ⟨_,r,s,t⟩ := cross (p i) (d i) (x+2*N) a
+  obtain ⟨e,lt⟩ := mem_filter.mp hy
+  simp only [edge, mem_insert, mem_singleton] at e
+  rcases e with rfl|rfl|rfl|rfl
+  · exact ⟨by linarith,lt,v⟩
+  · exact ⟨by linarith,lt,w⟩
+  · exact ⟨by linarith,lt,s⟩
+  · exact ⟨by linarith,lt,t⟩
+end Phase
+end
+
+noncomputable section
+open Finset
+namespace Phase
+variable {ι : Type} (x N : ℝ) (p d : ι → ℝ)
+
+theorem two_cuts (hd : Function.Injective d) (h : ∀ i, 0 < d i ∧ d i ≤ N)
+    (U : Finset ι) :
+    8 * U.card ≤ (U.biUnion (menu x N p d)).card ^ 2 + 4 := by
+  let A := U.biUnion (menu x N p d)
+  let L := A.filter (· ≤ x+N)
+  let B := A.filter (fun y => ¬ y ≤ x+N)
+  let M := B.filter (· ≤ x+2*N)
+  let R := B.filter (fun y => ¬ y ≤ x+2*N)
+  have count : L.card + M.card + R.card = A.card := by
+    have t : L.card + B.card = A.card := card_filter_add_card_filter_not _
+    have u : M.card + R.card = B.card := card_filter_add_card_filter_not _
+    omega
+  have left : U.card ≤ L.card * M.card := by
+    rw [← card_product]
+    apply card_le_card_of_injOn (edge p d (x+N)) _ (edge_inj p d hd _).injOn
+    intro i hi
+    obtain ⟨a,b⟩ := h i
+    obtain ⟨l,r,_⟩ := cross (p i) (d i) (x+N) a
+    let e := edge p d (x+N) i
+    have v : e.1 ≤ x+N := l
+    have w : x+N < e.2 := r
+    have z : e.2 ≤ x+2*N := by change prev _ _ _ + _ ≤ _; linarith
+    have first : e.1 ∈ A := mem_biUnion.mpr ⟨i,hi,mem_filter.mpr
+      ⟨by simp [e],show e.1 < x+3*N by linarith⟩⟩
+    have second : e.2 ∈ A := mem_biUnion.mpr ⟨i,hi,mem_filter.mpr
+      ⟨by simp [e],show e.2 < x+3*N by linarith⟩⟩
+    exact mem_product.mpr ⟨mem_filter.mpr ⟨first,v⟩,
+      mem_filter.mpr ⟨mem_filter.mpr ⟨second,not_le.mpr w⟩,z⟩⟩
+  let V := U.filter (fun i => d i < N)
+  have one : U.card ≤ V.card + 1 := by
+    have z : (U.filter (fun i => ¬ d i < N)).card ≤ 1 := by
+      apply card_le_one.mpr
+      intro i hi j hj
+      exact hd (((h i).2.antisymm (not_lt.mp (mem_filter.mp hi).2)).trans
+        ((h j).2.antisymm (not_lt.mp (mem_filter.mp hj).2)).symm)
+    have t := card_filter_add_card_filter_not (s := U) (fun i => d i < N)
+    dsimp [V]
+    omega
+  have right : V.card ≤ M.card * R.card := by
+    rw [← card_product]
+    apply card_le_card_of_injOn (edge p d (x+2*N)) _ (edge_inj p d hd _).injOn
+    intro i hi
+    obtain ⟨ui,b⟩ := mem_filter.mp hi
+    obtain ⟨l,r,_⟩ := cross (p i) (d i) (x+2*N) (h i).1
+    let e := edge p d (x+2*N) i
+    have v : e.1 ≤ x+2*N := l
+    have w : x+2*N < e.2 := r
+    have z : x+N < e.1 := by change _ < prev _ _ _; linarith
+    have t : e.2 < x+3*N := by change prev _ _ _ + _ < _; linarith
+    have first : e.1 ∈ A := mem_biUnion.mpr ⟨i,ui,mem_filter.mpr
+      ⟨by simp [e],show e.1 < x+3*N by linarith⟩⟩
+    have second : e.2 ∈ A := mem_biUnion.mpr ⟨i,ui,mem_filter.mpr ⟨by simp [e],t⟩⟩
+    exact mem_product.mpr ⟨mem_filter.mpr ⟨mem_filter.mpr ⟨first,not_le.mpr z⟩,v⟩,
+      mem_filter.mpr ⟨mem_filter.mpr ⟨second,not_le.mpr (by change x+N < e.2; linarith)⟩,
+        not_le.mpr w⟩⟩
+  change 8 * U.card ≤ A.card ^ 2 + 4
+  rw [← count]
+  have am (l m r : ℕ) : 4*(l*m+m*r) ≤ (l+m+r)^2 := by
+    suffices (4:ℤ)*(l*m+m*r) ≤ ((l:ℤ)+m+r)^2 by exact_mod_cast this
+    nlinarith [sq_nonneg ((l : ℤ) + r - m)]
+  have := am L.card M.card R.card
+  omega
+
+theorem through_nine (m : ℕ) (hm : m ≤ 9) : Good m := by
+  intro x N _ p d hd h
+  suffices hh : ∃ f, Function.Injective f ∧ ∀ i, f i ∈ menu x N p d i by
+    obtain ⟨f,hf,mem⟩ := hh
+    exact ⟨f,hf,fun i => sound x N p d h i _ (mem i)⟩
+  apply (all_card_le_biUnion_card_iff_existsInjective' _).mp
+  intro U
+  have b := two_cuts x N p d hd h U
+  have u : U.card ≤ m := by simpa using card_le_univ U
+  by_contra! lt
+  generalize (U.biUnion (menu x N p d)).card = n at b lt
+  have : n ≤ 8 := by omega
+  interval_cases n <;> norm_num at b <;> omega
+
+end Phase
+end
+
+noncomputable section
+open Finset
+namespace Phase
+
+def stepZ (i : Fin 17) : ℤ :=
+  [274,277,278,281,282,284,285,287,288,289,291,292,294,295,298,299,302][i.val]!
+
+def startZ (i : Fin 17) : ℤ :=
+  [271,265,271,271,263,265,257,265,257,263,251,257,251,257,251,243,243][i.val]!
+
+def pool : Finset ℤ := {243,251,257,263,265,271,542,545,549,552,819,827,833,839,841,847}
+
+set_option maxHeartbeats 4000000 in
+theorem tables :
+    (∀ i j, stepZ i = stepZ j → i = j) ∧
+    pool.card = 16 ∧
+    ∀ i, 0 < stepZ i ∧ stepZ i ≤ 302 ∧ startZ i ≤ stepZ i ∧
+      906 ≤ startZ i + 3 * stepZ i ∧
+      startZ i ∈ pool ∧ startZ i + stepZ i ∈ pool ∧ startZ i + 2*stepZ i ∈ pool := by
+  decide +kernel
+
+theorem seventeen : ¬ Good 17 := by
+  intro h
+  obtain ⟨inj,size,b⟩ := tables
+  obtain ⟨f,hf,hit⟩ := h 0 302 (by norm_num) (fun i => (startZ i : ℝ))
+    (fun i => (stepZ i : ℝ)) (by
+      intro i j e
+      exact inj i j (Int.cast_injective (α := ℝ) e)) (by
+      intro i
+      exact ⟨by exact_mod_cast (b i).1,by exact_mod_cast (b i).2.1⟩)
+  have sub : univ.image f ⊆ pool.image (fun a : ℤ => (a : ℝ)) := by
+    intro y hy
+    obtain ⟨i,_,rfl⟩ := mem_image.mp hy
+    obtain ⟨lo,hi,z,e⟩ := hit i
+    obtain ⟨pos,_,a,c,m0,m1,m2⟩ := b i
+    rw [e] at lo hi
+    norm_num at hi
+    have low : 0 < startZ i + z * stepZ i := by exact_mod_cast lo
+    have high : startZ i + z * stepZ i < 906 := by exact_mod_cast hi
+    have z0 : 0 ≤ z := by
+      by_contra! hz
+      have := mul_le_mul_of_nonneg_right (show z ≤ -1 by omega) pos.le
+      linarith
+    have z2 : z ≤ 2 := by
+      by_contra! hz
+      have := mul_le_mul_of_nonneg_right (show 3 ≤ z by omega) pos.le
+      linarith
+    refine mem_image.mpr ⟨startZ i + z * stepZ i,?_,by push_cast; exact e.symm⟩
+    interval_cases z
+    · simpa using m0
+    · simpa using m1
+    · exact m2
+  have le := (card_le_card sub).trans card_image_le
+  rw [card_image_of_injective _ hf,card_univ,Fintype.card_fin,size] at le
+  omega
+
+end Phase
+end
+
+noncomputable section
+open Finset
+namespace Phase
+
+theorem deficiency (m r k b : ℕ) (hr : r ≤ m)
+    (h : (r-1)^2+4 < 8*m) (u : k ≤ m) (v : 8*k ≤ b^2+4) :
+    k ≤ b + (m-r) := by
+  by_contra! small
+  have big : 8 ≤ b := by
+    by_contra! e
+    interval_cases b <;> norm_num at v <;> omega
+  have a : b + (m-k) ≤ r-1 := by omega
+  have sq := Nat.pow_le_pow_left a 2
+  have mk : m = k + (m-k) := by omega
+  nlinarith [Nat.mul_le_mul_right (m-k) big]
+
+/-- A partial transversal represented by the indices which receive real points. -/
+theorem rank_bound (m r : ℕ) (hr : r ≤ m) (h : (r-1)^2+4 < 8*m)
+    (x N : ℝ) (p d : Fin m → ℝ) (hd : Function.Injective d)
+    (step : ∀ i, 0 < d i ∧ d i ≤ N) :
+    ∃ (S : Finset (Fin m)) (f : Fin m → ℝ), r ≤ S.card ∧ Set.InjOn f S ∧
+      ∀ i ∈ S, x < f i ∧ f i < x+3*N ∧ Hit (p i) (d i) (f i) := by
+  classical
+  let T := menu x N p d
+  let D : Finset (ℝ ⊕ Fin (m-r)) := univ.image Sum.inr
+  let F (i : Fin m) : Finset (ℝ ⊕ Fin (m-r)) := (T i).image Sum.inl ∪ D
+  have dc : D.card = m-r := by
+    unfold D
+    rw [card_image_of_injective _ Sum.inr_injective,card_univ,Fintype.card_fin]
+  have hall (U : Finset (Fin m)) : U.card ≤ (U.biUnion F).card := by
+    rcases U.eq_empty_or_nonempty with rfl|⟨a,ha⟩
+    · simp
+    let B := U.biUnion T
+    let C : Finset (ℝ ⊕ Fin (m-r)) := B.image Sum.inl
+    have dis : Disjoint C D := by
+      apply disjoint_left.mpr
+      intro z hz zz
+      obtain ⟨b,_,rfl⟩ := mem_image.mp hz
+      simp [D] at zz
+    have sub : C ∪ D ⊆ U.biUnion F := by
+      intro z hz
+      rcases mem_union.mp hz with c|e
+      · obtain ⟨b,hb,rfl⟩ := mem_image.mp c
+        obtain ⟨i,hi,t⟩ := mem_biUnion.mp hb
+        exact mem_biUnion.mpr ⟨i,hi,mem_union_left _ (mem_image_of_mem _ t)⟩
+      · exact mem_biUnion.mpr ⟨a,ha,mem_union_right _ e⟩
+    apply le_trans _ (card_le_card sub)
+    rw [card_union_of_disjoint dis,dc,show C.card = B.card from
+      card_image_of_injective _ Sum.inl_injective]
+    exact deficiency m r _ _ hr h (by simpa using card_le_univ U) (two_cuts x N p d hd step U)
+  obtain ⟨g,inj,mem⟩ := (all_card_le_biUnion_card_iff_existsInjective' F).mp hall
+  let S := univ.filter (fun i => g i ∉ D)
+  let f (i : Fin m) := Sum.elim id (fun _ => (0:ℝ)) (g i)
+  have val (i : Fin m) (hi : i ∈ S) : g i = Sum.inl (f i) ∧ f i ∈ T i := by
+    have t := (mem_union.mp (mem i)).resolve_right (mem_filter.mp hi).2
+    obtain ⟨b,hb,e⟩ := mem_image.mp t
+    simp [f,← e,hb]
+  refine ⟨S,f,?_,?_,fun i hi => sound x N p d step i _ (val i hi).2⟩
+  · have le : (univ \ S).card ≤ D.card := by
+      apply card_le_card_of_injOn g _ inj.injOn
+      intro i hi
+      by_contra z
+      exact (mem_sdiff.mp hi).2 (mem_filter.mpr ⟨mem_univ _,z⟩)
+    have a := card_sdiff_add_card_eq_card (subset_univ S)
+    rw [card_univ,Fintype.card_fin] at a
+    omega
+  · intro i hi j hj eq
+    apply inj
+    rw [(val i hi).1,(val j hj).1,eq]
+end Phase
+end
+
+noncomputable section
+open Finset
+namespace Phase
+
+/-- A small set covering *every* eligible point of a subfamily. -/
+def Obstruction (m : ℕ) : Prop :=
+  ∃ (x N : ℝ) (p d : Fin m → ℝ) (U : Finset (Fin m)) (A : Finset ℝ),
+    0 < N ∧ Function.Injective d ∧ (∀ i, 0 < d i ∧ d i ≤ N) ∧
+    10 ≤ U.card ∧ A.card + 1 = U.card ∧ 8 * U.card ≤ A.card ^ 2 + 4 ∧
+    ∀ i ∈ U, ∀ y, x < y → y < x + 3*N → Hit (p i) (d i) y → y ∈ A
+
+theorem exact_obstruction (m : ℕ) : ¬ Good m ↔ Obstruction m := by
+  classical
+  constructor
+  · intro bad
+    by_contra no
+    apply bad
+    intro x N hN p d hd h
+    let ok (i : Fin m) (y : ℝ) := x < y ∧ y < x+3*N ∧ Hit (p i) (d i) y
+    have witnesses (U : Finset (Fin m)) :
+        ∃ A : Finset ℝ, U.card ≤ A.card ∧ ∀ y ∈ A, ∃ i ∈ U, ok i y := by
+      let B := U.biUnion (menu x N p d)
+      have inside : ∀ y ∈ B, ∃ i ∈ U, ok i y := by
+        intro y hy
+        obtain ⟨i,hi,t⟩ := mem_biUnion.mp hy
+        exact ⟨i,hi,sound x N p d h i y t⟩
+      have bound := two_cuts x N p d hd h U
+      change 8 * U.card ≤ B.card ^ 2 + 4 at bound
+      by_cases le : U.card ≤ B.card
+      · exact ⟨B,le,inside⟩
+      have big : 10 ≤ U.card := by
+        by_contra! v
+        generalize B.card = n at le bound
+        have : n ≤ 8 := by omega
+        interval_cases n <;> norm_num at bound <;> omega
+      suffices extend : ∀ t : ℕ, B.card ≤ t → t ≤ U.card →
+          ∃ A : Finset ℝ, A.card = t ∧ ∀ y ∈ A, ∃ i ∈ U, ok i y by
+        obtain ⟨A,e,v⟩ := extend U.card (by omega) le_rfl
+        exact ⟨A,e.ge,v⟩
+      intro t ht
+      induction t, ht using Nat.le_induction with
+      | base => exact fun _ => ⟨B,rfl,inside⟩
+      | succ t ht ih =>
+        intro lt
+        obtain ⟨A,sz,sub⟩ := ih (by omega)
+        have extra : ∃ y, y ∉ A ∧ ∃ i ∈ U, ok i y := by
+          by_contra! none
+          obtain ⟨V,hV,v⟩ := exists_subset_card_eq (show t+1 ≤ U.card from lt)
+          have sq : 8 * V.card ≤ A.card ^ 2 + 4 := by
+            have : B.card ^ 2 ≤ A.card ^ 2 := Nat.pow_le_pow_left (by omega) _
+            omega
+          have large : 10 ≤ V.card := by
+            by_contra! q
+            have l : A.card ≤ 8 := by omega
+            generalize A.card = a at l sq sz
+            interval_cases a <;> norm_num at sq <;> omega
+          apply no
+          refine ⟨x,N,p,d,V,A,hN,hd,h,large,by omega,sq,?_⟩
+          intro i hi y a b c
+          by_contra hy
+          exact none y hy i (hV hi) ⟨a,b,c⟩
+        obtain ⟨y,hy,w⟩ := extra
+        refine ⟨insert y A,by rw [card_insert_of_notMem hy,sz],?_⟩
+        intro z hz
+        rcases mem_insert.mp hz with rfl|hz
+        · exact w
+        · exact sub z hz
+    choose W size sub using witnesses
+    let S := univ.biUnion W
+    let T (i : Fin m) := S.filter (ok i)
+    have hall (U : Finset (Fin m)) : U.card ≤ (U.biUnion T).card := by
+      apply (size U).trans
+      apply card_le_card
+      intro y hy
+      obtain ⟨i,hi,v⟩ := sub U y hy
+      exact mem_biUnion.mpr ⟨i,hi,mem_filter.mpr ⟨mem_biUnion.mpr ⟨U,mem_univ _,hy⟩,v⟩⟩
+    obtain ⟨f,inj,v⟩ := (all_card_le_biUnion_card_iff_existsInjective' T).mp hall
+    exact ⟨f,inj,fun i => (mem_filter.mp (v i)).2⟩
+  · rintro ⟨x,N,p,d,U,A,hN,hd,h,_,sz,_,cover⟩ good
+    obtain ⟨f,inj,hf⟩ := good x N hN p d hd h
+    have le : U.card ≤ A.card :=
+      card_le_card_of_injOn f (fun i hi => cover i hi _ (hf i).1 (hf i).2.1 (hf i).2.2) inj.injOn
+    omega
+end Phase
+end
 
 
-/-- Named max-element equivalence: the fc admissible set (`A ⊆ [1,N]`,
-intervals of length `2N`) equals the ported admissible set (positive `A`,
-intervals of length `2 * max A`). This is exactly `admissible_eq`, named
-for the bridge; no new mathematical claim. -/
-theorem max_element_equiv (m : ℕ) :
-    {r : ℕ | ∀ N : ℕ, ∀ A ⊆ Finset.Icc 1 N, A.card = m → ∀ x : ℝ, 1 ≤ x →
-      ∃ a b : Fin r → ℕ, (Function.Injective a) ∧ (Function.Injective b) ∧
-        (∀ i, a i ∈ A) ∧ (∀ i, (b i : ℝ) ∈ Set.Ioo x (x + 2 * (N : ℝ))) ∧ (∀ i, a i ∣ b i)}
-    = {r : ℕ | ∀ (A : Finset ℕ), (∀ a ∈ A, 0 < a) → A.card = m →
-        ∀ (x : ℝ), HasDivMatching A (Finset.Ioo ⌊x⌋ ⌈x + 2 * ↑(A.sup id)⌉) r} :=
-  admissible_eq m
+/-- Arbitrary real phases and pairwise distinct positive steps at most N. -/
+theorem Phase.bounds : (∀ m ≤ 9, Phase.Good m) ∧ ¬ Phase.Good 17 :=
+  ⟨Phase.through_nine, Phase.seventeen⟩
 
-end Erdos650
-
-#print axioms Erdos650.erdos_650.parts.i
-#print axioms Erdos650.erdos_650.parts.ii
-#print axioms Erdos650.erdos_650.variants.erdos_selfridge
-#print axioms Erdos650.max_element_equiv
+#print axioms Phase.bounds
+#print axioms Phase.rank_bound
+#print axioms Phase.exact_obstruction

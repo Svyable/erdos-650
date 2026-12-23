@@ -1,79 +1,23 @@
-name: Verify Lean proof
+name: Independent phase cuts
 on:
   push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
+    branches: [palomar/650-phase-bounds]
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  verify:
+  phase:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 55
+    defaults:
+      run:
+        working-directory: .
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
-        with:
-          build: false
-      - name: Build
+      - uses: actions/checkout@v6
+      - name: Install pinned Lean
         run: |
-          lake exe cache get
-          lake build
-      - name: Audit sorries and axioms
-        run: |
-          set -o pipefail
-          lake env lean Solution.lean | tee axioms.txt
-          if grep -q "declaration uses 'sorry'" axioms.txt; then
-            echo "SORRY found in audited path"; exit 1
-          fi
-          if grep -rnE "^[[:space:]]*(sorry|admit)([[:space:]]|$)" Solution.lean Solution/Port.lean; then
-            echo "sorry/admit token in solution sources"; exit 1
-          fi
-          python3 - <<'PY'
-          import re, pathlib
-          s = pathlib.Path('axioms.txt').read_text()
-          groups = re.findall(r'depends on axioms: \[(.*?)\]', s, flags=re.S)
-          assert len(groups) == 4, groups
-          for group in groups:
-              assert set(x.strip() for x in group.split(',') if x.strip()) <= {'propext', 'Classical.choice', 'Quot.sound'}, group
-          print("axioms OK:", groups)
-          PY
-      - name: Check finite AP projection collapse
-        run: |
-          set -o pipefail
-          lake env lean -DwarningAsError=true research/ap-collapse/TripleCollapse.lean | tee ap-collapse-axioms.txt
-          python3 - <<'PY'
-          import re, pathlib
-          lines = pathlib.Path('ap-collapse-axioms.txt').read_text().splitlines()
-          expected = {'Erdos650.ap_completion_card','Erdos650.ap_triples_lt_six'}
-          seen = set()
-          for line in lines:
-              m = re.fullmatch(r"'([^']+)' depends on axioms: \[([^\]]*)\]", line)
-              if not m or not set(m[2].split(', ')) <= {'propext','Classical.choice','Quot.sound'}:
-                  raise SystemExit(line)
-              seen.add(m[1])
-          if seen != expected or len(lines) != 2:
-              raise SystemExit(str(lines))
-          PY
-      - name: Check ten-divisor distinct-gap obstruction
-        run: |
-          set -o pipefail
-          lake env lean -DwarningAsError=true research/f3-ten-gap/DistinctGap.lean | tee f3-ten-gap-axioms.txt
-          python3 - <<'PY'
-          import re, pathlib
-          lines = pathlib.Path('f3-ten-gap-axioms.txt').read_text().splitlines()
-          expected = {'Erdos650.ten_budget_endpoint_forced', 'Erdos650.distinct_gap_nine_points', 'Erdos650.ten_no_endpoint_budget_impossible', 'Erdos650.full_row_two_hits', 'Erdos650.distinct_gap_three_by_three'}
-          seen = set()
-          for line in lines:
-              m = re.fullmatch(r"'([^']+)' depends on axioms: \[([^\]]*)\]", line)
-              if not m or not set(m[2].split(', ')) <= {'propext','Classical.choice','Quot.sound'}:
-                  raise SystemExit(line)
-              seen.add(m[1])
-          if seen != expected or len(lines) != len(expected):
-              raise SystemExit(str(lines))
-          PY
+          curl -fsSL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Fetch upstream dependencies
+        run: lake exe cache get $(awk '/^public import/{print $3}' Solution.lean)
+      - name: Rebuild, audit and replay
+        run: bash verify.sh
