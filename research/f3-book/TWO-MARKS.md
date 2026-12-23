@@ -105,7 +105,7 @@ exceed 7 in total (at most 5 avoid Y), far below 16.
 
 **Same shadow, opposite outcome.** [two-marks-shadow.c](two-marks-shadow.c): the mark-order
 word DEDEDyDEDyEDDED (outside marks placed) occurs with 0 threaded steps (N = 17, d = 7,
-e = 10, window (6, 56), Y = {22, 36}) and with 3 (the extremal case above). Both have
+e = 10, window (6, 57), Y = {22, 36}) and with 3 (the extremal case above). Both have
 d : e = 7 : 10. So the bound cannot be certified from the order pattern or the ratio alone;
 any certificate has to carry the exact positions of the outside marks.
 
