@@ -3,9 +3,9 @@ project:
   name: "Distinct representatives for arbitrary-phase progressions in a 3N window"
   description: >-
     Distinct positive real steps bounded by N and arbitrary real phases.
-    Every r ≤ m satisfying (r−1)² + 4 < 8m admits a matching of size at least r.
-    Full matching through ten progressions and an obstruction at seventeen.
-    The integer common-origin problem and the open cases eleven through sixteen
+    Every r ≤ m satisfying (r−2)² + 4 < 8m admits a matching of size at least r.
+    Full matching through eleven progressions and an obstruction at seventeen.
+    The integer common-origin problem and the open cases twelve through sixteen
     are not claimed by this Lean package.
   authors: ["Sven Hardy Benson"]
   license: "Apache-2.0"

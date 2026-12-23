@@ -6,47 +6,69 @@ distinct representatives from (pᵢ + dᵢℤ) ∩ (x,x+3N). Both ends are exclu
 ## Kernel results
 
 * Phase.rank_bound guarantees at least r representatives for m progressions
-  whenever r ≤ m and (r−1)² + 4 < 8m. For positive m this gives at least
-  min(m, ⌈√(8m−4)⌉) matches. At m=16 this bound gives 12.
-* Phase.bounds proves full matching for m ≤ 10 and failure at 17. The
+  whenever r ≤ m and (r−2)² + 4 < 8m. For positive m this gives at least
+  min(m, 1 + ⌈√(8m−4)⌉) matches. At m=16 this bound gives 13.
+* Phase.bounds proves full matching for m ≤ 11 and failure at 17. The
   obstruction uses N=302, x=0 and 17 explicitly phased progressions on
   16 marks. The tables use kernel evaluation. They are derived from the
   17-pair pattern of Svyable/erdos-650 PR 45, rescaled to small integers.
 * Phase.exact_obstruction in Solution proves that failure is equivalent to a
-  subfamily of k ≥ 11 progressions covered by k−1 points, with
-  8k ≤ (k−1)²+4. Every eligible hit must be covered. The proof grows the
+  subfamily of k ≥ 12 progressions covered by k−1 points, with
+  8k ≤ (k−2)²+4. Every eligible hit must be covered. The proof grows the
   cut menus and applies Hall to a finite union of witnesses. It needs no
   rationality assumption or discretization.
 
-Full matching for 11 through 16 remains outside this Lean certificate.
+Full matching for 12 through 16 remains outside this Lean certificate.
 The separate computational verification does not enter any Lean proof.
 No original 2N result or claim to priority is included.
 
-## The argument
+## One shared midpoint
 
-Split the window into (x,x+N], (x+N,x+2N], (x+2N,x+3N).
-Keep both endpoints of the consecutive step crossing each cut when
-inside the window. For any k labels let L,M,R be the numbers of distinct
-retained points in the three bands. A crossing pair determines the step
-by subtraction. Thus LM ≥ k and MR ≥ k−1, since only the unique possible
-step N can lose its last point. Writing b=L+M+R gives
+For any k progressions retain both consecutive hits across each cut at
+x+N and x+2N, discarding an endpoint equal to x+3N. Let l,m,r be the
+numbers of distinct retained marks in the three bands, cutting ties to
+the left. Put b=l+m+r. We need only consider b<k.
 
-    b² ≥ 4M(L+R) ≥ 8k−4.
+The first crossing pair determines the step by subtraction. The same
+holds for the second pair when present. Only one progression can lose
+its right endpoint, since this forces step N. Thus lm ≥ k and mr ≥ k−1.
+Consequently l,r ≥ 2 and b² ≥ 4m(l+r) ≥ 8k−4, so b ≥ 9.
 
-Add m−r common dummy points to every menu. If a subfamily failed Hall,
-then b+(m−r)<k. Necessarily b≥8, and r−1≥b+(m−k). Squaring gives
-(r−1)²≥b²+8(m−k)≥8m−4, a contradiction. Remove the dummy assignments.
+Write a and z for the outermost retained marks. When the two pairs
+of a progression are (i,u) and (v,j), we have u ≤ v and u−i = j−v.
+Hence
 
-## Why ten works
+    i = a implies 2u ≤ a+z,
+    j = z implies 2v ≥ a+z.
 
-If ten labels fit on at most nine marks, the two product bounds force
-(L,M,R)=(2,5,2). Thus all ten pairs at the first cut occur. Write a<b
-for the left points and t for the largest middle point. The pair (a,t)
-forces t < x+2N because t−a ≤ N and a<b ≤ x+N. The progressions
-through (a,t) and (b,t) next hit 2t−a and 2t−b in the right band.
-For any earlier middle point v, the progression through (b,v) has
-last middle hit at most t, so its first right hit is at most t+v−b,
-strictly below both. Three right points contradict R=2.
+Of the first pairs starting at a and the second pairs ending at z,
+at most m+1 can occur in total. Only the midpoint can count twice.
+This is Phase.fibres. If all second pairs survive, counting the other
+pairs gives
+
+    2k ≤ (l−1)m + m(r−1) + m+1 = m(l+r−1)+1.
+
+If one right endpoint is lost, the middle mark x+2N is present but
+cannot be a first arrival for any of the other k−1 rows. Their bound is
+
+    2(k−1) ≤ (l−1)(m−1) + m(r−1) + m+1.
+
+For l ≥ 3 this implies the previous inequality too. In both cases,
+4m(l+r−1) ≤ (b−1)² gives the sharpened result 8k ≤ (b−1)²+4.
+
+The exceptional l=2 case uses k−1 ≤ 2(m−1), so k ≥ b+1 forces k ≥ 11.
+For r=2 the pair count gives 2k+7 ≤ 3(b−1). For r≥3 we have
+k+9 ≤ 2(b−1). Squaring either proves the same result for k ≥ 11.
+Phase.budget checks the integer arithmetic.
+
+## From counts to matching
+
+A deficient family with at most 11 labels would have b ≤ 10 and
+8(b+1) ≤ (b−1)²+4, impossible. For arbitrary family size n, add n−q
+common dummy points to each menu. A failure of Hall would imply
+b+n−q < k, so q−2 ≥ (b−1)+(n−k). Since b ≥ 9, squaring gives
+(q−2)²+4 ≥ 8n. This contradicts the stated condition on q. Dropping
+the dummy assignments leaves at least q genuine representatives.
 
 ## Standalone replay
 
