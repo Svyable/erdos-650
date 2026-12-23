@@ -1,0 +1,28 @@
+name: f3 package prep guard
+on:
+  push:
+    paths:
+      - 'research/f3-kernel-trees/PACKAGE.md'
+      - 'research/f3-kernel-trees/formalization-f3.yaml'
+      - 'research/f3-kernel-trees/LICENSE-APACHE-2.0.txt'
+      - 'research/f3-kernel-trees/check_package.py'
+      - '.github/workflows/f3-package-prep.yml'
+  pull_request:
+    paths:
+      - 'research/f3-kernel-trees/PACKAGE.md'
+      - 'research/f3-kernel-trees/formalization-f3.yaml'
+      - 'research/f3-kernel-trees/LICENSE-APACHE-2.0.txt'
+      - 'research/f3-kernel-trees/check_package.py'
+      - '.github/workflows/f3-package-prep.yml'
+permissions:
+  contents: read
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Package invariants (plain and -O)
+        run: |
+          python3 research/f3-kernel-trees/check_package.py
+          python3 -O research/f3-kernel-trees/check_package.py

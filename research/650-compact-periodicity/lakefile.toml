@@ -1,0 +1,10 @@
+name = "erdos650Compact"
+version = "0.1.0"
+defaultTargets = ["CompactPeriodicity"]
+
+[leanOptions]
+autoImplicit = false
+warningAsError = true
+
+[[lean_lib]]
+name = "CompactPeriodicity"

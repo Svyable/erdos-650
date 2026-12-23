@@ -100,7 +100,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          F3_MATHLIB="$PWD/mathlib-pinned" F3_COVERAGE=1 F3_CLOSE=1 F3_NMAX=13 F3_JOBS=3 \
+          F3_MATHLIB="$PWD/mathlib-pinned" F3_COVERAGE=1 F3_CLOSE=1 F3_NMAX=13 F3_JOBS=4 \
             research/f3-kernel-trees/check.sh "$RUNNER_TEMP"/trees/*.json
   close-fifteen:
     # Manual only: the full 15-label rung takes hours on one runner.
@@ -159,7 +159,7 @@ jobs:
         run: |
           set -euo pipefail
           F3_MATHLIB="$PWD/mathlib-pinned" F3_WORK="$RUNNER_TEMP/work" F3_COVERAGE=1 F3_MIRROR=1 \
-            F3_CLOSE=1 F3_NMAX=13 F3_RANKED=14 F3_JOBS=2 CH=500 G=4 TABLE_ROWS=24 \
+            F3_CLOSE=1 F3_NMAX=13 F3_RANKED=14 F3_JOBS=4 CH=500 G=4 TABLE_ROWS=24 \
             research/f3-kernel-trees/check.sh "$RUNNER_TEMP"/trees/*.json
       - name: First failure at 17 from the 15-mark rung; every import required
         shell: bash

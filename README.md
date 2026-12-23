@@ -10,9 +10,14 @@ describe the whole repository.
 unconditionally in Lean (`Erdos650ThirteenClosure.f3_thirteen`,
 [research/f3-thirteen-closure/](research/f3-thirteen-closure/); `PURE`
 kernel, priority provisional / prior-art audit separate, no priority
-claim). `f₃(14)` and beyond and the first-failure threshold remain open
-here; packet/computational exclusions at fourteen-plus labels are not
-`PURE` and are not a proof of `f₃(14) = 14`.
+claim). The first-failure threshold was assembled 2026-12-20:
+`KernelClosure.first_failure : IsLeast {m | f3 m < m} 17` — all 26 donor
+cases plus lower ranks in one pinned CI workspace, 174 declarations
+axiom-audited, standard axioms only (PRs #135/#148; see
+[research/f3-kernel-trees/CLOSURE-MAP.md](research/f3-kernel-trees/CLOSURE-MAP.md)).
+Exact label: open-3N variant result, not the original 2N problem; standalone
+archival replay from the preserved source archive is the remaining
+certification step, and any Palomar/package submission is Sven's decision.
 
 For `A ⊆ {1,…,N}` with `|A| = m`, let `f(m)` be the largest `r` such that
 every interval in `[1,∞)` of length `2N` contains `r` distinct integers,
