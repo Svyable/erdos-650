@@ -40,3 +40,30 @@ First Lean declarations: center-single triple extraction, the unused aligned sea
 For extraction into four left and four right marks, use the crossed-corner count from FOUR-CORNER.md. If there were at least 13 extracted triples, keep exactly 13, leaving three holes in the rectangle. The crossed equal-sum pairs number at most `3 + choose(3,2) = 6`, since each must cross to an equal-difference pair containing a hole, and each hole has at most one occupied partner in its difference fiber. With seven possible center marks that allows at most 13 triples (14 would leave two holes, allowing at most three crossed pairs, while needing at least seven). If the aligned label is present, its upper seam is unavailable to the triples, leaving only six centers. Then 13 triples need at least seven equal-sum pairs, exceeding six.
 
 Thus 16 labels on a (4,7,4) mark inventory require **at least three labels with repeated middle hits in either alignment regime**: at most 13 extracted triples without the exception, or at most 12 extracted triples plus the one aligned exception. Outer-band repetitions alone cannot supply these three. This is a written obstruction, not the elimination of the profile.
+
+## Lean (Dec 23): triples, pair capacities, collision charge, and the 13-step case
+
+[MiddleBand.lean](MiddleBand.lean) proves these statements over the exact real open window, with
+no search beyond one kernel-checked Boolean table. The workflow `f3-middle-band.yml` replays it
+and audits 8 declarations (standard axioms only, no sorry).
+
+* `window_middle_hit`: every selected step hits `(x + N, x + 2N]`.
+* `window_center_triple`: a step `d` with exactly one middle hit `b`, other than `d = N` with
+  `b = x + 2N`, has `b - d` in `(x, x + N]` and `b + d` in `(x + 2N, x + 3N)`.
+* `center_capacity`, `window_center_capacity`: any two coordinates fix the step, so `q ≤ lm`,
+  `q ≤ mr` and `q ≤ lr` for `q` such steps and band counts `l`, `m`, `r`.
+* `window_band_sum`: `l + m + r` is at most the number of marks.
+* `collision_charge`, `window_center_collision`: for every `t`,
+  `2tq ≤ l(lr − q) + m·t(t + 1)`. The proof maps each ordered equal-sum pair `((x,y),(u,v))` to
+  a (hole, left mark) pair. If the crossed cell `(x, v)` is a hole, it maps to `((x, v), u)`;
+  otherwise it maps to `((u, y), u)`, and then `(u, y)` must be a hole. This is injective, so
+  2C ≤ l·h directly, with no difference fibers.
+* `window_single_small`: **a family of at most 13 steps, each with exactly one middle hit and
+  none the aligned exception, is never deficient.** The finite filter of Section 2 of the
+  pure-three write-up is the private Boolean `profileCheck`, which the kernel evaluates
+  (`decide +kernel`). It only needs the left-band form of the collision charge; no reflection
+  is used.
+
+**What remains for the middle-band route.** Steps with two or more middle hits (the overlap
+budget above), the aligned step `N`, and 14 to 16 center-single steps (Sections 3 to 5 of
+the pure-three write-up: fiber overlaps, translate rigidity, seven residual profiles).
