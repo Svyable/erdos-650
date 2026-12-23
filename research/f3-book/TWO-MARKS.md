@@ -47,7 +47,9 @@ A threaded step below N divides a mark of Y (`F3Book.threaded_meets`).
 
 ## What remains
 
-The open step is a bound on threaded steps: at most 6 in the (8,·) shapes and
+*Superseded by the end-pair round below: the bound is now proved in Lean.*
+
+The open step was a bound on threaded steps: at most 6 in the (8,·) shapes and
 at most 7 in (7,6). That would close all three 13-mark pairs, and with them the
 two-outside-marks step.
 
@@ -117,3 +119,53 @@ I could find, so I did not use them.
 **What remains.** A joint charge on the two outside marks strong enough to cut 11 (9) to
 6 (7). The paper bounds treat the two marks and the mirror, end and both-mark classes
 separately. The scan says the true maximum is 3.
+
+## End-pair round (Dec 23): the neck is proved
+
+**Verdict: THEOREM.** `F3Book.window_threaded_six` proves that at most **6** steps are threaded
+through the two outside marks, so `F3Book.window_pair_eight_closed` and
+`F3Book.window_pair_seven_closed` give S.card ≤ 15 for all three 13-mark pair shapes. The
+shape enters as hypotheses: every mark lies on the d-lattice, on the e-lattice or in Y, with
+Y ⊆ {y₁, y₂}; and the two lattices share at most one mark (c ≤ 1). Getting from a deficient
+family to that picture is not part of this file.
+
+**End-pair test (falsified).** The hoped exclusion "both forward-end orientations never occur at
+one mark" is false. Example, shape (8,6,1): N = 19, d = 7, e = 10, window (854, 873 + 3·19)
+i.e. integers 855..910; mark y = 864 carries the forward end 16 (880 on the e-lattice, 896 on
+the d-lattice) and the forward end 18 (882 on d, 900 on e). The algebra: g ≡ 2g′ (mod d) and
+2g ≡ g′ (mod e). So per mark there can be two ends, and the count has to come from elsewhere.
+
+**The proof.** Write X, Z for the two lattices.
+
+1. *Both marks* (`window_both_marks_two`). A step meeting y₁ and y₂ divides D = y₂ − y₁ with
+   D ≤ 3g (otherwise y₁+g, y₁+2g, y₁+3g are three consecutive hits avoiding Y). So D = kg with
+   k ∈ {1, 2, 3}, one step per k, and k = 1 and k = 3 together would give g = D = 3g′ ≥ N > g.
+2. *One mark y* (`window_single_point_two`). A step meeting Y only at y has y − 3g ≤ x and
+   y + 3g ≥ x + 3N (threading), and every other hit on a lattice. It is a forward end
+   (y − g ≤ x), a backward end (y + g ≥ x + 3N) or a mirror (both y ± g hits).
+   * Two forward ends lie on opposite lattices: both satisfy 4g ≥ 3N, so one lattice dividing
+     both y + g, y + g′ divides |g − g′| < N/4 < N/3 ≤ X. Same for backward ends.
+   * A forward and a backward end never share a mark (y ≤ x + g < x + N against
+     y ≥ x + 3N − g′ > x + 2N).
+   * Two mirrors lie on opposite lattices: otherwise both lattices divide |g − g′| < N, and
+     c ≤ 1 forbids any common multiple δ with 2δ < 3N (it would put two common marks in the
+     window).
+   * **An end and a mirror never share a mark.** Forward end g, mirror f at y: f < g,
+     3f ≥ 3N − g, and y + 2f is a hit of f on the lattice of y − f. If y + f and y + g share a
+     lattice it divides g − f < N/3. Otherwise y − f, y + 2f, y + g lie on one lattice and
+     y + f, y + 2g on the other, so both divide 2g − f = 2(g + f) − 3f, and
+     2(2g − f) < 3N contradicts c ≤ 1. Backward ends are the mirror image.
+   So each mark carries at most two one-mark steps: two ends of one direction, or two mirrors.
+3. *Count* (`window_threaded_six`): 2 + 2 + 2 = 6 ≤ the neck (6 for (8,·), 7 for (7,6)).
+
+**Correction to the earlier scans.** The scans [two-marks-scan.c](two-marks-scan.c),
+[two-marks-categories.c](two-marks-categories.c), [two-marks-wallets.c](two-marks-wallets.c)
+and [two-marks-shadow.c](two-marks-shadow.c) ran the window start only over one period of
+lcm(d, e). A step g at y also needs g ∣ y, which that range does not cover, so they undercounted.
+Their "at most 3", "at most 1 through both" and "same shadow 0 versus 3" figures should not be
+cited. Corrected scans (Chinese remainder model: g at y is possible iff gcd(g, d) divides
+y mod d and gcd(g, e) divides y mod e, with joint compatibility):
+[two-marks-exact.c](two-marks-exact.c), N ≤ 30, 11 047 windows: at most 3 threaded steps in
+every shape; [two-marks-per-mark.c](two-marks-per-mark.c), N ≤ 62: at most 2 one-mark steps at
+any mark, and the end-plus-mirror combination never occurs, matching step 2. These scans are
+evidence only; the Lean proof does not use them.
