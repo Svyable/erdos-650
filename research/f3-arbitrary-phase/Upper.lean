@@ -26,10 +26,10 @@ theorem seventeen : ¬ Good 17 := by
   obtain ⟨f,hf,hit⟩ := h 0 302 (by norm_num) (fun i => (startZ i : ℝ))
     (fun i => (stepZ i : ℝ)) (by
       intro i j e
-      exact inj i j (Int.cast_injective (R := ℝ) e)) (by
+      exact inj i j (Int.cast_injective (α := ℝ) e)) (by
       intro i
       exact ⟨by exact_mod_cast (b i).1,by exact_mod_cast (b i).2.1⟩)
-  have sub : univ.image f ⊆ pool.image (fun a => (a : ℝ)) := by
+  have sub : univ.image f ⊆ pool.image (fun a : ℤ => (a : ℝ)) := by
     intro y hy
     obtain ⟨i,_,rfl⟩ := mem_image.mp hy
     obtain ⟨lo,hi,z,e⟩ := hit i

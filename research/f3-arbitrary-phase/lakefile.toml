@@ -17,3 +17,6 @@ name = "Upper"
 name = "Lower"
 [[lean_lib]]
 name = "Solution"
+
+[[lean_lib]]
+name = "Residual"
