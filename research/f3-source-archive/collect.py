@@ -79,12 +79,15 @@ def collect(item, out):
             if item["inner"] not in names:
                 raise ValueError(
                     "inner missing " + item["name"] + ": " + repr(names))
-            if "PROVENANCE.txt" in names:
-                provenance = wrapper.read("PROVENANCE.txt").decode()
-                if "source_run=" + SOURCE_RUN not in provenance:
-                    raise ValueError(
-                        "unexpected provenance " + item["name"]
-                        + ": " + repr(provenance))
+            if names.count("PROVENANCE.txt") != 1:
+                raise ValueError("missing or duplicate provenance " + item["name"])
+            provenance = wrapper.read("PROVENANCE.txt").decode()
+            source_fields = [line for line in provenance.splitlines()
+                             if line.startswith("source_run=")]
+            if source_fields != ["source_run=" + SOURCE_RUN]:
+                raise ValueError(
+                    "unexpected provenance " + item["name"]
+                    + ": " + repr(provenance))
             if "SHA256SUMS" in names:
                 sums = wrapper.read("SHA256SUMS").decode().strip()
                 if sums != item["sha256"] + "  " + item["inner"]:

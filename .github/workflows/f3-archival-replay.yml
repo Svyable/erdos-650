@@ -62,10 +62,13 @@ jobs:
                   names = wrapper.namelist()
                   if e['inner'] not in names:
                       raise SystemExit(f"{e['name']}: inner {e['inner']} missing from {names}")
-                  if 'PROVENANCE.txt' in names:
-                      provenance = wrapper.read('PROVENANCE.txt').decode()
-                      if 'source_run=50578012427' not in provenance:
-                          raise SystemExit(f"{e['name']}: unexpected provenance {provenance!r}")
+                  if names.count('PROVENANCE.txt') != 1:
+                      raise SystemExit(f"{e['name']}: missing or duplicate provenance")
+                  provenance = wrapper.read('PROVENANCE.txt').decode()
+                  source_fields = [line for line in provenance.splitlines()
+                                   if line.startswith('source_run=')]
+                  if source_fields != ['source_run=50578012427']:
+                      raise SystemExit(f"{e['name']}: unexpected provenance {provenance!r}")
                   if 'SHA256SUMS' in names:
                       sums = wrapper.read('SHA256SUMS').decode().strip()
                       if sums != f"{e['sha256']}  {e['inner']}":
@@ -96,10 +99,13 @@ jobs:
               names = wrapper.namelist()
               if 'base-workspace.zip' not in names:
                   raise SystemExit(f"base-workspace.zip missing from {names}")
-              if 'PROVENANCE.txt' in names:
-                  provenance = wrapper.read('PROVENANCE.txt').decode()
-                  if 'source_run=50578012427' not in provenance:
-                      raise SystemExit(f"unexpected provenance {provenance!r}")
+              if names.count('PROVENANCE.txt') != 1:
+                  raise SystemExit("missing or duplicate base-workspace provenance")
+              provenance = wrapper.read('PROVENANCE.txt').decode()
+              source_fields = [line for line in provenance.splitlines()
+                               if line.startswith('source_run=')]
+              if source_fields != ['source_run=50578012427']:
+                  raise SystemExit(f"unexpected provenance {provenance!r}")
               if 'SHA256SUMS' in names:
                   sums = wrapper.read('SHA256SUMS').decode().strip()
                   if sums != f"{os.environ['BASE_INNER_SHA256']}  base-workspace.zip":
