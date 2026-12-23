@@ -6,8 +6,11 @@ distinct representatives from (pᵢ + dᵢℤ) ∩ (x,x+3N). Both ends are exclu
 ## Kernel results
 
 * Phase.rank_bound guarantees at least r representatives for m progressions
-  whenever r ≤ m and (r−2)² + 4 < 8m. For positive m this gives at least
-  min(m, 1 + ⌈√(8m−4)⌉) matches. At m=16 this bound gives 13.
+  whenever r ≤ m and either (r−2)² + 4 < 8m or (r−3)² + 24 < 8m.
+  The Lean subtractions use natural numbers. For m ≥ 3 this gives at least
+  min(m, max(1 + ⌈√(8m−4)⌉, 2 + ⌈√(8m−24)⌉)) matches.
+* Phase.eighty_two gives 28 guaranteed matches from 82 progressions.
+  The first inequality alone gives 27. At m=16 both give 13.
 * Phase.bounds proves full matching for m ≤ 11 and failure at 17. The
   obstruction uses N=302, x=0 and 17 explicitly phased progressions on
   16 marks. The tables use kernel evaluation. They are derived from the
@@ -61,13 +64,36 @@ For r=2 the pair count gives 2k+7 ≤ 3(b−1). For r≥3 we have
 k+9 ≤ 2(b−1). Squaring either proves the same result for k ≥ 11.
 Phase.budget checks the integer arithmetic.
 
+## A second pair of outer marks
+
+This argument uses only progressions with both cut pairs present.
+Let a<b be the two smallest left marks, y<z the two largest right marks.
+Compare the first pairs starting at a with the final pairs ending at y.
+For a shared middle coordinate u, the latter pair forces 2u−a ≥ y.
+Thus a progression beginning its first pair at a and reaching u must
+immediately jump into the right band. Its next point 2u−a lies in {y,z}.
+There are at most two such u. Reversing the argument, the first pairs
+starting at b and the final pairs ending at z share at most two middle
+coordinates, since 2u−z must be a or b.
+
+The two groups therefore cost at most 2m+4 slots in total. The remaining
+rows cost at most (l−2)m+(r−2)m. Restoring at most one progression that
+misses the right band yields
+
+    2k ≤ m(l+r−2)+6, hence 8k ≤ (b_total−2)²+24.
+
+Here b_total is the total number of marks, earlier called b. The band
+separation and the fact that consecutive hits are exactly one step apart
+are essential. See Phase.extremes and Phase.cut_both.
+
 ## From counts to matching
 
 A deficient family with at most 11 labels would have b ≤ 10 and
 8(b+1) ≤ (b−1)²+4, impossible. For arbitrary family size n, add n−q
 common dummy points to each menu. A failure of Hall would imply
 b+n−q < k, so q−2 ≥ (b−1)+(n−k). Since b ≥ 9, squaring gives
-(q−2)²+4 ≥ 8n. This contradicts the stated condition on q. Dropping
+(q−2)²+4 ≥ 8n. Similarly q−3 ≥ (b−2)+(n−k), so the second count yields (q−3)²+24 ≥ 8n.
+Together these contradict either sufficient condition on q. Dropping
 the dummy assignments leaves at least q genuine representatives.
 
 ## Standalone replay
@@ -83,7 +109,7 @@ rechecks imported declarations as well.
 For manual inspection start with Hit and Good at the top of Challenge,
 rank_bound near the end, and bounds on its last lines. The Challenge
 contains proofs too, to avoid any holes. Neither module imports the other.
-Comparator targets bounds and rank_bound. The additional residual theorem
+Comparator targets bounds, rank_bound and eighty_two. The additional residual theorem
 is audited in Solution only. The metadata and configuration are a draft,
 pending independent Comparator validation and registry review. Isolate this
 directory as a project before registry intake. The surrounding repository
