@@ -169,3 +169,34 @@ y mod d and gcd(g, e) divides y mod e, with joint compatibility):
 every shape; [two-marks-per-mark.c](two-marks-per-mark.c), N ≤ 62: at most 2 one-mark steps at
 any mark, and the end-plus-mirror combination never occurs, matching step 2. These scans are
 evidence only; the Lean proof does not use them.
+
+## Shape round (Dec 23): no shape hypotheses, no 13-mark pair
+
+**Verdict: THEOREM.** `F3Book.window_pair_twelve`: in a deficient family of at most 16 steps
+(exact real open window), two distinct selected rows cover at most **12** marks. The only
+hypotheses are the window, deficiency and the size bound; the pair picture is derived.
+
+1. *Deriving the picture* (`window_pair_cap_common`). Take Y to be the marks off both rows.
+   Deficiency gives |M| ≤ 15, so a union of 13 leaves |Y| ≤ 2, and "at most one common mark"
+   is the intersection bound. The threaded count scales with |Y|: none for |Y| = 0
+   (`threaded_meets`), at most 2 for |Y| = 1, at most 6 for |Y| = 2. With the half counts
+   (8 hits: 5, 7 hits: 4, 5 or 6 hits: 3) and the step N, two rows sharing at most one mark
+   cover at most 12 marks. This covers (8,6), (8,5), (7,6) and also (7,7) with one common mark,
+   the case of [SEVEN-SEAM.md](SEVEN-SEAM.md) and [SMALL-SEVEN-SEAM.md](SMALL-SEVEN-SEAM.md).
+2. *Pair cap* (`window_two_eight`, `window_pair_cap`). Two eight-hit rows coincide by the eight-hit
+   minimum ([TWO-EIGHT-HIT-ROWS.md](TWO-EIGHT-HIT-ROWS.md)). So two distinct rows cover at most 13
+   marks ([TWO-ANCHOR.md](TWO-ANCHOR.md)), and 13 only as eight and seven hits sharing two marks.
+3. *The (8,7) pair* (`window_pair_eight_seven`), the shape of
+   [THIRTEEN-MARK-SEAM.md](THIRTEEN-MARK-SEAM.md). Here d < e, N ≤ 3d and 6e < 3N. If
+   δ = kd = je > 0 then k ≥ 4 (k ≤ 3 forces e ∈ {2d, 3d, 3d/2} or e = d, all impossible), so
+   3δ ≥ 12d ≥ 4N. The one-mark argument only ever uses common multiples below 4N/3 (|g − g′| for
+   two mirrors, 2g − f for an end and a mirror), so it still gives 2 per mark and 6 in all. The
+   eight-hit row absorbs N: 2g/d = 6 means g = 3d ≥ N, so g = N. Hence at most 5 + 4 + 3|Y|
+   steps, against at least 14 + |Y| needed.
+
+In Lean the old `common` hypothesis of the one-mark bound is now derived from the weaker
+condition "no common multiple δ with 3δ < 4N"; the public statements are unchanged.
+
+**What remains.** This removes every two-row configuration with 13 or more marks. The Book proof
+still needs the regime where no two rows cover 13 marks, in particular families whose rows all
+have at most six hits.
