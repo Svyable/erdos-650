@@ -130,8 +130,8 @@ Y ⊆ {y₁, y₂}; and the two lattices share at most one mark (c ≤ 1). Getti
 family to that picture is not part of this file.
 
 **End-pair test (falsified).** The hoped exclusion "both forward-end orientations never occur at
-one mark" is false. Example, shape (8,6,1): N = 19, d = 7, e = 10, window (854, 873 + 3·19)
-i.e. integers 855..910; mark y = 864 carries the forward end 16 (880 on the e-lattice, 896 on
+one mark" is false. Example, shape (8,6,1): N = 19, d = 7, e = 10, window (854, 911), integers
+855..910; mark y = 864 carries the forward end 16 (880 on the e-lattice, 896 on
 the d-lattice) and the forward end 18 (882 on d, 900 on e). The algebra: g ≡ 2g′ (mod d) and
 2g ≡ g′ (mod e). So per mark there can be two ends, and the count has to come from elsewhere.
 
