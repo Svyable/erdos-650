@@ -19,6 +19,7 @@ for mod in Challenge Solution; do
   lean -DwarningAsError=true -o "$mod.olean" "$mod.lean" | tee "$mod.log"
   grep -F "'Phase.bounds' depends on axioms: [propext, Classical.choice, Quot.sound]" "$mod.log"
   grep -F "'Phase.rank_bound' depends on axioms: [propext, Classical.choice, Quot.sound]" "$mod.log"
+  grep -F "'Phase.eighty_two' depends on axioms: [propext, Classical.choice, Quot.sound]" "$mod.log"
 done
 grep -F "'Phase.exact_obstruction' depends on axioms: [propext, Classical.choice, Quot.sound]" Solution.log
 leanchecker --fresh -v Solution
