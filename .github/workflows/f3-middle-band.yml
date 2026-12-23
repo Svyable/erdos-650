@@ -51,7 +51,7 @@ jobs:
           lake env lean -DwarningAsError=true "$combined" | tee audit.log
           python3 - <<'PY'
           import pathlib,re
-          expected = {'F3Book.window_middle_hit', 'F3Book.window_center_triple', 'F3Book.center_capacity', 'F3Book.window_center_capacity', 'F3Book.window_band_sum'}
+          expected = {'F3Book.window_middle_hit', 'F3Book.window_center_triple', 'F3Book.center_capacity', 'F3Book.window_center_capacity', 'F3Book.window_band_sum', 'F3Book.collision_charge', 'F3Book.window_center_collision'}
           allowed = {'propext','Classical.choice','Quot.sound'}
           rows = re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)", pathlib.Path("audit.log").read_text())
           assert len(rows) == len(expected) and {x for x,_ in rows} == expected, rows

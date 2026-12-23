@@ -14,6 +14,8 @@ bands `(x, x + N]`, `(x + N, x + 2N]` and `(x + 2N, x + 3N)`.
   number of these steps is at most `l * m`, `m * r` and `l * r`.
 * `window_center_capacity`: the same in the window, with `l`, `m`, `r` the band counts.
 * `window_band_sum`: the three band counts add up to at most the number of marks.
+* `collision_charge`, `window_center_collision`: equal-sum pairs of triples cross to
+  equal-difference pairs that use an unselected cell, so `2 t q ≤ l (l r - q) + m t (t + 1)`.
 -/
 
 namespace F3Book
@@ -188,6 +190,195 @@ theorem window_band_sum (N : ℕ) (x : ℝ) (M : Finset ℕ) :
   have := card_le_card sub
   omega
 
+/-! ## The collision charge -/
+
+private theorem tri_bound (b t : ℕ) : 2 * t * b ≤ b * b - b + t * (t + 1) := by
+  have h1 : b ≤ b * b := Nat.le_mul_self b
+  suffices h : 2 * t * b + b ≤ b * b + t * (t + 1) by omega
+  rcases le_or_gt b t with h | h
+  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le h
+    nlinarith [Nat.zero_le (k * k), Nat.zero_le k]
+  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_lt h
+    nlinarith [Nat.zero_le (k * k), Nat.zero_le k]
+
+private theorem off_diag (A : Finset (ℕ × ℕ)) :
+    A.card * A.card ≤ ((A ×ˢ A).filter fun p => p.1 ≠ p.2).card + A.card := by
+  have u := card_union_add_card_inter ((A ×ˢ A).filter fun p => p.1 ≠ p.2)
+    ((A ×ˢ A).filter fun p => p.1 = p.2)
+  have cover : A ×ˢ A ⊆ ((A ×ˢ A).filter fun p => p.1 ≠ p.2) ∪
+      ((A ×ˢ A).filter fun p => p.1 = p.2) := by
+    intro p hp
+    by_cases h : p.1 = p.2
+    · exact mem_union_right _ (mem_filter.mpr ⟨hp, h⟩)
+    · exact mem_union_left _ (mem_filter.mpr ⟨hp, h⟩)
+  have dsub : ((A ×ˢ A).filter fun p => p.1 = p.2) ⊆ A.image fun a => (a, a) := by
+    intro p hp
+    obtain ⟨hp, h⟩ := mem_filter.mp hp
+    exact mem_image.mpr ⟨p.1, (mem_product.mp hp).1, Prod.ext rfl h⟩
+  have c1 := card_le_card cover
+  rw [card_product] at c1
+  have c2 := (card_le_card dsub).trans card_image_le
+  omega
+
+/-- **Collision charge.** Selected cells `E ⊆ L × R` (with `L` entirely below `R`) have
+pairwise distinct differences and sums in `T`. Equal-sum pairs cross to equal-difference
+pairs, and every such crossed pair contains an unselected cell, so for every `t`,
+`2 t |E| ≤ |L| (|L| |R| - |E|) + |T| t (t + 1)`. -/
+theorem collision_charge {L R T : Finset ℕ} {E : Finset (ℕ × ℕ)}
+    (hE : E ⊆ L ×ˢ R) (sep : ∀ a ∈ L, ∀ c ∈ R, a < c)
+    (inj : ∀ e ∈ E, ∀ e' ∈ E, e.2 - e.1 = e'.2 - e'.1 → e = e')
+    (sums : ∀ e ∈ E, e.1 + e.2 ∈ T) (t : ℕ) :
+    2 * t * E.card ≤ L.card * (L.card * R.card - E.card) + T.card * (t * (t + 1)) := by
+  classical
+  obtain ⟨Q, hQ⟩ : ∃ Q : Finset ((ℕ × ℕ) × (ℕ × ℕ)),
+      Q = (E ×ˢ E).filter fun p => p.1 ≠ p.2 ∧ p.1.1 + p.1.2 = p.2.1 + p.2.2 := ⟨_, rfl⟩
+  obtain ⟨H, hH⟩ : ∃ H : Finset (ℕ × ℕ), H = (L ×ˢ R) \ E := ⟨_, rfl⟩
+  have hcard : H.card + E.card = L.card * R.card := by
+    rw [hH, card_sdiff_add_card_eq_card hE, card_product]
+  -- facts about a pair in `Q`
+  have facts : ∀ x y u v : ℕ, ((x, y), (u, v)) ∈ Q →
+      (x, y) ∈ E ∧ (u, v) ∈ E ∧ x ∈ L ∧ y ∈ R ∧ u ∈ L ∧ v ∈ R ∧ x + y = u + v ∧ x ≠ u ∧
+        x < v ∧ u < y ∧ ¬ ((x, v) ∈ E ∧ (u, y) ∈ E) := by
+    intro x y u v hp
+    rw [hQ, mem_filter, mem_product] at hp
+    obtain ⟨⟨eE0, fE0⟩, ne0, sm0⟩ := hp
+    have eE : (x, y) ∈ E := eE0
+    have fE : (u, v) ∈ E := fE0
+    have ne : (x, y) ≠ (u, v) := ne0
+    have sm : x + y = u + v := sm0
+    have h1 := mem_product.mp (hE eE)
+    have h2 := mem_product.mp (hE fE)
+    have xv := sep x h1.1 v h2.2
+    have uy := sep u h2.1 y h1.2
+    have xu : x ≠ u := by
+      intro hxu
+      apply ne
+      rw [hxu, show y = v by omega]
+    refine ⟨eE, fE, h1.1, h1.2, h2.1, h2.2, sm, xu, xv, uy, ?_⟩
+    rintro ⟨c1, c2⟩
+    have := inj _ c1 _ c2 (by dsimp only; omega)
+    exact xu (congrArg Prod.fst this)
+  -- Step A: inject `Q` into (hole, left mark)
+  have stepA : Q.card ≤ H.card * L.card := by
+    rw [← card_product]
+    apply card_le_card_of_injOn (fun p : (ℕ × ℕ) × (ℕ × ℕ) =>
+      if (p.1.1, p.2.2) ∉ E then ((p.1.1, p.2.2), p.2.1) else ((p.2.1, p.1.2), p.2.1))
+    · intro p hp
+      obtain ⟨⟨x, y⟩, ⟨u, v⟩⟩ := p
+      obtain ⟨-, -, xL, yR, uL, vR, -, -, -, -, both⟩ := facts x y u v (mem_coe.mp hp)
+      show (if (x, v) ∉ E then ((x, v), u) else ((u, y), u)) ∈ H ×ˢ L
+      by_cases hc : (x, v) ∈ E
+      · rw [if_neg (not_not.mpr hc), mem_product, hH]
+        exact ⟨mem_sdiff.mpr ⟨mem_product.mpr ⟨uL, yR⟩, fun hu => both ⟨hc, hu⟩⟩, uL⟩
+      · rw [if_pos hc, mem_product, hH]
+        exact ⟨mem_sdiff.mpr ⟨mem_product.mpr ⟨xL, vR⟩, hc⟩, uL⟩
+    · intro p hp p' hp' e
+      obtain ⟨⟨x, y⟩, ⟨u, v⟩⟩ := p
+      obtain ⟨⟨x', y'⟩, ⟨u', v'⟩⟩ := p'
+      obtain ⟨-, -, -, -, -, -, sm, xu, xv, uy, -⟩ := facts x y u v (mem_coe.mp hp)
+      obtain ⟨-, -, -, -, -, -, sm', xu', xv', uy', -⟩ := facts x' y' u' v' (mem_coe.mp hp')
+      change (if (x, v) ∉ E then ((x, v), u) else ((u, y), u)) =
+        (if (x', v') ∉ E then ((x', v'), u') else ((u', y'), u')) at e
+      by_cases hc : (x, v) ∈ E <;> by_cases hc' : (x', v') ∈ E
+      · rw [if_neg (not_not.mpr hc), if_neg (not_not.mpr hc')] at e
+        simp only [Prod.mk.injEq] at e
+        obtain ⟨⟨e1, e2⟩, -⟩ := e
+        have := inj _ hc _ hc' (by dsimp only; omega)
+        simp only [Prod.mk.injEq] at this
+        obtain ⟨t1, t2⟩ := this
+        rw [e1, e2, t1, t2]
+      · rw [if_neg (not_not.mpr hc), if_pos hc'] at e
+        simp only [Prod.mk.injEq] at e
+        omega
+      · rw [if_pos hc, if_neg (not_not.mpr hc')] at e
+        simp only [Prod.mk.injEq] at e
+        omega
+      · rw [if_pos hc, if_pos hc'] at e
+        simp only [Prod.mk.injEq] at e
+        obtain ⟨⟨e1, e2⟩, e3⟩ := e
+        rw [e1, e2, e3, show y = y' by omega]
+  -- Step B: count `Q` by the common sum
+  have fib1 : E.card = ∑ s ∈ T, (E.filter fun e => e.1 + e.2 = s).card :=
+    card_eq_sum_card_fiberwise (f := fun e : ℕ × ℕ => e.1 + e.2) sums
+  have mapQ : ∀ p ∈ Q, p.1.1 + p.1.2 ∈ T := by
+    intro p hp
+    rw [hQ, mem_filter, mem_product] at hp
+    exact sums _ hp.1.1
+  have fibQ : Q.card = ∑ s ∈ T, (Q.filter fun p => p.1.1 + p.1.2 = s).card :=
+    card_eq_sum_card_fiberwise (f := fun p : (ℕ × ℕ) × (ℕ × ℕ) => p.1.1 + p.1.2) mapQ
+  have eqs : ∀ s, (Q.filter fun p => p.1.1 + p.1.2 = s) =
+      ((E.filter fun e => e.1 + e.2 = s) ×ˢ (E.filter fun e => e.1 + e.2 = s)).filter
+        fun p => p.1 ≠ p.2 := by
+    intro s
+    ext ⟨a, c⟩
+    simp only [hQ, mem_filter, mem_product]
+    constructor
+    · rintro ⟨⟨⟨aE, cE⟩, ne, sm⟩, hs⟩
+      exact ⟨⟨⟨aE, hs⟩, ⟨cE, by rw [← sm]; exact hs⟩⟩, ne⟩
+    · rintro ⟨⟨⟨aE, ha⟩, ⟨cE, hc⟩⟩, ne⟩
+      exact ⟨⟨⟨aE, cE⟩, ne, by rw [ha, hc]⟩, ha⟩
+  have perfib : ∀ s ∈ T, 2 * t * (E.filter fun e => e.1 + e.2 = s).card ≤
+      (Q.filter fun p => p.1.1 + p.1.2 = s).card + t * (t + 1) := by
+    intro s _
+    rw [eqs s]
+    have h1 := off_diag (E.filter fun e => e.1 + e.2 = s)
+    have h2 := tri_bound (E.filter fun e => e.1 + e.2 = s).card t
+    omega
+  have hsum := sum_le_sum perfib
+  rw [← Finset.mul_sum, ← fib1, sum_add_distrib, ← fibQ, sum_const, smul_eq_mul] at hsum
+  have hH' : H.card = L.card * R.card - E.card := by omega
+  have stepA' : Q.card ≤ L.card * (L.card * R.card - E.card) := by
+    rw [← hH', Nat.mul_comm]
+    exact stepA
+  omega
+
+/-- The collision charge for center-single steps: with `l`, `m`, `r` the band counts and
+`q` such steps, `2 t q ≤ l (l r - q) + m t (t + 1)` for every `t`. -/
+theorem window_center_collision (W : Window x N S M) {T : Finset ℕ} (b : ℕ → ℕ)
+    (sub : T ⊆ S) (single : ∀ d ∈ T, CenterSingle x N d (b d)) (t : ℕ) :
+    2 * t * T.card ≤ (leftBand x N M).card *
+        ((leftBand x N M).card * (rightBand x N M).card - T.card) +
+      (midBand x N M).card * (t * (t + 1)) := by
+  have tri := fun d (hd : d ∈ T) => window_center_triple W (sub hd) (single d hd)
+  have injf : Set.InjOn (fun d => (b d - d, b d + d)) T := by
+    intro d1 hd1 d2 hd2 e
+    have h1 := (tri d1 (mem_coe.mp hd1)).1
+    have h2 := (tri d2 (mem_coe.mp hd2)).1
+    simp only [Prod.mk.injEq] at e
+    omega
+  have cE := card_image_of_injOn injf
+  have col := collision_charge (L := leftBand x N M) (R := rightBand x N M)
+    (T := (midBand x N M).image fun z => 2 * z) (E := T.image fun d => (b d - d, b d + d))
+    (by
+      intro e he
+      obtain ⟨d, hd, rfl⟩ := mem_image.mp he
+      exact mem_product.mpr ⟨(tri d hd).2.1, (tri d hd).2.2.2⟩)
+    (by
+      intro a ha c hc
+      have h1 := (mem_filter.mp ha).2
+      have h2 := (mem_filter.mp hc).2
+      have N0 : (0 : ℝ) ≤ N := Nat.cast_nonneg N
+      have : (a : ℝ) < c := by linarith
+      exact Nat.cast_lt.mp this)
+    (by
+      intro e he e' he' h
+      obtain ⟨d1, hd1, rfl⟩ := mem_image.mp he
+      obtain ⟨d2, hd2, rfl⟩ := mem_image.mp he'
+      have h1 := (tri d1 hd1).1
+      have h2 := (tri d2 hd2).1
+      dsimp only at h
+      rw [show d1 = d2 by omega])
+    (by
+      intro e he
+      obtain ⟨d, hd, rfl⟩ := mem_image.mp he
+      have h1 := (tri d hd).1
+      exact mem_image.mpr ⟨b d, (tri d hd).2.2.1, by dsimp only; omega⟩)
+    t
+  rw [cE] at col
+  have mle : ((midBand x N M).image fun z => 2 * z).card * (t * (t + 1)) ≤
+      (midBand x N M).card * (t * (t + 1)) := Nat.mul_le_mul_right _ card_image_le
+  omega
+
 end F3Book
 
 #print axioms F3Book.window_middle_hit
@@ -195,3 +386,5 @@ end F3Book
 #print axioms F3Book.center_capacity
 #print axioms F3Book.window_center_capacity
 #print axioms F3Book.window_band_sum
+#print axioms F3Book.collision_charge
+#print axioms F3Book.window_center_collision
