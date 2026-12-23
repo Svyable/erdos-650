@@ -1,0 +1,34 @@
+name: Open 3N per-mark threaded bound core
+on:
+  pull_request:
+    paths:
+      - 'research/650-permark-threaded/**'
+      - '.github/workflows/f3-permark-threaded.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.36.0
+      - name: Build core, audit axioms, run checker
+        run: |
+          export PATH="$HOME/.elan/bin:$PATH"
+          elan run leanprover/lean4:v4.36.0 lean -DwarningAsError=true research/650-permark-threaded/PerMarkThreaded.lean | tee /tmp/axioms.txt
+          if grep -E 'sorryAx|Lean.ofReduceBool|Lean.trustCompiler' /tmp/axioms.txt; then exit 1; fi
+          python3 research/650-permark-threaded/check_permark.py
+          python3 -O research/650-permark-threaded/check_permark.py
