@@ -1,0 +1,25 @@
+name: Independent phase cuts
+on:
+  push:
+    branches: [research/650-arbitrary-phase-cuts]
+  pull_request:
+    paths: ['research/f3-arbitrary-phase/**', '.github/workflows/f3-arbitrary-phase.yml']
+permissions:
+  contents: read
+jobs:
+  phase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    defaults:
+      run:
+        working-directory: research/f3-arbitrary-phase
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install pinned Lean
+        run: |
+          curl -fsSL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Fetch upstream dependencies
+        run: lake exe cache get $(awk '{print $2}' Base.lean)
+      - name: Rebuild, audit and replay
+        run: bash verify.sh
