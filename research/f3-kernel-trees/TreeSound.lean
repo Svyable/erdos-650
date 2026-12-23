@@ -4,9 +4,11 @@ import Mathlib.Order.Interval.Finset.Nat
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.NormNum
 
 set_option autoImplicit false
 set_option linter.unnecessarySeqFocus false
+set_option linter.unusedSimpArgs false
 namespace KernelTree
 
 /-! ## Forms evaluated at the generic point -/
@@ -297,36 +299,236 @@ theorem gap_sound (h : PacketSixteen.Model x n L H s S) (hP : ∀ b ∈ P, ∃ b
 
 end Leaves
 
+/-! ## Natural-number Farkas evaluation agrees with `comb` -/
+
+section NatFarkas
+variable {n L H : ℕ} {s : Bool}
+
+theorem nmul (a b : ℕ) : Nat.mul a b = a * b := rfl
+theorem nadd (a b : ℕ) : Nat.add a b = a + b := rfl
+theorem nsub (a b : ℕ) : Nat.sub a b = a - b := rfl
+theorem nland (a b : ℕ) : Nat.land a b = a &&& b := rfl
+theorem nlor (a b : ℕ) : Nat.lor a b = a ||| b := rfl
+theorem nxor (a b : ℕ) : Nat.xor a b = a ^^^ b := rfl
+theorem nshl (a b : ℕ) : Nat.shiftLeft a b = a <<< b := rfl
+theorem nshr (a b : ℕ) : Nat.shiftRight a b = a >>> b := rfl
+theorem beq_ne {a b : ℕ} (h : a ≠ b) : Nat.beq a b = false :=
+  Bool.eq_false_iff.mpr fun e => h (Nat.eq_of_beq_eq_true e)
+
+theorem gN_eq (v : ℕ) : (gN v : ℤ) = gen v := by
+  rw [gN, nmul, nshl, Nat.shiftLeft_eq, one_mul, pow_mul]; norm_num; rfl
+
+def RowN.Rel (w : RowN) (row : Row) : Prop :=
+  row.form.eval gen = (w.gp : ℤ) - w.gn ∧ row.c = (w.cp : ℤ) - w.cn ∧ row.form.mass = w.ms ∧
+    row.eq = w.eq
+
+
+theorem frameRowN_spec {r : ℕ} {w : RowN} (h : frameRowN n L H s r = some w) :
+    ∃ row, frameRow n L H s r = some row ∧ w.Rel row := by
+  match r, h with
+  | 0, h | 1, h | 2, h | 3, h | 4, h | 5, h =>
+    simp only [frameRowN, Nat.beq, cond_true, cond_false, Option.some.injEq] at h
+    subst h
+    refine ⟨_, rfl, ?_⟩
+    simp only [RowN.Rel, Form.eval, Form.mass, nmul, nsub, nadd, Nat.cast_mul, Nat.cast_ofNat, gN_eq] <;> norm_num <;> ring
+  | 6, h | 7, h =>
+    cases s <;> simp only [frameRowN, Nat.beq, cond_true, cond_false, Option.some.injEq,
+      reduceCtorEq] at h
+    subst h
+    refine ⟨_, rfl, ?_⟩
+    simp only [RowN.Rel, Form.eval, Form.mass, nmul, nsub, nadd, Nat.cast_mul, Nat.cast_ofNat, gN_eq] <;> norm_num <;> ring
+  | k+8, h =>
+    have e : ∀ c, c < 8 → Nat.beq (k+8) c = false := fun c hc => beq_ne (by omega)
+    simp only [frameRowN, e 0 (by omega), e 1 (by omega), e 2 (by omega), e 3 (by omega),
+      e 4 (by omega), e 5 (by omega), e 6 (by omega), e 7 (by omega), cond_false] at h
+    have s7 : Nat.sub (k+8) 7 = k + 1 := by rw [nsub]; omega
+    have s8 : Nat.sub (k+8) 8 = k := by rw [nsub]; omega
+    rw [s7, s8] at h
+    cases hb : Nat.blt (k+1) n <;> simp only [hb, cond_true, cond_false, Option.some.injEq,
+      reduceCtorEq] at h
+    subst h
+    refine ⟨_, by simp only [frameRow]; rw [if_pos (Nat.blt_eq.mp hb)], ?_⟩
+    simp only [RowN.Rel, Form.eval, Form.mass, nmul, nsub, nadd, Nat.cast_mul, Nat.cast_ofNat, gN_eq] <;> norm_num <;> ring
+
+
+theorem blt_eq_decide (a b : ℕ) : Nat.blt a b = decide (a < b) := by
+  rw [Bool.eq_iff_iff, Nat.blt_eq, decide_eq_true_iff]
+
+theorem beq_eq_decide' (a b : ℕ) : Nat.beq a b = decide (a = b) := by
+  rw [Bool.eq_iff_iff, Nat.beq_eq, decide_eq_true_iff]
+
+theorem isLongN_eq (b : Block) : isLongN b = isLong b := by
+  simp only [isLongN, isLong, blt_eq_decide, beq_eq_decide']
+  rfl
+
+theorem blockRowN_spec {b : Block} {k : ℕ} {w : RowN} (h : blockRowN n s b k = some w) :
+    ∃ row, blockRow n s b k = some row ∧ w.Rel row := by
+  match k, h with
+  | 0, h | 1, h | 2, h | 3, h | 4, h =>
+    simp only [blockRowN, Nat.beq, cond_true, cond_false, Option.some.injEq] at h
+    subst h
+    refine ⟨_, rfl, ?_⟩
+    cases s <;> simp only [RowN.Rel, Form.eval, Form.mass, nmul, nsub, nadd, Nat.cast_mul,
+      Nat.cast_add, Nat.cast_ofNat, gN_eq, cond_true, cond_false] <;> norm_num <;> ring_nf
+  | 5, h | 6, h | 7, h | 8, h =>
+    simp only [blockRowN, Nat.beq, cond_false, isLongN_eq] at h
+    cases hl : isLong b <;> simp only [hl, cond_true, cond_false, Option.some.injEq,
+      reduceCtorEq] at h
+    subst h
+    refine ⟨_, by simp only [blockRow]; rw [if_pos hl], ?_⟩
+    simp only [RowN.Rel, Form.eval, Form.mass, nmul, nsub, nadd, Nat.cast_mul,
+      Nat.cast_add, Nat.cast_ofNat, gN_eq] <;> norm_num <;> ring_nf
+  | k+9, h =>
+    have e : ∀ c, c < 9 → Nat.beq (k+9) c = false := fun c hc => beq_ne (by omega)
+    simp only [blockRowN, e 0 (by omega), e 1 (by omega), e 2 (by omega), e 3 (by omega),
+      e 4 (by omega), e 5 (by omega), e 6 (by omega), e 7 (by omega), e 8 (by omega),
+      cond_false] at h
+    cases isLongN b <;> simp at h
+
+theorem nthB_eq (P : List Block) (q : ℕ) : nthB P q = P[q]? := by
+  induction P generalizing q with
+  | nil => rfl
+  | cons b bs ih =>
+    cases q with
+    | zero => rfl
+    | succ q =>
+      simp only [nthB, beq_ne (Nat.succ_ne_zero q), cond_false, nsub, Nat.add_sub_cancel, ih,
+        List.getElem?_cons_succ]
+
+theorem getRowN_spec {P : List Block} {r : ℕ} {w : RowN} (h : getRowN n L H s P r = some w) :
+    ∃ row, getRow n L H s P r = some row ∧ w.Rel row := by
+  unfold getRowN at h
+  cases hb : Nat.blt r 64
+  · simp only [hb, cond_false] at h
+    have hr : ¬ r < 64 := fun h' => by rw [Nat.blt_eq.mpr h'] at hb; exact absurd hb (by decide)
+    have e1 : Nat.shiftRight (Nat.sub r 64) 4 = (r - 64) / 16 := by
+      rw [nshr, nsub, Nat.shiftRight_eq_div_pow]
+    have e2 : Nat.land (Nat.sub r 64) 15 = (r - 64) % 16 := by
+      rw [nland, nsub, show (15:ℕ) = 2 ^ 4 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
+    rw [e1, nthB_eq, e2] at h
+    simp only [getRow, if_neg hr]
+    cases hP : P[(r - 64) / 16]? with
+    | none => rw [hP] at h; exact absurd h (by simp)
+    | some b => rw [hP] at h; exact blockRowN_spec h
+  · simp only [hb, cond_true] at h
+    simp only [getRow, if_pos (Nat.blt_eq.mp hb)]
+    exact frameRowN_spec h
+
+def zmap (ts : List (ℕ × ℕ)) : List (ℕ × ℤ) := ts.map fun e => (e.1, unzig e.2)
+
+theorem combN_spec {P : List Block} : ∀ {ts : List (ℕ × ℕ)} {a : Acc},
+    combN n L H s P ts = some a →
+    comb n L H s P (zmap ts) = some ((a.gp : ℤ) - a.gn, (a.cp : ℤ) - a.cn, a.ms, a.eq)
+  | [], a, h => by
+    simp only [combN, Option.some.injEq] at h; subst h; rfl
+  | (r, z) :: ts, a, h => by
+    simp only [combN] at h
+    cases hw : getRowN n L H s P r with
+    | none => rw [hw] at h; exact absurd h (by simp)
+    | some w =>
+    cases ha : combN n L H s P ts with
+    | none => rw [hw, ha] at h; exact absurd h (by simp)
+    | some a' =>
+    rw [hw, ha] at h
+    obtain ⟨row, hrow, gv, cv, mv, ev⟩ := getRowN_spec hw
+    have ih := combN_spec ha
+    simp only [zmap, List.map_cons] at ih ⊢
+    simp only [comb, hrow]
+    have hz : Nat.land z 1 = z % 2 := by rw [nland, Nat.and_one_is_mod]
+    rw [hz] at h
+    by_cases hp : z % 2 = 0
+    · simp only [beq_eq_decide', hp, decide_true, cond_true, Option.some.injEq] at h
+      subst h
+      have hu : unzig z = ((z / 2 : ℕ) : ℤ) := by simp [unzig, hp]
+      have hs : Nat.shiftRight z 1 = z / 2 := by rw [nshr, Nat.shiftRight_eq_div_pow]; try rfl
+      rw [hu, if_pos (by simp only [Bool.or_eq_true, decide_eq_true_eq]; exact Or.inr (Int.natCast_nonneg _)), ih]
+      simp only [gv, cv, mv, ev, hs, nadd, nmul, Option.some.injEq, Prod.mk.injEq, Int.natAbs_natCast]
+      exact ⟨by push_cast; ring, by push_cast; ring, trivial⟩
+    · simp only [beq_eq_decide', hp, decide_false, cond_false] at h
+      cases hwe : w.eq
+      · simp [hwe] at h
+      simp only [hwe, cond_true, Option.some.injEq] at h
+      subst h
+      have hu : unzig z = -(((z + 1) / 2 : ℕ) : ℤ) := by simp [unzig, hp]
+      have hs : Nat.shiftRight (Nat.add z 1) 1 = (z + 1) / 2 := by
+        rw [nshr, nadd, Nat.shiftRight_eq_div_pow]; try rfl
+      rw [hu, if_pos (by simp [ev, hwe]), ih]
+      simp only [gv, cv, mv, ev, hs, hwe, nadd, nmul, Option.some.injEq, Prod.mk.injEq,
+        Int.natAbs_neg, Int.natAbs_natCast, Bool.and_true]
+      exact ⟨by push_cast; ring, by push_cast; ring, trivial⟩
+
+theorem farkasN_spec {P : List Block} {ts : List (ℕ × ℕ)}
+    (h : farkasN n L H s P ts = true) : farkasOK n L H s P (zmap ts) = true := by
+  unfold farkasN at h
+  cases hc : combN n L H s P ts with
+  | none => rw [hc] at h; exact absurd h (by simp)
+  | some a =>
+    rw [hc] at h
+    simp only [Bool.and_eq_true, beq_eq_decide', blt_eq_decide, decide_eq_true_eq] at h
+    obtain ⟨⟨h1, h2⟩, h3⟩ := h
+    simp only [farkasOK, combN_spec hc, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
+    refine ⟨⟨by rw [h1]; ring, by omega⟩, h3⟩
+
+theorem gapN_spec {P : List Block} {p q den : ℕ} {ts : List (ℕ × ℕ)}
+    (h : gapN n L H s P p q den ts = true) :
+    gapOK n L H s P p q (den : ℤ) (zmap ts) = true := by
+  unfold gapN at h
+  rw [nthB_eq, nthB_eq] at h
+  cases hb : P[p]? with
+  | none => rw [hb] at h; exact absurd h (by simp)
+  | some b =>
+  cases hd : P[q]? with
+  | none => rw [hb, hd] at h; exact absurd h (by simp)
+  | some d =>
+  cases hc : combN n L H s P ts with
+  | none => rw [hb, hd, hc] at h; exact absurd h (by simp)
+  | some a =>
+  rw [hb, hd, hc] at h
+  simp only [Bool.and_eq_true] at h
+  have h1 := h.1.1.1.1.1
+  have h2 := h.1.1.1.1.2
+  have h3 := h.1.1.1.2
+  have h4 := h.1.1.2
+  have h5 := h.1.2
+  have h6 := h.2
+  rw [beq_eq_decide', decide_eq_true_eq] at h4 h5
+  rw [blt_eq_decide, decide_eq_true_eq] at h6
+  rw [beq_eq_decide', Bool.not_eq_true', decide_eq_false_iff_not] at h2
+  simp only [nadd, nmul] at h5 h6
+  have e5 := congrArg (fun x : ℕ => (x : ℤ)) h5
+  simp only [Nat.cast_add, Nat.cast_mul, gN_eq] at e5
+  simp only [gapOK, hb, hd, combN_spec hc, gapForm, Form.eval, Form.mass, Bool.and_eq_true,
+    h3, bne_iff_ne, ne_eq, beq_iff_eq, decide_eq_true_eq, true_and, Int.natAbs_neg,
+    Int.natAbs_natCast]
+  have h1' : b ≠ d := by simpa using h1
+  have h2' : (den : ℤ) ≠ 0 := by exact_mod_cast h2
+  and_intros <;> first | exact h1' | exact h2' | trivial | (rw [h4]; ring) | linarith
+
+
+end NatFarkas
+
 /-! ## Bits and lists -/
 
 theorem testBit_one_shift (v w : ℕ) : (1 <<< v).testBit w = decide (v = w) := by
   rw [Nat.one_shiftLeft, Nat.testBit_two_pow]
 
+theorem tb_eq (C v : ℕ) : tb C v = C.testBit v := by
+  unfold tb
+  rw [show Nat.land (Nat.shiftRight C v) 1 = (C >>> v) % 2 from Nat.and_one_is_mod _]
+  rw [Nat.testBit, Nat.shiftRight_eq_div_pow]
+  rcases Nat.mod_two_eq_zero_or_one (C / 2 ^ v) with h | h <;> simp [h, Nat.one_and_eq_mod_two, Nat.beq]
+
 theorem testBit_maskOf (l : List ℕ) (i : ℕ) : (maskOf l).testBit i = true ↔ i ∈ l := by
   induction l with
   | nil => simp [maskOf]
   | cons a l ih =>
-    simp only [maskOf, Nat.testBit_or, testBit_one_shift, Bool.or_eq_true, ih,
+    simp only [maskOf, nlor, nshl, Nat.testBit_or, testBit_one_shift, Bool.or_eq_true, ih,
       decide_eq_true_eq, List.mem_cons]
     tauto
 
 theorem testBit_xor_one (C v w : ℕ) :
     (C ^^^ (1 <<< v)).testBit w = (C.testBit w ^^ decide (v = w)) := by
   rw [Nat.testBit_xor, testBit_one_shift]
-
-theorem testBit_clearIf (K C2 m key w : ℕ) (hw : w ≠ key) :
-    (clearIf K C2 m key).testBit w = K.testBit w := by
-  unfold clearIf
-  split
-  · rw [testBit_xor_one]; simp [Ne.symm hw]
-  · rfl
-
-theorem clearIf_keep (K C2 m key : ℕ) (hK : K.testBit key = true) (hc : C2 &&& m ≠ 0) :
-    (clearIf K C2 m key).testBit key = true := by
-  unfold clearIf
-  split
-  · rename_i h; simp only [Bool.and_eq_true, beq_iff_eq] at h; exact absurd h.1 hc
-  · exact hK
 
 theorem readList_length : ∀ (q : ℕ) (toks ks rest : List ℕ),
     readList q toks = some (ks, rest) → ks.length = q
@@ -341,33 +543,84 @@ theorem readList_length : ∀ (q : ℕ) (toks ks rest : List ℕ),
       simp [readList_length q toks l r hr]
     · simp at h
 
-theorem drop_cons {α : Type} {vs : List α} {k : ℕ} {y : α} {ys : List α}
-    (h : vs.drop k = y :: ys) : vs[k]? = some y ∧ ys = vs.drop (k+1) := by
-  constructor
-  · have := congrArg (fun l => l[0]?) h
-    simpa [List.getElem?_drop] using this
-  · have := congrArg List.tail h
-    simpa [List.tail_drop] using this.symm
+theorem liveAll_spec (f : Vtx → Bool) (C : ℕ) : ∀ (l : List Vtx) (k : ℕ), liveAll f k l C = true →
+    ∀ w y, C.testBit (k + w) = true → l[w]? = some y → f y = true
+  | [], _, _, w, y, _, hy => by simp at hy
+  | a :: l, k, h, w, y, hC, hy => by
+    simp only [liveAll, tb_eq, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true'] at h
+    cases w with
+    | zero =>
+      simp at hy; subst hy
+      rcases h.1 with c|c
+      · simp at hC; rw [hC] at c; exact absurd c (by simp)
+      · exact c
+    | succ w =>
+      simp only [List.getElem?_cons_succ] at hy
+      exact liveAll_spec f C l (k+1) h.2 w y (by rwa [show k + 1 + w = k + (w+1) by omega]) hy
 
-theorem seek_spec {vs : List Vtx} : ∀ (rest : List Vtx) (k : ℕ) (C v : ℕ) (y : Vtx)
-    (rest' : List Vtx), seek k rest C = some (v, y, rest') → rest = vs.drop k →
-    k ≤ v ∧ vs[v]? = some y ∧ rest' = vs.drop (v+1) ∧ C.testBit v = true ∧
-      ∀ w, k ≤ w → w < v → C.testBit w = false
-  | [], k, C, v, y, rest', h, _ => by simp [seek] at h
-  | z :: zs, k, C, v, y, rest', h, hr => by
-    obtain ⟨hz, hzs⟩ := drop_cons hr.symm
-    simp only [seek] at h
-    split at h
-    · rename_i hb
-      simp only [Option.some.injEq, Prod.mk.injEq] at h
-      obtain ⟨rfl, rfl, rfl⟩ := h
-      exact ⟨le_refl _, hz, hzs, hb, fun w a b => absurd b (by omega)⟩
-    · rename_i hb
-      obtain ⟨a, b, c, d, e⟩ := seek_spec zs (k+1) C v y rest' h hzs
-      refine ⟨by omega, b, c, d, fun w hw hv => ?_⟩
-      rcases Nat.eq_or_lt_of_le hw with rfl|hw
-      · simpa using hb
-      · exact e w hw hv
+theorem bif_some {c : Bool} {a b : List ℕ} (h : (bif c then some a else none) = some b) :
+    c = true := by cases c <;> simp_all
+
+theorem famCover_spec {F W nf : ℕ} : ∀ {js : List ℕ} {U : ℕ}, famCover F W nf js = some U →
+    ∀ w, U.testBit w = true → ∃ j ∈ js, j < nf ∧ (adjOf F W j).testBit w = true
+  | [], U, h, w, hw => by
+    simp only [famCover, Option.some.injEq] at h; subst h; simp at hw
+  | j :: js, U, h, w, hw => by
+    simp only [famCover] at h
+    cases hb : Nat.blt j nf
+    · simp [hb] at h
+    simp only [hb, cond_true] at h
+    cases hc : famCover F W nf js with
+    | none => rw [hc] at h; simp at h
+    | some U' =>
+      rw [hc] at h
+      simp only [Option.map_some, Option.some.injEq] at h
+      subst h
+      rw [nlor, Nat.testBit_or, Bool.or_eq_true] at hw
+      rcases hw with hw | hw
+      · exact ⟨j, List.mem_cons_self, Nat.blt_eq.mp hb, hw⟩
+      · obtain ⟨j', hj', lt, hb'⟩ := famCover_spec hc w hw
+        exact ⟨j', List.mem_cons_of_mem _ hj', lt, hb'⟩
+
+theorem famOK_spec {A W F : ℕ} : ∀ (fams : List (List ℕ)) (j0 : ℕ), famOK A W F j0 fams = true →
+    ∀ k cl, fams[k]? = some cl →
+      adjOf F W (j0 + k) = maskOf cl ∧ ∀ i ∈ cl, adjOf A W i &&& adjOf F W (j0 + k) = 0
+  | [], _, _, k, cl, hk => by simp at hk
+  | c :: cs, j0, h, k, cl, hk => by
+    simp only [famOK, Bool.and_eq_true, List.all_eq_true, beq_eq_decide', decide_eq_true_eq,
+      nland] at h
+    cases k with
+    | zero =>
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at hk
+      subst hk
+      exact ⟨h.1.1, h.1.2⟩
+    | succ k =>
+      simp only [List.getElem?_cons_succ] at hk
+      have := famOK_spec cs (j0+1) h.2 k cl hk
+      rwa [show j0 + 1 + k = j0 + (k+1) by omega] at this
+
+theorem famsOK_spec {A W F nf : ℕ} {fams : List (List ℕ)} (h : famsOK A W F nf fams = true) :
+    ∀ j < nf, ∀ i, (adjOf F W j).testBit i = true → adjOf A W i &&& adjOf F W j = 0 := by
+  intro j hj i hi
+  simp only [famsOK, Bool.and_eq_true, Nat.ble_eq] at h
+  obtain ⟨cl, hcl⟩ : ∃ cl, fams[j]? = some cl :=
+    ⟨fams[j]'(by omega), List.getElem?_eq_getElem (by omega)⟩
+  have := famOK_spec fams 0 h.2 j cl hcl
+  rw [Nat.zero_add] at this
+  rw [this.1, testBit_maskOf] at hi
+  exact this.2 i hi
+
+theorem adjsOK_spec {A W : ℕ} : ∀ (l : List Vtx) (k : ℕ), adjsOK A W k l = true →
+    ∀ i y, l[i]? = some y → adjOf A W (k + i) = y.adj
+  | [], _, _, i, y, hy => by simp at hy
+  | a :: l, k, h, i, y, hy => by
+    simp only [adjsOK, Bool.and_eq_true, beq_eq_decide', decide_eq_true_eq] at h
+    cases i with
+    | zero => simp at hy; subst hy; exact h.1
+    | succ i =>
+      simp only [List.getElem?_cons_succ] at hy
+      have := adjsOK_spec l (k+1) h.2 i y hy
+      rwa [show k + 1 + i = k + (i+1) by omega] at this
 
 /-! ## Blocks of a profile -/
 
@@ -440,8 +693,8 @@ theorem blocksEq_map : ∀ (vs : List Vtx) (bs : List Block), blocksEq vs bs = t
     simp [h.1, blocksEq_map xs bs h.2]
   | [], _ :: _, h | _ :: _, [], h => by simp [blocksEq] at h
 
-theorem rowOK_spec (y : Vtx) : ∀ (l : List Vtx) (w0 : ℕ), rowOK y w0 l = true →
-    ∀ w z, l[w]? = some z → pairOK y (w0 + w) z.b = true
+theorem rowOK_spec (y : Vtx) (v : ℕ) : ∀ (l : List Vtx) (w0 : ℕ), rowOK y v w0 l = true →
+    ∀ w z, l[w]? = some z → pairOK y v (w0 + w) z = true
   | [], _, _, w, z, hz => by simp at hz
   | a :: l, w0, h, w, z, hz => by
     simp only [rowOK, Bool.and_eq_true] at h
@@ -449,11 +702,11 @@ theorem rowOK_spec (y : Vtx) : ∀ (l : List Vtx) (w0 : ℕ), rowOK y w0 l = tru
     | zero => simp at hz; subst hz; simpa using h.1
     | succ w =>
       simp only [List.getElem?_cons_succ] at hz
-      have := rowOK_spec y l (w0+1) h.2 w z hz
+      have := rowOK_spec y v l (w0+1) h.2 w z hz
       rwa [show w0 + 1 + w = w0 + (w+1) by omega] at this
 
 theorem tableOK_spec : ∀ (l : List Vtx) (k : ℕ), tableOK k l = true →
-    ∀ v w y z, v < w → l[v]? = some y → l[w]? = some z → pairOK y (k + w) z.b = true
+    ∀ v w y z, v < w → l[v]? = some y → l[w]? = some z → pairOK y (k + v) (k + w) z = true
   | [], _, _, v, w, y, z, _, hy, _ => by simp at hy
   | a :: l, k, h, v, w, y, z, vw, hy, hz => by
     simp only [tableOK, Bool.and_eq_true] at h
@@ -462,17 +715,18 @@ theorem tableOK_spec : ∀ (l : List Vtx) (k : ℕ), tableOK k l = true →
     cases v with
     | zero =>
       simp at hy; subst hy
-      have := rowOK_spec a l (k+1) h.1 w' z hz
+      have := rowOK_spec a k l (k+1) h.1 w' z hz
       rwa [show k + 1 + w' = k + (w'+1) by omega] at this
     | succ v =>
       simp only [List.getElem?_cons_succ] at hy
       have := tableOK_spec l (k+1) h.2 v w' y z (by omega) hy hz
-      rwa [show k + 1 + w' = k + (w'+1) by omega] at this
+      rwa [show k + 1 + w' = k + (w'+1) by omega, show k + 1 + v = k + (v+1) by omega] at this
 
-theorem count_bound {S : Finset PacketSixteen.Block} {P : List Block} {f : Block → ℕ} {K : ℕ}
-    {ks : List ℕ} (inj : ∀ b ∈ S, ∀ d ∈ S, f (conv b) = f (conv d) → b = d)
-    (hK : ∀ b ∈ S, conv b ∉ P → K.testBit (f (conv b)) = true)
-    (hm : K &&& maskOf ks = K) : S.card ≤ P.length + ks.length := by
+/-- Blocks of `S` outside `P` that `g` separates number at most `t.card`. -/
+theorem count_gen {S : Finset PacketSixteen.Block} {P : List Block} {t : Finset ℕ}
+    (g : PacketSixteen.Block → ℕ)
+    (inj : ∀ b ∈ S, ∀ d ∈ S, conv b ∉ P → conv d ∉ P → g b = g d → b = d)
+    (hg : ∀ b ∈ S, conv b ∉ P → g b ∈ t) : S.card ≤ P.length + t.card := by
   classical
   rw [← Finset.card_filter_add_card_filter_not (s := S) (fun b => conv b ∈ P)]
   have c1 : (S.filter (fun b => conv b ∈ P)).card ≤ P.length := by
@@ -482,41 +736,42 @@ theorem count_bound {S : Finset PacketSixteen.Block} {P : List Block} {f : Block
       simp only [Finset.coe_filter, Set.mem_ofPred_eq] at hb
       simpa using hb.2
     · intro b _ d _ h; exact conv_inj h
-  have c2 : (S.filter (fun b => conv b ∉ P)).card ≤ ks.length := by
-    refine le_trans (Finset.card_le_card_of_injOn (fun b => f (conv b)) (t := ks.toFinset) ?_ ?_)
-      (List.toFinset_card_le ks)
+  have c2 : (S.filter (fun b => conv b ∉ P)).card ≤ t.card := by
+    refine Finset.card_le_card_of_injOn g ?_ ?_
     · intro b hb
       simp only [Finset.coe_filter, Set.mem_ofPred_eq] at hb
-      have t := hK b hb.1 hb.2
-      have u : (K &&& maskOf ks).testBit (f (conv b)) = true := by rw [hm]; exact t
-      rw [Nat.testBit_and, Bool.and_eq_true] at u
-      simpa using (testBit_maskOf ks _).mp u.2
+      exact hg b hb.1 hb.2
     · intro b hb d hd h
       simp only [Finset.coe_filter, Set.mem_ofPred_eq] at hb hd
-      exact inj b hb.1 d hd.1 h
+      exact inj b hb.1 d hd.1 hb.2 hd.2 h
   omega
 
 /-! ## The tree walk -/
 
 section Walk
-variable (p : Prof) (vs : List Vtx) (x : ℕ → ℤ) (S : Finset PacketSixteen.Block)
+variable (p : Prof) (vs : List Vtx) (vt : VT) (A W F nf : ℕ) (x : ℕ → ℤ)
+  (S : Finset PacketSixteen.Block)
 
 structure Ctx : Prop where
   model : PacketSixteen.Model x p.n p.L p.H p.s S
   search : PacketSixteen.Search p.n p.L p.H p.s p.T S
   small : p.n ≤ 64
-  table : ∀ v w y z, v < w → vs[v]? = some y → vs[w]? = some z → pairOK y w z.b = true
+  table : ∀ v w y z, v < w → vs[v]? = some y → vs[w]? = some z → pairOK y v w z = true
+  tree : ∀ i, i < vs.length → vt.get i = vs[i]?
+  adjs : ∀ i y, vs[i]? = some y → adjOf A W i = y.adj
+  fam : ∀ j < nf, ∀ i, (adjOf F W j).testBit i = true → adjOf A W i &&& adjOf F W j = 0
 
-def Inv (k : ℕ) (P : List Block) (C KL KR : ℕ) : Prop :=
+/-- Every chosen block is in `S`, and every block of `S` not yet chosen is live in `C`. -/
+def Inv (P : List Block) (C : ℕ) : Prop :=
   (∀ b ∈ P, ∃ b' ∈ S, conv b' = b) ∧
-  (∀ b ∈ S, conv b ∉ P → ∃ w y, k ≤ w ∧ C.testBit w = true ∧ vs[w]? = some y ∧ y.b = conv b) ∧
-  (∀ b ∈ S, conv b ∉ P → KL.testBit (keyL (conv b)) = true ∧ KR.testBit (keyR (conv b)) = true)
+  (∀ b ∈ S, conv b ∉ P → ∃ w y, C.testBit w = true ∧ vs[w]? = some y ∧ y.b = conv b) ∧
+  (∀ w, C.testBit w = true → w < vs.length)
 
-def Closed (st : St) : Prop := Inv vs S st.k st.P st.C st.KL st.KR → False
+def Closed (st : St) : Prop := Inv vs S st.P st.C → False
 
-variable {p vs x S}
+variable {p vs vt A W F nf x S}
 
-theorem Ctx.keyL_inj (cx : Ctx p vs x S) :
+theorem Ctx.keyL_inj (cx : Ctx p vs vt A W F nf x S) :
     ∀ b ∈ S, ∀ d ∈ S, keyL (conv b) = keyL (conv d) → b = d := by
   intro b hb d hd h
   have sb := (cx.search.shape b hb)
@@ -527,7 +782,7 @@ theorem Ctx.keyL_inj (cx : Ctx p vs x S) :
   obtain ⟨_, _, _, _, _, _, _⟩ := sd
   exact cx.search.uniqueL b hb d hd (by omega) (by omega)
 
-theorem Ctx.keyR_inj (cx : Ctx p vs x S) :
+theorem Ctx.keyR_inj (cx : Ctx p vs vt A W F nf x S) :
     ∀ b ∈ S, ∀ d ∈ S, keyR (conv b) = keyR (conv d) → b = d := by
   intro b hb d hd h
   have sb := (cx.search.shape b hb)
@@ -538,196 +793,235 @@ theorem Ctx.keyR_inj (cx : Ctx p vs x S) :
   obtain ⟨_, _, _, _, _, _, _⟩ := sd
   exact cx.search.uniqueR b hb d hd (by omega) (by omega)
 
-theorem dfs_sound (cx : Ctx p vs x S) {subs : List St}
+/-- Two distinct blocks of `S` at vertices `v` and `w` list each other. -/
+theorem Ctx.adj (cx : Ctx p vs vt A W F nf x S) {b d : PacketSixteen.Block} (hb : b ∈ S) (hd : d ∈ S)
+    (ne : b ≠ d) {v w : ℕ} {y z : Vtx} (hy : vs[v]? = some y) (hyb : y.b = conv b)
+    (hz : vs[w]? = some z) (hzb : z.b = conv d) : y.adj.testBit w = true := by
+  have c1 := compat_of_search cx.search hb hd ne
+  have c2 := compat_of_search cx.search hd hb (Ne.symm ne)
+  rcases lt_trichotomy v w with t|t|t
+  · have pr := cx.table v w y z t hy hz
+    simp only [pairOK, tb_eq, hzb, hyb, c2, Bool.not_true, Bool.false_or, Bool.and_eq_true] at pr
+    exact pr.1
+  · subst t; rw [hy] at hz; cases hz; exact absurd (conv_inj (hyb.symm.trans hzb)) ne
+  · have pr := cx.table w v z y t hz hy
+    simp only [pairOK, tb_eq, hzb, hyb, c1, Bool.not_true, Bool.false_or, Bool.and_eq_true] at pr
+    exact pr.2
+
+theorem dfs_sound (cx : Ctx p vs vt A W F nf x S) {subs : List St}
     (hsubs : ∀ (j : ℕ) (st : St), subs[j]? = some st → Closed vs S st) :
-    ∀ (fuel k : ℕ) (rest : List Vtx) (P : List Block) (C KL KR : ℕ) (toks toks' : List ℕ),
-      dfs p subs fuel k rest P C KL KR toks = some toks' →
-      rest = vs.drop k → Inv vs S k P C KL KR → False
-  | 0, _, _, _, _, _, _, _, _, h, _, _ => by simp [dfs] at h
-  | _+1, _, _, _, _, _, _, [], _, h, _, _ => by simp [dfs] at h
-  | fuel+1, k, rest, P, C, KL, KR, tok :: toks, toks', h, hr, inv => by
-    obtain ⟨iP, iC, iK⟩ := inv
+    ∀ (fuel : ℕ) (P : List Block) (C : ℕ) (toks toks' : List ℕ),
+      dfs p vs vt A W F nf subs fuel P C toks = some toks' → Inv vs S P C → False
+  | 0, _, _, _, _, h, _ => by simp [dfs] at h
+  | _+1, _, _, [], _, h, _ => by simp [dfs] at h
+  | fuel+1, P, C, tok :: toks, toks', h, inv => by
+    obtain ⟨iP, iC, iB⟩ := inv
+    have card := cx.search.count
     simp only [dfs] at h
-    by_cases h5 : (tok == 5) = true
-    · rw [if_pos h5] at h
-      -- a reference to a separately checked piece
+    cases h0 : Nat.beq tok 0
+    case true =>
+      simp only [h0, cond_true] at h
+      -- branch on a live vertex: with it, then without it
+      split at h
+      · rename_i v toks1
+        cases hCv' : tb C v
+        · simp [hCv'] at h
+        simp only [hCv', cond_true] at h
+        have hCv : C.testBit v = true := by rw [← tb_eq]; exact hCv'
+        split at h
+        · rename_i y hvt
+          have hvy : vs[v]? = some y := by rw [← cx.tree v (iB v hCv)]; exact hvt
+          split at h
+          · rename_i t1 hwith
+            rw [cx.adjs v y hvy, nland] at hwith
+            rw [nxor, nshl] at h
+            by_cases hy : ∃ b' ∈ S, conv b' = y.b
+            · obtain ⟨yb, hyb, hyc⟩ := hy
+              refine dfs_sound cx hsubs fuel _ _ _ _ hwith ⟨?_, ?_, ?_⟩
+              · intro b hb
+                rcases List.mem_cons.mp hb with rfl|m
+                · exact ⟨yb, hyb, hyc⟩
+                · exact iP b m
+              · intro b hb hP
+                have hP' : conv b ∉ P := fun m => hP (List.mem_cons_of_mem _ m)
+                have hne : conv b ≠ y.b := fun e => hP (e ▸ List.mem_cons_self)
+                obtain ⟨w, z, hCw, hz, hzb⟩ := iC b hb hP'
+                have ad := cx.adj hyb hb (fun e => hne (by rw [← hyc, e])) hvy hyc.symm hz hzb
+                exact ⟨w, z, by rw [Nat.testBit_and, hCw, ad]; rfl, hz, hzb⟩
+              · intro w hw
+                rw [Nat.testBit_and, Bool.and_eq_true] at hw
+                exact iB w hw.1
+            · refine dfs_sound cx hsubs fuel _ _ _ _ h ⟨iP, ?_, ?_⟩
+              · intro b hb hP
+                obtain ⟨w, z, hCw, hz, hzb⟩ := iC b hb hP
+                refine ⟨w, z, ?_, hz, hzb⟩
+                rw [testBit_xor_one, hCw]
+                by_cases e : v = w
+                · subst e; rw [hvy] at hz; cases hz; exact absurd ⟨b, hb, hzb.symm⟩ hy
+                · simp [e]
+              · intro w hw
+                rw [testBit_xor_one] at hw
+                by_cases e : v = w
+                · subst e; rw [hCv] at hw; exact absurd hw (by simp)
+                · simp [e] at hw; exact iB w hw
+          · simp at h
+        · simp at h
+      · simp at h
+    simp only [h0, cond_false] at h
+    cases h3 : Nat.beq tok 3
+    case true =>
+      simp only [h3, cond_true] at h
+      -- a Farkas leaf
       split at h
       · split at h
-        · rename_i j _ href
-          unfold refOK at href
-          split at href
-          · rename_i st hst
-            simp only [stEq, Bool.and_eq_true, beq_iff_eq] at href
-            obtain ⟨⟨⟨⟨e1, e2⟩, e3⟩, e4⟩, e5⟩ := href
-            apply hsubs j st hst
-            rw [e1, e2, e3, e4, e5]
-            exact ⟨iP, iC, iK⟩
-          · simp at href
+        · rename_i ts toks2 _
+          exact farkas_sound cx.model iP (farkasN_spec (bif_some h))
         · simp at h
       · simp at h
-    rw [if_neg h5] at h
-    by_cases h0 : (tok == 0) = true
-    · rw [if_pos h0] at h
-      -- branch on the lowest live vertex
+    simp only [h3, cond_false] at h
+    cases h7 : Nat.beq tok 7
+    case true =>
+      simp only [h7, cond_true] at h
+      -- a colouring leaf: independent family sets cover the live candidates
       split at h
-      · simp at h
-      · rename_i v y rest' hseek
-        obtain ⟨kv, hvy, hrest', hCv, hmin⟩ := seek_spec rest k C v y rest' hseek hr
-        -- every surviving block of S sits above v
-        have above : ∀ b ∈ S, conv b ∉ P → conv b ≠ y.b →
-            ∃ w z, v < w ∧ C.testBit w = true ∧ vs[w]? = some z ∧ z.b = conv b := by
-          intro b hb hP hne
-          obtain ⟨w, z, kw, hCw, hz, hzb⟩ := iC b hb hP
-          refine ⟨w, z, ?_, hCw, hz, hzb⟩
-          rcases lt_trichotomy w v with t|t|t
-          · rw [hmin w kw t] at hCw; exact absurd hCw (by simp)
-          · subst t; rw [hvy] at hz; cases hz; exact absurd hzb.symm hne
-          · exact t
+      · rename_i q _
         split at h
+        · rename_i js rest2 hrl
+          have len := readList_length _ _ _ _ hrl
+          split at h
+          · rename_i U hU
+            have hc := bif_some h
+            simp only [Bool.and_eq_true, blt_eq_decide, beq_eq_decide', decide_eq_true_eq, nadd,
+              nland] at hc
+            obtain ⟨hlt, hcov⟩ := hc
+            have cov : ∀ w, C.testBit w = true → ∃ j ∈ js, j < nf ∧ (adjOf F W j).testBit w = true := by
+              intro w hw
+              apply famCover_spec hU w
+              have := congrArg (fun t => t.testBit w) hcov
+              simp only [Nat.testBit_and, hw, Bool.true_and] at this
+              exact this
+            classical
+            let R : PacketSixteen.Block → ℕ → Prop := fun b i =>
+              i < js.length ∧ ∃ w y j, C.testBit w = true ∧ vs[w]? = some y ∧ y.b = conv b ∧
+                js[i]? = some j ∧ j < nf ∧ (adjOf F W j).testBit w = true
+            have ex : ∀ b ∈ S, conv b ∉ P → ∃ i, R b i := by
+              intro b hb hP
+              obtain ⟨w, y, hCw, hy, hyb⟩ := iC b hb hP
+              obtain ⟨j, hj, jn, hw⟩ := cov w hCw
+              obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hj
+              have il : i < js.length := by
+                by_contra c; rw [List.getElem?_eq_none (by omega)] at hi; exact absurd hi (by simp)
+              exact ⟨i, il, w, y, j, hCw, hy, hyb, hi, jn, hw⟩
+            let g : PacketSixteen.Block → ℕ := fun b => if e : ∃ i, R b i then e.choose else 0
+            have gR : ∀ b ∈ S, conv b ∉ P → R b (g b) := by
+              intro b hb hP
+              have e := ex b hb hP
+              simp only [g, dif_pos e]
+              exact e.choose_spec
+            have := count_gen (t := Finset.range js.length) (P := P) g
+              (fun b hb d hd hbP hdP e => by
+                by_contra ne
+                obtain ⟨-, w, y, j, -, hy, hyb, hj, jn, hw⟩ := gR b hb hbP
+                obtain ⟨-, w', z, j', -, hz, hzb, hj', -, hw'⟩ := gR d hd hdP
+                rw [e, hj'] at hj
+                have hjj : j' = j := Option.some.inj hj
+                rw [hjj] at hw'
+                have hi := cx.fam j jn w hw
+                rw [cx.adjs w y hy] at hi
+                have ad := cx.adj hb hd ne hy hyb hz hzb
+                have := congrArg (fun t => t.testBit w') hi
+                simp only [Nat.testBit_and, ad, hw', Nat.zero_testBit] at this
+                exact absurd this (by simp))
+              (fun b hb hP => Finset.mem_range.mpr (gR b hb hP).1)
+            simp at this
+            omega
+          · simp at h
         · simp at h
-        · rename_i t1 hwith
-          by_cases hy : ∃ b' ∈ S, conv b' = y.b
-          · obtain ⟨yb, hyb, hyc⟩ := hy
-            refine dfs_sound cx hsubs fuel (v+1) rest' (y.b :: P) _ _ _ toks t1 hwith hrest' ⟨?_, ?_, ?_⟩
-            · intro b hb
-              rcases List.mem_cons.mp hb with rfl|m
-              · exact ⟨yb, hyb, hyc⟩
-              · exact iP b m
-            · intro b hb hP
-              have hP' : conv b ∉ P := fun m => hP (List.mem_cons_of_mem _ m)
-              have hne : conv b ≠ y.b := fun e => hP (e ▸ List.mem_cons_self)
-              obtain ⟨w, z, vw, hCw, hz, hzb⟩ := above b hb hP' hne
-              have pr := cx.table v w y z vw hvy hz
-              have cp : compatB y.b z.b = true := by
-                rw [← hyc, hzb]
-                exact compat_of_search cx.search hyb hb (fun e => hne (by rw [← hyc, e]))
-              simp only [pairOK, Bool.and_eq_true, Bool.or_eq_true, cp, Bool.not_true,
-                Bool.false_eq_true, or_false] at pr
-              refine ⟨w, z, by omega, ?_, hz, hzb⟩
-              rw [Nat.testBit_and, hCw, pr.1.1.1.1]; rfl
-            · intro b hb hP
-              have hP' : conv b ∉ P := fun m => hP (List.mem_cons_of_mem _ m)
-              have hne : conv b ≠ y.b := fun e => hP (e ▸ List.mem_cons_self)
-              obtain ⟨w, z, vw, hCw, hz, hzb⟩ := above b hb hP' hne
-              have pr := cx.table v w y z vw hvy hz
-              have cp : compatB y.b z.b = true := by
-                rw [← hyc, hzb]
-                exact compat_of_search cx.search hyb hb (fun e => hne (by rw [← hyc, e]))
-              simp only [pairOK, Bool.and_eq_true, Bool.or_eq_true, cp, Bool.not_true,
-                Bool.false_eq_true, or_false] at pr
-              obtain ⟨k1, k2⟩ := iK b hb hP'
-              rw [hzb] at pr
-              rw [Nat.testBit_and, Nat.testBit_and, k1, k2, pr.1.1.1.2, pr.1.1.2]
-              exact ⟨rfl, rfl⟩
-          · refine dfs_sound cx hsubs fuel (v+1) rest' P _ _ _ t1 toks' h hrest' ⟨iP, ?_, ?_⟩
-            · intro b hb hP
-              have hne : conv b ≠ y.b := fun e => hy ⟨b, hb, e⟩
-              obtain ⟨w, z, vw, hCw, hz, hzb⟩ := above b hb hP hne
-              refine ⟨w, z, by omega, ?_, hz, hzb⟩
-              rw [testBit_xor_one, hCw]; simp; omega
-            · intro b hb hP
-              have hne : conv b ≠ y.b := fun e => hy ⟨b, hb, e⟩
-              obtain ⟨w, z, vw, hCw, hz, hzb⟩ := above b hb hP hne
-              have pr := cx.table v w y z vw hvy hz
-              simp only [pairOK, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true',
-                Nat.beq_eq, Bool.eq_false_iff, ne_eq] at pr
-              obtain ⟨k1, k2⟩ := iK b hb hP
-              have C2w : (C ^^^ (1 <<< v)).testBit w = true := by
-                rw [testBit_xor_one, hCw]; simp; omega
-              constructor
-              · by_cases e : keyL (conv b) = keyL y.b
-                · rw [e]
-                  apply clearIf_keep _ _ _ _ (e ▸ k1)
-                  intro z0
-                  have lm : y.lm.testBit w = true := by
-                    rcases pr.1.2 with q|q
-                    · exact absurd (hzb ▸ e) q
-                    · exact q
-                  have := congrArg (fun t => t.testBit w) z0
-                  simp only [Nat.testBit_and, C2w, lm, Nat.zero_testBit] at this
-                  exact absurd this (by simp)
-                · rw [testBit_clearIf _ _ _ _ _ e]; exact k1
-              · by_cases e : keyR (conv b) = keyR y.b
-                · rw [e]
-                  apply clearIf_keep _ _ _ _ (e ▸ k2)
-                  intro z0
-                  have rm : y.rm.testBit w = true := by
-                    rcases pr.2 with q|q
-                    · exact absurd (hzb ▸ e) q
-                    · exact q
-                  have := congrArg (fun t => t.testBit w) z0
-                  simp only [Nat.testBit_and, C2w, rm, Nat.zero_testBit] at this
-                  exact absurd this (by simp)
-                · rw [testBit_clearIf _ _ _ _ _ e]; exact k2
-    rw [if_neg h0] at h
-    by_cases h12 : (tok == 1 || tok == 2) = true
-    · rw [if_pos h12] at h
-      -- a counting leaf
+      · simp at h
+    simp only [h7, cond_false] at h
+    cases h5 : Nat.beq tok 5
+    case true =>
+      simp only [h5, cond_true] at h
+      -- a reference to a separately checked piece
+      split at h
+      · rename_i j _
+        have href := bif_some h
+        unfold refOK at href
+        split at href
+        · rename_i st hst
+          simp only [Bool.and_eq_true, beq_iff_eq] at href
+          obtain ⟨e1, e2⟩ := href
+          apply hsubs j st hst
+          rw [e1, e2]
+          exact ⟨iP, iC, iB⟩
+        · simp at href
+      · simp at h
+    simp only [h5, cond_false] at h
+    cases h12 : (Nat.beq tok 1 || Nat.beq tok 2)
+    case true =>
+      simp only [h12, cond_true] at h
+      -- a counting leaf on left or right keys
       split at h
       · split at h
         · rename_i ks rest2 hrl
           have len := readList_length _ _ _ _ hrl
-          have card := cx.search.count
-          by_cases t1 : (tok == 1) = true
-          · rw [if_pos t1] at h
-            split at h
-            · rename_i hc
-              simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hc
-              have := count_bound cx.keyL_inj (fun b hb hP => (iK b hb hP).1) hc.2
-              omega
-            · simp at h
-          · rw [if_neg t1] at h
-            split at h
-            · rename_i hc
-              simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hc
-              have := count_bound cx.keyR_inj (fun b hb hP => (iK b hb hP).2) hc.2
-              omega
-            · simp at h
+          have hc := bif_some h
+          simp only [Bool.and_eq_true, blt_eq_decide, decide_eq_true_eq, nadd] at hc
+          have live := liveAll_spec _ C vs 0 hc.2
+          have key : ∀ b ∈ S, conv b ∉ P →
+              (maskOf ks).testBit (sideKey (Nat.beq tok 1) (conv b)) = true := by
+            intro b hb hP
+            obtain ⟨w, z, hCw, hz, hzb⟩ := iC b hb hP
+            have := live w z (by simpa using hCw) hz
+            rwa [hzb, tb_eq] at this
+          by_cases t1 : Nat.beq tok 1 = true
+          · have := count_gen (t := ks.toFinset) (P := P) (fun b => keyL (conv b))
+              (fun b hb d hd _ _ e => cx.keyL_inj b hb d hd e)
+              (fun b hb hP => by
+                have k := key b hb hP; rw [sideKey, if_pos t1, testBit_maskOf] at k; simpa using k)
+            have := List.toFinset_card_le ks
+            omega
+          · have := count_gen (t := ks.toFinset) (P := P) (fun b => keyR (conv b))
+              (fun b hb d hd _ _ e => cx.keyR_inj b hb d hd e)
+              (fun b hb hP => by
+                have k := key b hb hP; rw [sideKey, if_neg t1, testBit_maskOf] at k; simpa using k)
+            have := List.toFinset_card_le ks
+            omega
         · simp at h
       · simp at h
-    rw [if_neg h12] at h
-    by_cases h3 : (tok == 3) = true
-    · rw [if_pos h3] at h
-      -- a Farkas leaf
-      split at h
-      · split at h
-        · split at h
-          · rename_i hg; exact farkas_sound cx.model iP hg
-          · simp at h
-        · simp at h
-      · simp at h
-    rw [if_neg h3] at h
-    by_cases h6 : (tok == 6) = true
-    · rw [if_pos h6] at h
+    simp only [h12, cond_false] at h
+    cases h6 : Nat.beq tok 6
+    case true =>
+      simp only [h6, cond_true] at h
       -- no candidates left
-      split at h
-      · rename_i hc
-        simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
-        obtain ⟨c0, lt⟩ := hc
-        have card := cx.search.count
-        have := count_bound (K := 0) (ks := []) cx.keyL_inj (fun b hb hP => by
-          obtain ⟨w, _, _, hw, _, _⟩ := iC b hb hP
+      have hc := bif_some h
+      simp only [Bool.and_eq_true, beq_eq_decide', blt_eq_decide, decide_eq_true_eq] at hc
+      obtain ⟨c0, lt⟩ := hc
+      have := count_gen (t := ∅) (P := P) (fun _ => 0) (fun b _ d _ hb _ _ => by
+          obtain ⟨w, _, hw, _, _⟩ := iC b ‹_› hb
           rw [c0, Nat.zero_testBit] at hw
-          exact absurd hw (by simp)) (by simp)
-        simp at this
-        omega
-      · simp at h
-    rw [if_neg h6] at h
-    by_cases h4 : (tok == 4) = true
-    · rw [if_pos h4] at h
+          exact absurd hw (by simp))
+        (fun b hb hP => by
+          obtain ⟨w, _, hw, _, _⟩ := iC b hb hP
+          rw [c0, Nat.zero_testBit] at hw
+          exact absurd hw (by simp))
+      simp at this
+      omega
+    simp only [h6, cond_false] at h
+    cases h4 : Nat.beq tok 4
+    case true =>
+      simp only [h4, cond_true] at h
       -- an equal-step leaf
       split at h
       · split at h
-        · split at h
-          · rename_i hg; exact gap_sound cx.model iP hg
-          · simp at h
+        · exact gap_sound cx.model iP (gapN_spec (bif_some h))
         · simp at h
       · simp at h
-    rw [if_neg h4] at h
+    simp only [h4, cond_false] at h
     simp at h
 
-theorem pieces_closed (cx : Ctx p vs x S) {subs : List St}
-    (hp : ∀ j < subs.length, ∃ d, pieceOK p vs subs j d = true) :
+theorem pieces_closed (cx : Ctx p vs vt A W F nf x S) {subs : List St}
+    (hp : ∀ j < subs.length, ∃ d, pieceOK p vs vt A W F nf subs j d = true) :
     ∀ (j : ℕ) (st : St), subs[j]? = some st → Closed vs S st := by
   intro j
   induction j using Nat.strong_induction_on with
@@ -742,7 +1036,7 @@ theorem pieces_closed (cx : Ctx p vs x S) {subs : List St}
     rw [hst] at hd
     simp only [Option.isSome_iff_exists] at hd
     obtain ⟨t, ht⟩ := hd
-    refine dfs_sound cx (subs := subs.take j) ?_ _ _ _ _ _ _ _ _ _ ht rfl inv
+    refine dfs_sound cx (subs := subs.take j) ?_ _ _ _ _ _ ht inv
     intro i st' hi
     rw [List.getElem?_take] at hi
     split_ifs at hi with lt
@@ -752,38 +1046,38 @@ end Walk
 
 /-- One profile's certificate rules out every packet with that profile. -/
 theorem profile_sound {p : Prof} {keys : List (ℕ × ℕ)} {vs : List Vtx} {subs : List St}
-    {dr : List ℕ} (small : p.n ≤ 64) (hv : vtxsOK p keys vs = true)
-    (hp : ∀ j < subs.length, ∃ d, pieceOK p vs subs j d = true) (hr : rootOK p vs subs dr = true)
+    {dr : List ℕ} (small : p.n ≤ 64) {vt : VT} {A W F nf : ℕ} {fams : List (List ℕ)}
+    (hv : vtxsOK p keys vs vt = true) (ha : adjsOK A W 0 vs = true)
+    (hf : famsOK A W F nf fams = true)
+    (hp : ∀ j < subs.length, ∃ d, pieceOK p vs vt A W F nf subs j d = true)
+    (hr : rootOK p vs vt A W F nf subs dr = true)
     {x : ℕ → ℤ} {S : Finset PacketSixteen.Block}
     (model : PacketSixteen.Model x p.n p.L p.H p.s S)
     (search : PacketSixteen.Search p.n p.L p.H p.s p.T S) : False := by
   simp only [vtxsOK, Bool.and_eq_true] at hv
-  obtain ⟨⟨hk, hb⟩, ht⟩ := hv
+  obtain ⟨⟨⟨hk, hb⟩, ht⟩, htr⟩ := hv
   have hmap := blocksEq_map _ _ hb
-  have cx : Ctx p vs x S := ⟨model, search, small, fun v w y z vw hy hz => by
-    simpa using tableOK_spec vs 0 ht v w y z vw hy hz⟩
+  have cx : Ctx p vs vt A W F nf x S := ⟨model, search, small, fun v w y z vw hy hz => by
+    simpa using tableOK_spec vs 0 ht v w y z vw hy hz, fun i hi => by
+    simp only [List.all_eq_true, List.mem_range, decide_eq_true_eq] at htr
+    exact htr i hi, fun i y hy => by simpa using adjsOK_spec vs 0 ha i y hy,
+    famsOK_spec hf⟩
   unfold rootOK at hr
   simp only [Option.isSome_iff_exists] at hr
   obtain ⟨t, ht'⟩ := hr
-  refine dfs_sound cx (pieces_closed cx hp) _ _ _ _ _ _ _ _ _ ht' (by simp) ⟨by simp, ?_, ?_⟩
-  · intro b hbS _
-    have hm : conv b ∈ vs.map (·.b) := by rw [hmap]; exact mem_blocksOf hk (search.shape b hbS)
-    obtain ⟨y, hy, hyb⟩ := List.mem_map.mp hm
-    obtain ⟨w, hw⟩ := List.mem_iff_getElem?.mp hy
-    have wl : w < vs.length := by
-      by_contra hc
-      rw [List.getElem?_eq_none (by omega)] at hw
-      exact absurd hw (by simp)
-    refine ⟨w, y, Nat.zero_le _, ?_, hw, hyb⟩
-    rw [Nat.testBit_two_pow_sub_one]; simpa using wl
-  · intro b hbS _
-    have hm : conv b ∈ vs.map (·.b) := by rw [hmap]; exact mem_blocksOf hk (search.shape b hbS)
-    obtain ⟨y, hy, hyb⟩ := List.mem_map.mp hm
-    constructor
-    · rw [testBit_maskOf]; exact List.mem_map.mpr ⟨y, hy, by rw [hyb]⟩
-    · rw [testBit_maskOf]; exact List.mem_map.mpr ⟨y, hy, by rw [hyb]⟩
-
-
+  refine dfs_sound cx (pieces_closed cx hp) _ _ _ _ _ ht' ⟨by simp, ?_, fun w hw => ?_⟩
+  swap
+  · rw [Nat.testBit_two_pow_sub_one] at hw; simpa using hw
+  intro b hbS _
+  have hm : conv b ∈ vs.map (·.b) := by rw [hmap]; exact mem_blocksOf hk (search.shape b hbS)
+  obtain ⟨y, hy, hyb⟩ := List.mem_map.mp hm
+  obtain ⟨w, hw⟩ := List.mem_iff_getElem?.mp hy
+  have wl : w < vs.length := by
+    by_contra hc
+    rw [List.getElem?_eq_none (by omega)] at hw
+    exact absurd hw (by simp)
+  refine ⟨w, y, ?_, hw, hyb⟩
+  rw [Nat.testBit_two_pow_sub_one]; simpa using wl
 
 end KernelTree
 
