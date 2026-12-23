@@ -210,10 +210,10 @@ two-row tools give no further cut once `window_pair_twelve` is in.
   trivially. So `window_pair_twelve` and the threaded-step bounds give no information
   in that regime.
 * Take any row with h hits as the anchor, with t outside marks. Deficiency needs
-  q ≥ h + t + 1. The off-pair ledger allows q ≤ (slots) + C(t,2) + 1, and a six-hit
-  anchor has at most 4 slots. At h = 6 the two sides tie at t = 4
-  (4 + 6 + 1 = 11), and from t = 5 on the capacity is larger (15 against 12).
-  Deficiency allows t up to 9, so a single anchor cannot close h ≤ 6.
+  q ≥ h + t + 1. The off-pair ledger allows q ≤ (slots) + C(t,2) + 1. A six-hit
+  anchor has 3N ≤ 7d, so its slots k = 2f/d are among 2, 3, 4. At h = 6 the ledger
+  closes t ≤ 4 (3 + 6 + 1 = 10 against 11), but from t = 5 on the capacity is larger
+  (14 against 12). Deficiency allows t up to 9, so a single anchor cannot close h ≤ 6.
 * With an eight-hit row the written note EIGHT-HITS.md already leaves (q, t) = (16, 7).
   The pair cap only says every other row has at most 4 hits off the anchor. That
   constrains the rows that use few off pairs, but the ledger
