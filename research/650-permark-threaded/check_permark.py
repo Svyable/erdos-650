@@ -77,4 +77,74 @@ check(not row_ok(20, 12, 6), "e=3N/5 excluded for 6 hits")
 check(not row_ok(24, 18, 5) and row_ok(24, 17, 5), "e=3N/4 boundary for 5 hits")
 check(ranges(24, 8, 16) and not ranges(24, 9, 18), "ranges boundary d=3N/8 excluded")
 
-print(f"CONTROLS_PASS positive=6 falsifier_scan_N<=120 same_d_tuples={same_d} boundary=6")
+
+# --- Reduction claims 1-3 + right-edge mirror controls (2026-12-23) ---
+# Positive: both-type k=2 step and one-type boundary g=N/2, edge g=3N/4.
+check(2 * 15 == 30 and 15 < 24 and 24 <= 3 * 15, "both-type k=2 positive")
+check(2 * 12 >= 24, "one-type g=N/2 boundary allowed")
+check(4 * 18 >= 3 * 24 and 18 < 24, "edge g=3N/4 boundary allowed")
+check(not (4 * 17 >= 3 * 24), "edge below 3N/4 excluded")
+
+# Claim 1 falsifier scan: at most 2 both-type steps (k in {1,2,3},
+# g<N, N<=3g, k*g=Delta) for every Delta, N<=120.
+for N in range(3, 121):
+    for Delta in range(1, 3 * N):
+        gs = [g for g in range(1, N) if N <= 3 * g and Delta % g == 0
+              and Delta // g in (1, 2, 3)]
+        check(len(gs) <= 2, f"both-type >2 {N=} {Delta=} {gs=}")
+
+# Claims 2-3 + both-edge triples: direct slot-set scan, window (0,3N),
+# shapes (8,5)/(8,6)/(7,6), N<=34.  Per mark y, each slot holds <=1 step
+# (uniqueness), no left triple A+B+C / A+B+D / A+C+D / C+D+B and no right
+# triple A+B+C / A+B+D / A+C+D / B+C+D is simultaneously occupied.
+def slot_sets(N, d, e, y, side):
+    A, B, C, D = set(), set(), set(), set()
+    for g in range(1, N):
+        if 2 * g < N or (2 * g) % d == 0 or (2 * g) % e == 0:
+            continue
+        if 0 < y - g and y + g < 3 * N:  # interior
+            if (y - g) % d == 0 and (y + g) % e == 0:
+                if side == "L" and (y + 2 * g) % d == 0:
+                    A.add(g)
+                if side == "R" and (y - 2 * g) % e == 0:
+                    A.add(g)
+            if (y - g) % e == 0 and (y + g) % d == 0:
+                if side == "L" and (y + 2 * g) % e == 0:
+                    B.add(g)
+                if side == "R" and (y - 2 * g) % d == 0:
+                    B.add(g)
+        if 4 * g >= 3 * N:
+            if side == "L" and y - g <= 0:
+                if (y + g) % d == 0 and (y + 2 * g) % e == 0:
+                    C.add(g)
+                if (y + g) % e == 0 and (y + 2 * g) % d == 0:
+                    D.add(g)
+            if side == "R" and y + g >= 3 * N:
+                if (y - g) % d == 0 and (y - 2 * g) % e == 0:
+                    C.add(g)
+                if (y - g) % e == 0 and (y - 2 * g) % d == 0:
+                    D.add(g)
+    return A, B, C, D
+
+triples_seen = 0
+for N in range(3, 35):
+    for hd, he in [(8, 5), (8, 6), (7, 6)]:
+        for d in range(1, N + 1):
+            if not row_ok(N, d, hd):
+                continue
+            for e in range(1, N + 1):
+                if e == d or not row_ok(N, e, he):
+                    continue
+                for y in range(1, 3 * N):
+                    for side in ("L", "R"):
+                        A, B, C, D = slot_sets(N, d, e, y, side)
+                        check(len(A) <= 1 and len(B) <= 1 and len(C) <= 1
+                              and len(D) <= 1,
+                              f"slot not unique {N=} {d=} {e=} {y=} {side=}")
+                        occ = [bool(A), bool(B), bool(C), bool(D)]
+                        check(sum(occ) <= 2,
+                              f"three slots occupied {N=} {d=} {e=} {y=} {side=} {occ=}")
+                        triples_seen += sum(occ)
+check(triples_seen > 0, "slot scan nonempty (positive control)")
+
+print(f"CONTROLS_PASS positive=6 falsifier_scan_N<=120 same_d_tuples={same_d} boundary=6 reduction_claims=pass both_edges_slot_scan_N<=34")
