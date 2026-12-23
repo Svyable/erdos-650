@@ -1,9 +1,0 @@
-import Mathlib.Algebra.Order.Archimedean.Real.Basic
-import Mathlib.Combinatorics.Hall.Finite
-import Mathlib.Data.Finset.Prod
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.NormNum
-import Mathlib.Tactic.FinCases
-import Mathlib.Tactic.IntervalCases
-import Mathlib.Tactic.Positivity
-import Mathlib.Tactic.Ring
