@@ -415,7 +415,6 @@ private theorem profile_small {q l m r : ℕ} (hq : q < 14) (hl : l < q) (hm : m
   have h2 := List.all_eq_true.mp h1 l (List.mem_range.mpr hl)
   have h3 := List.all_eq_true.mp h2 m (List.mem_range.mpr hm)
   have h4 := List.all_eq_true.mp h3 r (List.mem_range.mpr hr)
-  dsimp only at h4
   rw [if_pos ⟨c1, c2, c3⟩] at h4
   obtain ⟨t, ht, hd⟩ := List.any_eq_true.mp h4
   exact ⟨t, List.mem_range.mp ht, of_decide_eq_true hd⟩
