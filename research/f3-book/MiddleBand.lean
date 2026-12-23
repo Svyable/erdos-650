@@ -394,12 +394,31 @@ theorem window_center_collision (W : Window x N S M) {T : Finset ℕ} (b : ℕ �
       (midBand x N M).card * (t * (t + 1)) := Nat.mul_le_mul_right _ card_image_le
   omega
 
-/-- The finite profile filter of the pure-three write-up, Section 2: no band counts with
-`l + m + r < q ≤ 13` meet all three pair capacities and the collision charge for every `t`. -/
-private theorem profile_small : ∀ q < 14, ∀ l < q, ∀ m < q - l, ∀ r < q - l - m,
-    q ≤ l * m → q ≤ m * r → q ≤ l * r →
+/-- The finite profile filter of the pure-three write-up, Section 2, as a Boolean check. -/
+private def profileCheck : Bool :=
+  (List.range 14).all fun q => (List.range q).all fun l => (List.range (q - l)).all fun m =>
+    (List.range (q - l - m)).all fun r =>
+      if q ≤ l * m ∧ q ≤ m * r ∧ q ≤ l * r then
+        (List.range 14).any fun t => decide (l * (l * r - q) + m * (t * (t + 1)) < 2 * t * q)
+      else true
+
+private theorem profileCheck_true : profileCheck = true := by decide +kernel
+
+/-- No band counts with `l + m + r < q ≤ 13` meet all three pair capacities and the collision
+charge for every `t`. -/
+private theorem profile_small {q l m r : ℕ} (hq : q < 14) (hl : l < q) (hm : m < q - l)
+    (hr : r < q - l - m) (c1 : q ≤ l * m) (c2 : q ≤ m * r) (c3 : q ≤ l * r) :
     ∃ t < 14, l * (l * r - q) + m * (t * (t + 1)) < 2 * t * q := by
-  decide +kernel
+  have h0 := profileCheck_true
+  unfold profileCheck at h0
+  have h1 := List.all_eq_true.mp h0 q (List.mem_range.mpr hq)
+  have h2 := List.all_eq_true.mp h1 l (List.mem_range.mpr hl)
+  have h3 := List.all_eq_true.mp h2 m (List.mem_range.mpr hm)
+  have h4 := List.all_eq_true.mp h3 r (List.mem_range.mpr hr)
+  dsimp only at h4
+  rw [if_pos ⟨c1, c2, c3⟩] at h4
+  obtain ⟨t, ht, hd⟩ := List.any_eq_true.mp h4
+  exact ⟨t, List.mem_range.mp ht, of_decide_eq_true hd⟩
 
 /-- **At most thirteen center-single steps are never deficient.** If every step of a family of
 at most 13 steps has exactly one hit in the middle band, and none is the aligned step `N`
@@ -408,8 +427,9 @@ theorem window_single_small (W : Window x N S M) (b : ℕ → ℕ) (deficit : M.
     (small : S.card ≤ 13) (single : ∀ d ∈ S, CenterSingle x N d (b d)) : False := by
   have cap := window_center_capacity W b (fun _ h => h) single
   have bs := window_band_sum N x M
-  obtain ⟨t, -, hlt⟩ := profile_small S.card (by omega) (leftBand x N M).card (by omega)
-    (midBand x N M).card (by omega) (rightBand x N M).card (by omega) cap.1 cap.2.1 cap.2.2
+  obtain ⟨t, -, hlt⟩ := profile_small (q := S.card) (l := (leftBand x N M).card)
+    (m := (midBand x N M).card) (r := (rightBand x N M).card) (by omega) (by omega) (by omega)
+    (by omega) cap.1 cap.2.1 cap.2.2
   have col := window_center_collision W b (fun _ h => h) single t
   omega
 
