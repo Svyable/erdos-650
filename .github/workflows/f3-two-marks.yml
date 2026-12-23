@@ -1,0 +1,60 @@
+name: Open 3N two outside marks
+on:
+  push:
+    branches: [claude/f3-book-two-marks]
+    paths: ['research/f3-book/TwoMarks.lean', 'research/f3-book/WindowAnchor.lean', '.github/workflows/f3-two-marks.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Prepare pinned imports
+        working-directory: mathlib-pinned
+        run: |
+          set -euo pipefail
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          lake exe cache get Mathlib.Algebra.BigOperators.Group.Finset.Sigma Mathlib.Data.Real.Basic Mathlib.Data.Finset.Powerset Mathlib.Data.Finset.Max Mathlib.Tactic.Linarith
+      - name: Verify two-mark declarations at the pushed SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "Source HEAD $GITHUB_SHA"
+          base="$PWD/research/f3-book/WindowAnchor.lean"
+          src="$PWD/research/f3-book/TwoMarks.lean"
+          for f in "$base" "$src"; do
+            if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$f"; then exit 1; fi
+          done
+          # Replay TwoMarks on top of the unchanged WindowAnchor source in one file:
+          # WindowAnchor without its own axiom prints, then TwoMarks without its import line.
+          combined="$RUNNER_TEMP/TwoMarksReplay.lean"
+          grep -v '^#print axioms' "$base" > "$combined"
+          grep -v '^import F3Book.WindowAnchor' "$src" >> "$combined"
+          sha256sum "$base" "$src" "$combined"
+          cd mathlib-pinned
+          lake env lean -DwarningAsError=true "$combined" | tee audit.log
+          python3 - <<'PY'
+          import pathlib,re
+          expected = {'F3Book.threaded_meets', 'F3Book.window_pair_ledger', 'F3Book.window_half_six', 'F3Book.window_half_eight', 'F3Book.window_half_seven', 'F3Book.window_half_five_six', 'F3Book.window_eight_minimum', 'F3Book.window_pair_wall_eight', 'F3Book.window_pair_wall_seven'}
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          rows = re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)", pathlib.Path("audit.log").read_text())
+          assert len(rows) == len(expected) and {x for x,_ in rows} == expected, rows
+          assert all({x.strip() for x in ax.split(',') if x.strip()} <= allowed for _,ax in rows), rows
+          print("AXIOM_AUDIT_PASS", len(rows))
+          PY
