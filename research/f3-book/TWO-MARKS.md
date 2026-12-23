@@ -67,3 +67,53 @@ Structure seen on paper, not yet formalized:
 
 Adding these per-category bounds gives 18 to 20, short of the 15 needed. A joint
 argument over the two outside marks is the missing piece.
+
+## Pincer round (Dec 23)
+
+**Neck.** `F3Book.window_pair_neck_eight` and `F3Book.window_pair_neck_seven` state the one
+missing implication in Lean: if every family of steps threaded through Y has at most 6
+(resp. 7) members, the pair carries at most 15 steps, contradicting q = 16. The neck enters
+as a hypothesis; nothing here proves it.
+
+**Shadow.** For a step g threaded through one outside mark y and no other, the hit pattern is
+forced (letters: X, Z the two lattices, X ≠ Z):
+
+* y strictly inside the hit list: the hits y − g and y + g lie on opposite lattices
+  (a *mirror* step). Patterns X y Z, X y Z X, X Z y X, X Z y X Z.
+* y at an end (three hits only): y, y ± g, y ± 2g with y ± g and y ± 2g on opposite lattices
+  (an *end* step). Four or more hits never put y at an end.
+* five hits force both d ∣ 3g and e ∣ 3g.
+
+Write L = lcm(d, e). The pair has c common marks, so L ≥ 3N when c = 0 (shapes (8,5), (7,6))
+and L ≥ 3N/2 when c = 1 (shape (8,6)).
+
+* Two mirror steps at one y with the same orientation differ by a multiple of L, so there is
+  at most one. With opposite orientations L divides g + g′ < 2N, impossible when c = 0.
+* Two end steps at one y with the same orientation differ by a multiple of
+  lcm(X, Z/gcd(Z,2)) ≥ N/3 > N/4, so there is at most one per orientation. Forward and
+  backward ends exclude each other (y < x + N against y > x + 2N).
+* A step through both marks divides y₂ − y₁ with quotient at most 3.
+
+These paper bounds give at most 11 threaded steps (9 when c = 0), against the 6 or 7 needed.
+
+**Lower jaw (finite evidence).** [two-marks-categories.c](two-marks-categories.c), full phase
+period A < de + 3N, N ≤ 50, 276 828 pair configurations: at most 3 threaded steps, at most 2
+at one outside mark, at most 1 through both. Extremal case: N = 37, window (144, 255),
+d = 14, e = 20, Y = {192, 216}, threaded steps 24, 32, 36.
+[two-marks-wallets.c](two-marks-wallets.c), N ≤ 40: steps with every hit in P ∪ Q ∪ Y never
+exceed 7 in total (at most 5 avoid Y), far below 16.
+
+**Same shadow, opposite outcome.** [two-marks-shadow.c](two-marks-shadow.c): the mark-order
+word DEDEDyDEDyEDDED (outside marks placed) occurs with 0 threaded steps (N = 17, d = 7,
+e = 10, window (6, 56), Y = {22, 36}) and with 3 (the extremal case above). Both have
+d : e = 7 : 10. So the bound cannot be certified from the order pattern or the ratio alone;
+any certificate has to carry the exact positions of the outside marks.
+
+**Hacks used.** Shadow, pincer and mirror as in the playbook. Two wallets: the outside marks
+as two budgets charged by the steps they carry. Private ink: not used (no repeated cells
+here). Mirror cut and book fold have no definition in Svyable/500 or Svyable/erdos-650 that
+I could find, so I did not use them.
+
+**What remains.** A joint charge on the two outside marks strong enough to cut 11 (9) to
+6 (7). The paper bounds treat the two marks and the mirror, end and both-mark classes
+separately. The scan says the true maximum is 3.

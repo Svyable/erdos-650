@@ -479,6 +479,36 @@ theorem window_pair_wall_seven (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (
   have c2 := window_half_five_six W he deficit small (.inr six)
   exact ⟨T, sub, prop, by omega⟩
 
+/-! ## The neck
+
+The single statement that would close the three 13-mark pairs: a bound on the steps threaded
+through the two outside marks. Stated as a hypothesis, it gives fifteen steps at most, so the
+pair cannot carry the sixteen that `window_fifteen` and the single-anchor residual force. -/
+
+/-- The neck for shapes (8,5) and (8,6): six threaded steps at most leave at most fifteen steps. -/
+theorem window_pair_neck_eight (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (he : e ∈ S)
+    (deficit : M.card < S.card) (small : S.card ≤ 16) (Y : Finset ℕ)
+    (cover : ∀ m ∈ M, d ∣ m ∨ e ∣ m ∨ m ∈ Y) (eight : (inside M d).card = 8)
+    (mid : (inside M e).card = 5 ∨ (inside M e).card = 6)
+    (neck : ∀ T ⊆ S, (∀ g ∈ T, g < N ∧ ¬ d ∣ 2*g ∧ ¬ e ∣ 2*g ∧ Threaded x N Y g) →
+      T.card ≤ 6) :
+    S.card ≤ 15 := by
+  obtain ⟨T, sub, prop, le⟩ := window_pair_wall_eight W hd he deficit small Y cover eight mid
+  have := neck T sub prop
+  omega
+
+/-- The neck for shape (7,6): seven threaded steps at most leave at most fifteen steps. -/
+theorem window_pair_neck_seven (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (he : e ∈ S)
+    (deficit : M.card < S.card) (small : S.card ≤ 16) (Y : Finset ℕ)
+    (cover : ∀ m ∈ M, d ∣ m ∨ e ∣ m ∨ m ∈ Y) (seven : (inside M d).card = 7)
+    (six : (inside M e).card = 6)
+    (neck : ∀ T ⊆ S, (∀ g ∈ T, g < N ∧ ¬ d ∣ 2*g ∧ ¬ e ∣ 2*g ∧ Threaded x N Y g) →
+      T.card ≤ 7) :
+    S.card ≤ 15 := by
+  obtain ⟨T, sub, prop, le⟩ := window_pair_wall_seven W hd he deficit small Y cover seven six
+  have := neck T sub prop
+  omega
+
 end F3Book
 
 #print axioms F3Book.threaded_meets
@@ -490,3 +520,5 @@ end F3Book
 #print axioms F3Book.window_eight_minimum
 #print axioms F3Book.window_pair_wall_eight
 #print axioms F3Book.window_pair_wall_seven
+#print axioms F3Book.window_pair_neck_eight
+#print axioms F3Book.window_pair_neck_seven
