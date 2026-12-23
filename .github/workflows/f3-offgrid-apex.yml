@@ -1,0 +1,49 @@
+name: Three-shape sixteen-label threshold reduction
+on:
+  pull_request:
+    paths:
+      - 'research/f3-fourteen-middle3/**'
+      - '.github/workflows/f3-offgrid-apex.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+      - uses: actions/checkout@v4
+        with:
+          ref: 3acb8b6f055d35bfe391f93efc6a95daa966e903
+          path: upper
+          persist-credentials: false
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: upper/research/f3-crt-counterexample
+          build: true
+          test: false
+          lint: false
+      - name: Check reduction and audit axioms
+        working-directory: upper/research/f3-crt-counterexample
+        run: |
+          set -euo pipefail
+          cp "$GITHUB_WORKSPACE"/research/f3-fourteen-middle3/{WindowBudget,OffGrid,PacketRanks,PacketRules,PacketClosure,PacketWindow,Apex16}.lean .
+          export LEAN_PATH="$PWD:$(lake env printenv LEAN_PATH)"
+          for mod in WindowBudget OffGrid PacketRanks PacketRules PacketClosure PacketWindow Apex16; do
+            if grep -En '\b(sorry|admit|native_decide|sorryAx|axiom|constant)\b' "$mod.lean"; then exit 1; fi
+            lean -DwarningAsError=true -o "$mod.olean" "$mod.lean" | tee "$mod.log"
+          done
+          leanchecker Apex16
+          python3 - <<'PY'
+          import re, pathlib
+          s = '\n'.join(p.read_text() for p in pathlib.Path('.').glob('*.log'))
+          rows = dict(re.findall(r"'([^']+)' depends on axioms: \[([^\]]*)\]", s))
+          assert {'PacketRanks.matching_sixteen', 'PacketRanks.threshold'} <= rows.keys()
+          for name, ax in rows.items():
+              assert set(ax.split(', ')) <= {'propext','Classical.choice','Quot.sound'}, name
+          PY
