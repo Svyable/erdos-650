@@ -10,13 +10,12 @@ namespace F3CommonRank
 meet only at matching ordinal positions. The rows may have arbitrary real
 steps and independent phases. -/
 theorem shared_rank {L R a b d e : ℝ} {n i j : ℕ}
-    (hd : 0 < d) (de : d < e) (hi : i < n) (hj : j < n)
+    (hd : 0 < d) (de : d < e) (hi : i < n) (_hj : j < n)
     (haLeft : a - d ≤ L) (hbFirst : L < b)
     (haRight : R ≤ a + (n : ℝ)*d)
     (hbLast : b + ((n : ℝ)-1)*e < R)
     (hmeet : a + (i : ℝ)*d = b + (j : ℝ)*e) : i=j := by
   have hie : (i : ℝ) < n := by exact_mod_cast hi
-  have hje : (j : ℝ) < n := by exact_mod_cast hj
   have he : 0 < e := hd.trans de
   rcases lt_trichotomy i j with hij | hij | hij
   · have h1 : (i : ℝ)+1 ≤ j := by exact_mod_cast (Nat.succ_le_of_lt hij)
