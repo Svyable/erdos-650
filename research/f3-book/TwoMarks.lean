@@ -1133,6 +1133,139 @@ theorem window_pair_seven_closed (W : Window x N S M) {d e : ℕ} (hd : d ∈ S)
     (fun T sub prop => (window_threaded_six W hd he deficit small ne cover y1 y2 hY common T sub
       prop).trans (by norm_num))
 
+/-! ## From a deficient family to the pair picture
+
+No shape hypotheses: two selected rows that share at most one mark cover at most twelve marks.
+The outside marks are whatever is left of `M`, the common-mark condition is the intersection
+bound, and the threaded count scales with the number of outside marks. With the eight-hit
+minimum this gives the pair cap: two distinct rows cover at most 13 marks, and 13 only with
+eight and seven hits sharing two marks. -/
+
+/-- Half-commensurate steps of a row with five to eight hits. -/
+private theorem half_le_hits (W : Window x N S M) {d : ℕ} (hd : d ∈ S)
+    (deficit : M.card < S.card) (small : S.card ≤ 16) (lo : 5 ≤ (inside M d).card) :
+    (S.filter fun g => d ∣ 2*g).card + 3 ≤ (inside M d).card ∨
+      ((inside M d).card = 5 ∧ (S.filter fun g => d ∣ 2*g).card ≤ 3) := by
+  have hi := window_no_nine W hd deficit small
+  rcases (show (inside M d).card = 5 ∨ (inside M d).card = 6 ∨ (inside M d).card = 7 ∨
+      (inside M d).card = 8 by omega) with h | h | h | h
+  · exact .inr ⟨h, window_half_five_six W hd deficit small (.inl h)⟩
+  · have := window_half_five_six W hd deficit small (.inr h)
+    omega
+  · have := window_half_seven W hd deficit small h
+    omega
+  · have := window_half_eight W hd deficit small h
+    omega
+
+/-- Threaded steps are at most three per outside mark (none, two, or six for zero, one or two
+outside marks). -/
+private theorem threaded_by_marks (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (he : e ∈ S)
+    (deficit : M.card < S.card) (small : S.card ≤ 16) (ne : M.Nonempty) {Y : Finset ℕ}
+    (cover : ∀ m ∈ M, d ∣ m ∨ e ∣ m ∨ m ∈ Y) (YM : ∀ m ∈ Y, m ∈ M) (two : Y.card ≤ 2)
+    (common : ∀ u ∈ M, ∀ v ∈ M, d ∣ u → e ∣ u → d ∣ v → e ∣ v → u = v)
+    (T : Finset ℕ) (sub : T ⊆ S)
+    (hT : ∀ g ∈ T, g < N ∧ ¬ d ∣ 2*g ∧ ¬ e ∣ 2*g ∧ Threaded x N Y g) :
+    T.card ≤ 3 * Y.card := by
+  rcases (show Y.card = 0 ∨ Y.card = 1 ∨ Y.card = 2 by omega) with h0 | h1 | h2
+  · by_contra c
+    obtain ⟨g, hg⟩ := card_pos.mp (show 0 < T.card by omega)
+    obtain ⟨gN, -, -, th⟩ := hT g hg
+    obtain ⟨y, hy, -⟩ := threaded_meets W ne (sub hg) gN th
+    rw [card_eq_zero.mp h0] at hy
+    simp at hy
+  · obtain ⟨y, hy⟩ := card_eq_one.mp h1
+    have yY : y ∈ Y := by
+      rw [hy]
+      exact mem_singleton_self y
+    have one : ∀ u ∈ Y, u = y := fun u hu => by
+      rw [hy, mem_singleton] at hu
+      exact hu
+    obtain ⟨ylo, yhi, -⟩ := (W.marks y).mp (YM y yY)
+    have c2 := window_single_point_two W hd he deficit small ne cover common y T sub
+      (fun g hg => by
+        obtain ⟨gN, nd, nE, th⟩ := hT g hg
+        obtain ⟨u, hu, dv⟩ := threaded_meets W ne (sub hg) gN th
+        have uy := one u hu
+        rw [uy] at dv
+        exact ⟨gN, nd, nE, th, ⟨yY, dv, ylo, yhi, fun v hv _ _ _ => one v hv⟩⟩)
+    omega
+  · obtain ⟨a, b, -, hab⟩ := card_eq_two.mp h2
+    have c6 := window_threaded_six W hd he deficit small ne cover a b
+      (fun m hm => by
+        rw [hab, mem_insert, mem_singleton] at hm
+        exact hm) common T sub hT
+    omega
+
+/-- **No 13-mark pair with at most one common mark.** Two selected rows of a deficient family
+that share at most one mark cover at most twelve marks. No shape hypotheses: the outside marks
+are the rest of `M`. This covers the shapes (8,6), (8,5), (7,6) and also (7,7) with one common
+mark. -/
+theorem window_pair_cap_common (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (he : e ∈ S)
+    (deficit : M.card < S.card) (small : S.card ≤ 16)
+    (inter : (inside M d ∩ inside M e).card ≤ 1) :
+    (inside M d ∪ inside M e).card ≤ 12 := by
+  classical
+  by_contra big
+  rw [not_le] at big
+  have ui := card_union_add_card_inter (inside M d) (inside M e)
+  have bd := window_no_nine W hd deficit small
+  have be := window_no_nine W he deficit small
+  have ne : M.Nonempty := by
+    obtain ⟨a, ha⟩ := card_pos.mp (show 0 < (inside M d ∪ inside M e).card by omega)
+    rcases mem_union.mp ha with h | h
+    · exact ⟨a, (mem_filter.mp h).1⟩
+    · exact ⟨a, (mem_filter.mp h).1⟩
+  have usub : inside M d ∪ inside M e ⊆ M := fun m hm => by
+    rcases mem_union.mp hm with h | h
+    · exact (mem_filter.mp h).1
+    · exact (mem_filter.mp h).1
+  have cY := card_sdiff_add_card_eq_card usub
+  have cover : ∀ m ∈ M, d ∣ m ∨ e ∣ m ∨ m ∈ M \ (inside M d ∪ inside M e) := by
+    intro m hm
+    by_cases h1 : d ∣ m
+    · exact .inl h1
+    by_cases h2 : e ∣ m
+    · exact .inr (.inl h2)
+    refine .inr (.inr (mem_sdiff.mpr ⟨hm, fun h => ?_⟩))
+    rcases mem_union.mp h with h | h
+    · exact h1 (mem_filter.mp h).2
+    · exact h2 (mem_filter.mp h).2
+  have common : ∀ u ∈ M, ∀ v ∈ M, d ∣ u → e ∣ u → d ∣ v → e ∣ v → u = v :=
+    fun u hu v hv du eu dv ev => card_le_one.mp inter u
+      (mem_inter.mpr ⟨mem_filter.mpr ⟨hu, du⟩, mem_filter.mpr ⟨hu, eu⟩⟩) v
+      (mem_inter.mpr ⟨mem_filter.mpr ⟨hv, dv⟩, mem_filter.mpr ⟨hv, ev⟩⟩)
+  obtain ⟨T, sub, prop, le⟩ := window_pair_ledger W (M \ (inside M d ∪ inside M e)) cover
+  have tT := threaded_by_marks W hd he deficit small ne cover (fun m hm => (mem_sdiff.mp hm).1)
+    (by omega) common T sub prop
+  have h1 := half_le_hits W hd deficit small (by omega)
+  have h2 := half_le_hits W he deficit small (by omega)
+  omega
+
+/-- Two eight-hit rows of a deficient family are the same row. -/
+theorem window_two_eight (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (he : e ∈ S)
+    (deficit : M.card < S.card) (small : S.card ≤ 16) (ed : (inside M d).card = 8)
+    (ee : (inside M e).card = 8) : d = e :=
+  le_antisymm (window_eight_minimum W hd he deficit small ed)
+    (window_eight_minimum W he hd deficit small ee)
+
+/-- **Pair cap.** Two distinct selected rows of a deficient family cover at most 13 marks, and
+13 only when they have eight and seven hits and share exactly two marks. -/
+theorem window_pair_cap (W : Window x N S M) {d e : ℕ} (hd : d ∈ S) (he : e ∈ S)
+    (deficit : M.card < S.card) (small : S.card ≤ 16) (de : d ≠ e) :
+    (inside M d ∪ inside M e).card ≤ 13 ∧
+      ((inside M d ∪ inside M e).card = 13 → (inside M d ∩ inside M e).card = 2 ∧
+        ((inside M d).card = 8 ∧ (inside M e).card = 7 ∨
+          (inside M d).card = 7 ∧ (inside M e).card = 8)) := by
+  have ui := card_union_add_card_inter (inside M d) (inside M e)
+  have bd := window_no_nine W hd deficit small
+  have be := window_no_nine W he deficit small
+  have two8 : ¬ ((inside M d).card = 8 ∧ (inside M e).card = 8) := fun h =>
+    de (window_two_eight W hd he deficit small h.1 h.2)
+  by_cases c : (inside M d ∩ inside M e).card ≤ 1
+  · have := window_pair_cap_common W hd he deficit small c
+    omega
+  · omega
+
 end F3Book
 
 #print axioms F3Book.threaded_meets
@@ -1151,3 +1284,6 @@ end F3Book
 #print axioms F3Book.window_threaded_six
 #print axioms F3Book.window_pair_eight_closed
 #print axioms F3Book.window_pair_seven_closed
+#print axioms F3Book.window_pair_cap_common
+#print axioms F3Book.window_two_eight
+#print axioms F3Book.window_pair_cap
