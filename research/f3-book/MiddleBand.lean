@@ -16,6 +16,8 @@ bands `(x, x + N]`, `(x + N, x + 2N]` and `(x + 2N, x + 3N)`.
 * `window_band_sum`: the three band counts add up to at most the number of marks.
 * `collision_charge`, `window_center_collision`: equal-sum pairs of triples cross to
   equal-difference pairs that use an unselected cell, so `2 t q ≤ l (l r - q) + m t (t + 1)`.
+* `window_single_small`: a family of at most 13 steps, each with exactly one middle hit and
+  none aligned, is not deficient.
 -/
 
 namespace F3Book
@@ -201,6 +203,17 @@ private theorem tri_bound (b t : ℕ) : 2 * t * b ≤ b * b - b + t * (t + 1) :=
   · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_lt h
     nlinarith [Nat.zero_le (k * k), Nat.zero_le k]
 
+private theorem sum_scale (s : Finset ℕ) (f g : ℕ → ℕ) (c k : ℕ)
+    (h : ∀ i ∈ s, c * f i ≤ g i + k) : c * ∑ i ∈ s, f i ≤ ∑ i ∈ s, g i + s.card * k := by
+  induction s using Finset.induction_on with
+  | empty => simp
+  | @insert a s ha ih =>
+    rw [sum_insert ha, sum_insert ha, card_insert_of_notMem ha, Nat.mul_add, Nat.add_mul,
+      Nat.one_mul]
+    have := ih (fun i hi => h i (mem_insert_of_mem hi))
+    have := h a (mem_insert_self _ _)
+    omega
+
 private theorem off_diag (A : Finset (ℕ × ℕ)) :
     A.card * A.card ≤ ((A ×ˢ A).filter fun p => p.1 ≠ p.2).card + A.card := by
   have u := card_union_add_card_inter ((A ×ˢ A).filter fun p => p.1 ≠ p.2)
@@ -324,8 +337,10 @@ theorem collision_charge {L R T : Finset ℕ} {E : Finset (ℕ × ℕ)}
     have h1 := off_diag (E.filter fun e => e.1 + e.2 = s)
     have h2 := tri_bound (E.filter fun e => e.1 + e.2 = s).card t
     omega
-  have hsum := sum_le_sum perfib
-  rw [← Finset.mul_sum, ← fib1, sum_add_distrib, ← fibQ, sum_const, smul_eq_mul] at hsum
+  have hsum : 2 * t * ∑ s ∈ T, (E.filter fun e => e.1 + e.2 = s).card ≤
+      ∑ s ∈ T, (Q.filter fun p => p.1.1 + p.1.2 = s).card + T.card * (t * (t + 1)) :=
+    sum_scale T _ _ _ _ perfib
+  rw [← fib1, ← fibQ] at hsum
   have hH' : H.card = L.card * R.card - E.card := by omega
   have stepA' : Q.card ≤ L.card * (L.card * R.card - E.card) := by
     rw [← hH', Nat.mul_comm]
@@ -379,6 +394,25 @@ theorem window_center_collision (W : Window x N S M) {T : Finset ℕ} (b : ℕ �
       (midBand x N M).card * (t * (t + 1)) := Nat.mul_le_mul_right _ card_image_le
   omega
 
+/-- The finite profile filter of the pure-three write-up, Section 2: no band counts with
+`l + m + r < q ≤ 13` meet all three pair capacities and the collision charge for every `t`. -/
+private theorem profile_small : ∀ q < 14, ∀ l < q, ∀ m < q - l, ∀ r < q - l - m,
+    q ≤ l * m → q ≤ m * r → q ≤ l * r →
+    ∃ t < 14, l * (l * r - q) + m * (t * (t + 1)) < 2 * t * q := by
+  decide +kernel
+
+/-- **At most thirteen center-single steps are never deficient.** If every step of a family of
+at most 13 steps has exactly one hit in the middle band, and none is the aligned step `N`
+with its middle hit at `x + 2N`, then the family has at least as many marks as steps. -/
+theorem window_single_small (W : Window x N S M) (b : ℕ → ℕ) (deficit : M.card < S.card)
+    (small : S.card ≤ 13) (single : ∀ d ∈ S, CenterSingle x N d (b d)) : False := by
+  have cap := window_center_capacity W b (fun _ h => h) single
+  have bs := window_band_sum N x M
+  obtain ⟨t, -, hlt⟩ := profile_small S.card (by omega) (leftBand x N M).card (by omega)
+    (midBand x N M).card (by omega) (rightBand x N M).card (by omega) cap.1 cap.2.1 cap.2.2
+  have col := window_center_collision W b (fun _ h => h) single t
+  omega
+
 end F3Book
 
 #print axioms F3Book.window_middle_hit
@@ -388,3 +422,4 @@ end F3Book
 #print axioms F3Book.window_band_sum
 #print axioms F3Book.collision_charge
 #print axioms F3Book.window_center_collision
+#print axioms F3Book.window_single_small
