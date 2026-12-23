@@ -200,3 +200,27 @@ condition "no common multiple δ with 3δ < 4N"; the public statements are uncha
 **What remains.** This removes every two-row configuration with 13 or more marks. The Book proof
 still needs the regime where no two rows cover 13 marks, in particular families whose rows all
 have at most six hits.
+
+## After the shape round: where the two-row method stops (Dec 23)
+
+**Verdict: EXACT WALL.** Nothing new is proved here. This section records why the
+two-row tools give no further cut once `window_pair_twelve` is in.
+
+* If every row has at most six hits, then any two rows cover at most 12 marks
+  trivially. So `window_pair_twelve` and the threaded-step bounds give no information
+  in that regime.
+* Take any row with h hits as the anchor, with t outside marks. Deficiency needs
+  q ≥ h + t + 1. The off-pair ledger allows q ≤ (slots) + C(t,2) + 1, and a six-hit
+  anchor has at most 4 slots. At h = 6 the two sides tie at t = 4
+  (4 + 6 + 1 = 11), and from t = 5 on the capacity is larger (15 against 12).
+  Deficiency allows t up to 9, so a single anchor cannot close h ≤ 6.
+* With an eight-hit row the written note EIGHT-HITS.md already leaves (q, t) = (16, 7).
+  The pair cap only says every other row has at most 4 hits off the anchor. That
+  constrains the rows that use few off pairs, but the ledger
+  2(q − C) ≤ C(t,2) − v + p + b needs rows that use few pairs to be scarce. So the cap
+  points the wrong way and doesn't close the case.
+
+**What the next step needs.** An invariant that sees three or more rows at once, not
+one anchor and not one pair. The middle-band triple extraction (MIDDLE-BAND.md) and the
+crossed-corner count (FOUR-CORNER.md) are the existing candidates. Both are written or
+scanned only, with no Lean.
