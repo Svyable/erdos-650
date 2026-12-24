@@ -73,13 +73,22 @@ jobs:
           export PATH="$HOME/.elan/toolchains/leanprover--lean4---v4.33.1/bin:$PATH"
           lean --version
           names=$(grep -v '^#' "$GITHUB_WORKSPACE/research/f3-two-machine/build/names-solution.txt")
-          /usr/bin/time -v "$RUNNER_TEMP/lean4export/.lake/build/bin/lean4export" Solution -- $names \
-            > solution.ndjson 2> export.stderr || { cat export.stderr; exit 1; }
-          cat export.stderr
-          ls -l solution.ndjson; wc -l solution.ndjson
-          head -c 600 solution.ndjson; echo
-          sha=$(sha256sum solution.ndjson | cut -d' ' -f1)
-          zstd -q -T0 -10 --rm solution.ndjson -o solution.ndjson.zst
+          # Stream: hash the raw NDJSON and compress it on the fly, so the
+          # uncompressed export never has to fit on the runner's disk.
+          ( while sleep 120; do
+              echo "[progress $(date -u +%H:%M:%S)] zst=$(stat -c %s solution.ndjson.zst 2>/dev/null) rss_kb=$(ps -o rss= -C lean4export | head -1) disk=$(df -h --output=avail / | tail -1)"
+            done ) & mon=$!
+          set +e
+          /usr/bin/time -v -o export.time "$RUNNER_TEMP/lean4export/.lake/build/bin/lean4export" Solution -- $names 2> export.stderr \
+            | tee >(sha256sum | cut -d' ' -f1 > raw.sha256) >(wc -c > raw.bytes) \
+            | zstd -q -T0 -6 -o solution.ndjson.zst
+          rc=("${PIPESTATUS[@]}"); set -e
+          kill $mon || true; sleep 5
+          cat export.time export.stderr
+          echo "pipeline exit codes: ${rc[*]}"
+          [ "${rc[0]}" = 0 ] && [ "${rc[1]}" = 0 ] && [ "${rc[2]}" = 0 ]
+          sha=$(cat raw.sha256); echo "uncompressed bytes: $(cat raw.bytes)"
+          (zstd -dc solution.ndjson.zst | head -c 600) || true; echo
           zsha=$(sha256sum solution.ndjson.zst | cut -d' ' -f1)
           printf '%s  solution.ndjson\n%s  solution.ndjson.zst\n' "$sha" "$zsha" > SHA256SUMS
           cat SHA256SUMS | tee -a "$GITHUB_STEP_SUMMARY"
