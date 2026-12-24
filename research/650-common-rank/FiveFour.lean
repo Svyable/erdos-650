@@ -252,6 +252,9 @@ end F3RankClosure
 #print axioms F3RankClosure.two_ranks_determine
 #print axioms F3RankClosure.rankMarks_pair
 #print axioms F3RankClosure.joinRow_matches
+#print axioms F3RankClosure.rationalMarksList_eq
+#print axioms F3RankClosure.gen1_length
+#print axioms F3RankClosure.third_row_packet
 #print axioms F3RankClosure.all_gen3_bound
 #print axioms F3RankClosure.reconstruct_one
 #print axioms F3RankClosure.rationalUnion_le_of_rep
