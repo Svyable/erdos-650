@@ -65,7 +65,7 @@ theorem rankMarks_pair (p q : Row ℝ) (hne : p.2≠q.2) :
 def ratRow (p : Row ℚ) : Row ℝ := (p.1,p.2)
 
 theorem ratRow_eval (p : Row ℚ) (r : Fin 4) :
-    atRank (ratRow p) r=(atRank p r:ℝ) := by
+    atRank (ratRow p) r=(atRank (K:=ℚ) p r:ℝ) := by
   simp [ratRow,atRank]
 
 def joinRow (p q : Row ℚ) (r s : Fin 4) : Row ℚ :=
@@ -75,7 +75,7 @@ def joinRow (p q : Row ℚ) (r s : Fin 4) : Row ℚ :=
 theorem joinRow_matches (p q : Row ℚ) {r s : Fin 4} (hne : r≠s) :
     atRank (joinRow p q r s) r=atRank p r ∧
     atRank (joinRow p q r s) s=atRank q s := by
-  have h : (s.val:ℚ)≠r.val := by exact_mod_cast (fun he=>hne (Fin.ext he.symm))
+  have h : (s.val:ℚ)≠r.val := by exact_mod_cast (fun he : s.val = r.val => hne (Fin.ext he.symm))
   constructor
   · simp [joinRow,atRank]
   · unfold joinRow
@@ -117,7 +117,7 @@ def rationalUnion (S : List (Row ℚ)) : Finset (Fin 4 × ℚ) :=
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 0 in
 theorem all_gen3_bound (t : Fin 4) : ∀ S∈gen3 t,13≤(rationalUnion S).card := by
-  fin_cases t <;> decide
+  fin_cases t <;> decide +kernel
 
 /-- Exact closure invariant: known rows are precisely the realized list. -/
 def Represents (P : Fin 5 → Row ℝ) (C : Finset (Fin 5)) (S : List (Row ℚ)) : Prop :=
@@ -161,7 +161,10 @@ theorem reconstruct_one (P : Fin 5 → Row ℝ) (hd : Function.Injective (fun i=
     obtain ⟨w,hw,he⟩ := List.mem_map.mp hn
     obtain ⟨i,hi,hiw⟩ := hrep.2 w hw
     apply hj
-    have hji : j=i := hd (by rw [hz,hiw]; simpa [ratRow] using congrArg (fun a : ℚ=>(a:ℝ)) he.symm)
+    have hji : j=i := hd (by
+      change (P j).2 = (P i).2
+      rw [hz,hiw]
+      simpa [ratRow] using congrArg (fun a : ℚ=>(a:ℝ)) he.symm)
     simpa [hji] using hi
   refine ⟨z::S,grow_mem hp hq hrs hn,?_,?_⟩
   · intro i hi
@@ -183,7 +186,9 @@ theorem rationalUnion_le_of_rep (P : Fin 5 → Row ℝ) (C : Finset (Fin 5))
   have hf : Function.Injective f := by
     rintro ⟨r,x⟩ ⟨s,y⟩ h
     have h1 : r=s := congrArg Prod.fst h
-    have h2 : x=y := by exact_mod_cast (congrArg Prod.snd h)
+    have h2 : x=y := by
+      have he : (x:ℝ)=(y:ℝ) := congrArg Prod.snd h
+      exact_mod_cast he
     exact Prod.ext h1 h2
   have hsub : (rationalUnion S).image f⊆family P C := by
     intro a ha
@@ -256,7 +261,9 @@ theorem five_four_tagged (P : Fin 5 → Row ℝ)
       obtain ⟨i,hi,hyi⟩ := Finset.mem_biUnion.mp ha
       refine Finset.mem_image.mpr ⟨(r,atRank (P i) r),?_,?_⟩
       · exact Finset.mem_biUnion.mpr ⟨i,hi,(mem_rankMarks (P i) r _).mpr rfl⟩
-      · apply Prod.ext rfl
+      · change (r,(atRank (P i) r-atRank (P u) r)/D)=(r,y)
+        apply Prod.ext (show r=r by rfl)
+        change (atRank (P i) r-atRank (P u) r)/D=y
         rw [←hQ]
         exact ((mem_rankMarks (Q i) r y).mp hyi).symm
   have hQt : (family Q univ).card≤12 := by
@@ -274,11 +281,11 @@ theorem five_four_tagged (P : Fin 5 → Row ℝ)
       dsimp [D]
       linarith
     apply Prod.ext
-    · change ((P v).1-(P u).1)/D=((-(t.val:ℚ)):ℝ)
+    · simp only [Q,ratRow,Prod.fst]
       rw [hh]
       push_cast
       field_simp [hD]
-    · change ((P v).2-(P u).2)/D=1
+    · simp only [Q,ratRow,Prod.snd,Rat.cast_one]
       exact div_self hD
   let C0 : Finset (Fin 5) := {u,v}
   have hc0 : C0.card=2 := Finset.card_pair huv
@@ -291,7 +298,7 @@ theorem five_four_tagged (P : Fin 5 → Row ℝ)
         subst i
         exact ⟨(-(t.val:ℚ),1),by simp [seed],hQv⟩
     · intro z hz
-      simp only [seed,List.mem_cons,List.mem_singleton] at hz
+      simp only [seed,List.mem_cons,List.not_mem_nil,or_false] at hz
       rcases hz with rfl|rfl
       · exact ⟨u,by simp [C0],hQu⟩
       · exact ⟨v,by simp [C0],hQv⟩
@@ -330,7 +337,7 @@ theorem five_four_window (L R : ℝ) (P : Fin 5 → Row ℝ)
     13≤((family P univ).image Prod.snd).card := by
   classical
   have htag := five_four_tagged P hd
-  have hi : Set.InjOn Prod.snd ↑(family P univ) := by
+  have hi : Set.InjOn (fun a : Fin 4 × ℝ=>a.2) (↑(family P univ) : Set (Fin 4 × ℝ)) := by
     rintro ⟨r,x⟩ hx ⟨s,y⟩ hy he
     obtain ⟨i,_,hxi⟩ := Finset.mem_biUnion.mp hx
     obtain ⟨j,_,hyj⟩ := Finset.mem_biUnion.mp hy
@@ -363,7 +370,7 @@ def witness (i : Fin 5) : Row ℚ :=
 
 theorem witness_card :
     (((univ : Finset (Fin 5)).biUnion (fun i=>rankMarks (witness i))).image Prod.snd).card=13 := by
-  decide
+  decide +kernel
 
 theorem witness_window (i : Fin 5) :
     0<(witness i).2 ∧ (witness i).2≤133 ∧
