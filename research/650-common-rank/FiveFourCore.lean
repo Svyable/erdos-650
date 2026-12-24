@@ -228,7 +228,7 @@ namespace F3RankClosure
 the difference of the other line's slopes to one. It preserves all marks
 rank by rank. -/
 theorem five_four_tagged_of_table
-    (hTable : ∀ t S∈gen3 t,13≤(rationalUnion S).card) (P : Fin 5 → Row ℝ)
+    (hTable : ∀ t, ∀ S∈gen3 t,13≤(rationalUnion S).card) (P : Fin 5 → Row ℝ)
     (hd : Function.Injective (fun i=>(P i).2)) :
     13≤(family P univ).card := by
   classical
@@ -341,7 +341,7 @@ theorem five_four_tagged_of_table
 /-- Actual common open interval, independently phased real progressions.
 All rows have exactly four hits, and the steps are distinct. -/
 theorem five_four_window_of_table
-    (hTable : ∀ t S∈gen3 t,13≤(rationalUnion S).card) (L R : ℝ) (P : Fin 5 → Row ℝ)
+    (hTable : ∀ t, ∀ S∈gen3 t,13≤(rationalUnion S).card) (L R : ℝ) (P : Fin 5 → Row ℝ)
     (hd : Function.Injective (fun i=>(P i).2))
     (hpos : ∀ i,0<(P i).2)
     (hleft : ∀ i,L<(P i).1 ∧ (P i).1-(P i).2≤L)
