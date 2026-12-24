@@ -40,7 +40,7 @@ jobs:
           import re
           s=open('rank-audit.log').read()
           names=['F3CommonRank.'+n for n in ('shared_rank','three_rank_cycle','three_rank_order','six_rank_shape_count')]
-          names += ['F3RankClosure.'+n for n in ('inter_union_budget','pair_union_budget','closed_union_budget','five_four_extend','five_four_seed','two_ranks_determine','rankMarks_pair','joinRow_matches','all_gen3_bound','reconstruct_one','rationalUnion_le_of_rep','five_four_tagged','five_four_window','witness_card','witness_window','witness_steps')]
+          names += ['F3RankClosure.'+n for n in ('inter_union_budget','pair_union_budget','closed_union_budget','five_four_extend','five_four_seed','two_ranks_determine','rankMarks_pair','joinRow_matches','rationalMarksList_eq','gen1_length','third_row_packet','all_gen3_bound','reconstruct_one','rationalUnion_le_of_rep','five_four_tagged','five_four_window','witness_card','witness_window','witness_steps')]
           for name in names:
               m=re.search(re.escape("'"+name+"'")+r" depends on axioms: \[([^\]]*)\]",s)
               if m: axs={x.strip() for x in m.group(1).split(',') if x.strip()}
@@ -52,7 +52,7 @@ jobs:
           cat > /tmp/FalseFiveFour.lean <<'LEAN'
           import FiveFour
           open F3RankClosure Finset
-          example : (((univ : Finset (Fin 5)).biUnion (fun i=>rankMarks (witness i))).image Prod.snd).card=14 := by decide
+          example : (((univ : Finset (Fin 5)).biUnion (fun i=>rankMarks (witness i))).image Prod.snd).card=14 := by decide +kernel
           LEAN
           if lake env lean /tmp/FalseFiveFour.lean > /tmp/fivefour-negative.log 2>&1; then
             echo 'incorrect witness card accepted'; exit 1
