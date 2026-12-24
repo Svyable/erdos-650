@@ -30,11 +30,18 @@ jobs:
           mkdir -p .lake/build/lib/lean
           lake env lean -DwarningAsError=true --root=research/650-common-rank -o .lake/build/lib/lean/CommonRank.olean "$target" | tee rank-audit.log
           lake env leanchecker -v CommonRank
+          for module in RankClosure FiveFourCore FiveFour; do
+            target=research/650-common-rank/$module.lean
+            if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*axiom[[:space:]]' "$target"; then exit 1; fi
+            lake env lean -DwarningAsError=true --root=research/650-common-rank -o .lake/build/lib/lean/$module.olean "$target" | tee -a rank-audit.log
+            lake env leanchecker -v "$module"
+          done
           python3 - <<'PY'
           import re
           s=open('rank-audit.log').read()
-          for n in ('shared_rank','three_rank_cycle','three_rank_order','six_rank_shape_count'):
-              name='F3CommonRank.'+n
+          names=['F3CommonRank.'+n for n in ('shared_rank','three_rank_cycle','three_rank_order','six_rank_shape_count')]
+          names += ['F3RankClosure.'+n for n in ('inter_union_budget','pair_union_budget','closed_union_budget','five_four_extend','five_four_seed','two_ranks_determine','rankMarks_pair','joinRow_matches','rationalMarksList_eq','decodeRow_scale','intJoin_matches','decode_intJoin','intGrow_complete','intGen1_length','int_third_packet','int_gen3_bound','decode_mark_card','all_gen3_bound','reconstruct_one','rationalUnion_le_of_rep','five_four_tagged_of_table','five_four_window_of_table','five_four_tagged','five_four_window','witness_card','witness_window','witness_steps')]
+          for name in names:
               m=re.search(re.escape("'"+name+"'")+r" depends on axioms: \[([^\]]*)\]",s)
               if m: axs={x.strip() for x in m.group(1).split(',') if x.strip()}
               elif "'"+name+"' does not depend on any axioms" in s: axs=set()
@@ -42,3 +49,12 @@ jobs:
               if not axs<={'propext','Classical.choice','Quot.sound'}: raise RuntimeError((name,axs))
           PY
           node research/650-common-rank/check_three_six.js
+          cat > /tmp/FalseFiveFour.lean <<'LEAN'
+          import FiveFour
+          open F3RankClosure Finset
+          example : (((univ : Finset (Fin 5)).biUnion (fun i=>rankMarks (witness i))).image Prod.snd).card=14 := by decide +kernel
+          LEAN
+          if lake env lean /tmp/FalseFiveFour.lean > /tmp/fivefour-negative.log 2>&1; then
+            echo 'incorrect witness card accepted'; exit 1
+          fi
+          grep -E 'decide.*proved|false|failed' /tmp/fivefour-negative.log
