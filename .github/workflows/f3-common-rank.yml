@@ -72,5 +72,6 @@ jobs:
               echo 'incorrect witness accepted'; exit 1
             fi
             cat /tmp/four$k-negative.log
-            grep -E 'decide.*failed' /tmp/four$k-negative.log
+            grep -E 'decide.*(failed|proved)' /tmp/four$k-negative.log
+            grep -F 'is false' /tmp/four$k-negative.log
           done
