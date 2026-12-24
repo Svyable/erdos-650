@@ -46,7 +46,7 @@ a unique owner. -/
 theorem degree_two_of_omit {m k : ℕ} (P : Fin m→Row ℝ)
     (hU : (rankFamily P univ).card≤k)
     (ho : ∀ i,(rankFamily P (univ.erase i)).card≥k) :
-    ∀ x∈rankFamily P univ,2≤markDegree P x := by
+    ∀ x∈rankFamily P univ, 2 ≤ markDegree P x := by
   classical
   intro x hx
   have hei (i : Fin m) : rankFamily P (univ.erase i)=rankFamily P univ :=
@@ -109,7 +109,9 @@ theorem degree_sum_rank {m : ℕ} (P : Fin m→Row ℝ) (r : Fin 4) :
         · rintro ⟨⟨_,hs⟩,hy⟩
           subst s
           exact ⟨rfl,(mem_rankMarks _ _ _).mp hy⟩
-        · rintro ⟨rfl,rfl⟩
+        · rintro ⟨hs,hy⟩
+          subst s
+          subst y
           have hmark := (mem_rankMarks (P i) r (atRank (P i) r)).mpr rfl
           exact ⟨⟨Finset.mem_biUnion.mpr ⟨i,Finset.mem_univ _,hmark⟩,rfl⟩,hmark⟩
       rw [he]
