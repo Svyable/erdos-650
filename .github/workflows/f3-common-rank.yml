@@ -59,13 +59,18 @@ jobs:
           fi
           grep -E 'decide.*proved|false|failed' /tmp/fivefour-negative.log
 
-          cat > /tmp/FalseSixSevenFour.lean <<'LEAN'
+          for k in 6 7; do
+            case "$k" in 6) wrong=15;; 7) wrong=16;; esac
+            cat > /tmp/FalseFour$k.lean <<LEAN
           import SixSevenFour
           open F3RankClosure Finset
-          example : (((univ : Finset (Fin 6)).biUnion (fun i=>rankMarks (witness6 i))).image Prod.snd).card=15 := by decide +kernel
-          example : (((univ : Finset (Fin 7)).biUnion (fun i=>rankMarks (witness7 i))).image Prod.snd).card=16 := by decide +kernel
+          example : (((univ : Finset (Fin $k)).biUnion (fun i=>rankMarks (witness$k i))).image Prod.snd).card=$wrong := by
+            rw [witness${k}_card]
+            decide
           LEAN
-          if lake env lean /tmp/FalseSixSevenFour.lean > /tmp/sixseven-negative.log 2>&1; then
-            echo 'incorrect witness accepted'; exit 1
-          fi
-          test "$(grep -c 'decide.*failed' /tmp/sixseven-negative.log)" -eq 2
+            if lake env lean /tmp/FalseFour$k.lean > /tmp/four$k-negative.log 2>&1; then
+              echo 'incorrect witness accepted'; exit 1
+            fi
+            cat /tmp/four$k-negative.log
+            grep -E 'decide.*failed' /tmp/four$k-negative.log
+          done
