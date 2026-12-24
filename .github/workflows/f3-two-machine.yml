@@ -15,11 +15,17 @@ on:
     branches: ['claude/f3-two-machine-check']
     paths: ['research/f3-two-machine/**', '.github/workflows/f3-two-machine.yml']
   workflow_dispatch:
+    inputs:
+      rebuild:
+        description: 'Re-run the build machine (new export) instead of using check/export-source.env'
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
 jobs:
   build-machine:
+    if: github.event_name == 'workflow_dispatch' && inputs.rebuild
     runs-on: ubuntu-latest
     timeout-minutes: 300
     outputs:
@@ -114,6 +120,7 @@ jobs:
 
   statement:
     needs: build-machine
+    if: ${{ !cancelled() && needs.build-machine.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
@@ -127,7 +134,7 @@ jobs:
           sparse-checkout-cone-mode: false
       - name: Record what this machine received
         run: |
-          git ls-files | tee received-files.txt
+          find . -path ./.git -prune -o -type f -print | sed "s|^\./||" | sort | tee received-files.txt
           if grep -v -E '^research/f3-two-machine/(challenge|check)/' received-files.txt; then echo "unexpected file" >&2; exit 1; fi
           (cd research/f3-two-machine/challenge && sha256sum Challenge.lean lakefile.toml lake-manifest.json lean-toolchain comparator.json names.txt) | tee challenge-sha256.txt
       - name: Install pinned Lean and build check tools (network on)
@@ -140,16 +147,27 @@ jobs:
           export PATH="$RUNNER_TEMP/lean/lean-4.33.1-linux/bin:$PATH"
           bash "$c/build-tools.sh" "$RUNNER_TEMP/tools" lean4export comparator
           cd research/f3-two-machine/challenge && MATHLIB_NO_CACHE_ON_UPDATE=1 lake env true
+      - name: Add swap (the export is 3.2 GB of NDJSON)
+        run: |
+          sudo fallocate -l 40G /swap2 && sudo chmod 600 /swap2 && sudo mkswap /swap2 >/dev/null && sudo swapon /swap2
+          free -g
       - name: Download the export and check its hash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/x"; cd "$RUNNER_TEMP/x"
-          gh run download "${{ github.run_id }}" -R "${{ github.repository }}" --name f3-solution-export --dir .
-          echo "${{ needs.build-machine.outputs.zst_sha256 }}  solution.ndjson.zst" | sha256sum --strict -c -
+          if [ "${{ needs.build-machine.result }}" = success ]; then
+            EXPORT_RUN="${{ github.run_id }}"; SHA256="${{ needs.build-machine.outputs.sha256 }}"; ZST_SHA256="${{ needs.build-machine.outputs.zst_sha256 }}"
+          else
+            . "$GITHUB_WORKSPACE/research/f3-two-machine/check/export-source.env"
+          fi
+          echo "export from run $EXPORT_RUN, expecting sha256 $SHA256" | tee -a "$GITHUB_STEP_SUMMARY"
+          gh run download "$EXPORT_RUN" -R "${{ github.repository }}" --name f3-solution-export --dir .
+          echo "$ZST_SHA256  solution.ndjson.zst" | sha256sum --strict -c -
           zstd -q -d --rm solution.ndjson.zst
-          echo "${{ needs.build-machine.outputs.sha256 }}  solution.ndjson" | sha256sum --strict -c -
+          echo "$SHA256  solution.ndjson" | sha256sum --strict -c -
+          echo "$EXPORT_RUN $SHA256" > "$GITHUB_WORKSPACE/export-used.txt"
       - name: Build Challenge from source, network cut (bubblewrap)
         run: |
           set -euo pipefail
@@ -183,6 +201,7 @@ jobs:
 
   kernel-lean:
     needs: build-machine
+    if: ${{ !cancelled() && needs.build-machine.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
@@ -191,25 +210,40 @@ jobs:
           persist-credentials: false
           sparse-checkout: research/f3-two-machine/check
           sparse-checkout-cone-mode: false
-      - run: git ls-files | tee received-files.txt
+      - name: Record what this machine received (working tree)
+        run: |
+          find . -path ./.git -prune -o -type f -print | sed "s|^\./||" | sort | tee received-files.txt
+          if grep -v -E '^research/f3-two-machine/check/' received-files.txt; then echo "unexpected file" >&2; exit 1; fi
       - name: Install pinned Lean, build comparator
         run: |
           set -euo pipefail
           sudo apt-get install -y zstd bubblewrap >/dev/null
           c="$PWD/research/f3-two-machine/check"
           bash "$c/install-lean.sh" "$RUNNER_TEMP/lean"
+          echo "$RUNNER_TEMP/lean/lean-4.33.1-linux/bin" >> "$GITHUB_PATH"
           export PATH="$RUNNER_TEMP/lean/lean-4.33.1-linux/bin:$PATH"
           bash "$c/build-tools.sh" "$RUNNER_TEMP/tools" comparator
+      - name: Add swap (the export is 3.2 GB of NDJSON)
+        run: |
+          sudo fallocate -l 40G /swap2 && sudo chmod 600 /swap2 && sudo mkswap /swap2 >/dev/null && sudo swapon /swap2
+          free -g
       - name: Download the export and check its hash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/x"; cd "$RUNNER_TEMP/x"
-          gh run download "${{ github.run_id }}" -R "${{ github.repository }}" --name f3-solution-export --dir .
-          echo "${{ needs.build-machine.outputs.zst_sha256 }}  solution.ndjson.zst" | sha256sum --strict -c -
+          if [ "${{ needs.build-machine.result }}" = success ]; then
+            EXPORT_RUN="${{ github.run_id }}"; SHA256="${{ needs.build-machine.outputs.sha256 }}"; ZST_SHA256="${{ needs.build-machine.outputs.zst_sha256 }}"
+          else
+            . "$GITHUB_WORKSPACE/research/f3-two-machine/check/export-source.env"
+          fi
+          echo "export from run $EXPORT_RUN, expecting sha256 $SHA256" | tee -a "$GITHUB_STEP_SUMMARY"
+          gh run download "$EXPORT_RUN" -R "${{ github.repository }}" --name f3-solution-export --dir .
+          echo "$ZST_SHA256  solution.ndjson.zst" | sha256sum --strict -c -
           zstd -q -d --rm solution.ndjson.zst
-          echo "${{ needs.build-machine.outputs.sha256 }}  solution.ndjson" | sha256sum --strict -c -
+          echo "$SHA256  solution.ndjson" | sha256sum --strict -c -
+          echo "$EXPORT_RUN $SHA256" > "$GITHUB_WORKSPACE/export-used.txt"
       - name: Lean v4.33.1 kernel replays every declaration, network cut
         run: |
           set -euo pipefail
@@ -225,11 +259,13 @@ jobs:
           path: |
             received-files.txt
             kernel-lean.log
+            export-used.txt
           retention-days: 90
           if-no-files-found: warn
 
   kernel-nanoda:
     needs: build-machine
+    if: ${{ !cancelled() && needs.build-machine.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
@@ -238,22 +274,36 @@ jobs:
           persist-credentials: false
           sparse-checkout: research/f3-two-machine/check
           sparse-checkout-cone-mode: false
-      - run: git ls-files | tee received-files.txt
+      - name: Record what this machine received (working tree)
+        run: |
+          find . -path ./.git -prune -o -type f -print | sed "s|^\./||" | sort | tee received-files.txt
+          if grep -v -E '^research/f3-two-machine/check/' received-files.txt; then echo "unexpected file" >&2; exit 1; fi
       - name: Build nanoda
         run: |
           set -euo pipefail
           sudo apt-get install -y zstd bubblewrap >/dev/null
           bash research/f3-two-machine/check/build-tools.sh "$RUNNER_TEMP/tools" nanoda
+      - name: Add swap (the export is 3.2 GB of NDJSON)
+        run: |
+          sudo fallocate -l 40G /swap2 && sudo chmod 600 /swap2 && sudo mkswap /swap2 >/dev/null && sudo swapon /swap2
+          free -g
       - name: Download the export and check its hash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/x"; cd "$RUNNER_TEMP/x"
-          gh run download "${{ github.run_id }}" -R "${{ github.repository }}" --name f3-solution-export --dir .
-          echo "${{ needs.build-machine.outputs.zst_sha256 }}  solution.ndjson.zst" | sha256sum --strict -c -
+          if [ "${{ needs.build-machine.result }}" = success ]; then
+            EXPORT_RUN="${{ github.run_id }}"; SHA256="${{ needs.build-machine.outputs.sha256 }}"; ZST_SHA256="${{ needs.build-machine.outputs.zst_sha256 }}"
+          else
+            . "$GITHUB_WORKSPACE/research/f3-two-machine/check/export-source.env"
+          fi
+          echo "export from run $EXPORT_RUN, expecting sha256 $SHA256" | tee -a "$GITHUB_STEP_SUMMARY"
+          gh run download "$EXPORT_RUN" -R "${{ github.repository }}" --name f3-solution-export --dir .
+          echo "$ZST_SHA256  solution.ndjson.zst" | sha256sum --strict -c -
           zstd -q -d --rm solution.ndjson.zst
-          echo "${{ needs.build-machine.outputs.sha256 }}  solution.ndjson" | sha256sum --strict -c -
+          echo "$SHA256  solution.ndjson" | sha256sum --strict -c -
+          echo "$EXPORT_RUN $SHA256" > "$GITHUB_WORKSPACE/export-used.txt"
       - name: nanoda rechecks every declaration, network cut
         run: |
           set -euo pipefail
@@ -268,5 +318,6 @@ jobs:
           path: |
             received-files.txt
             kernel-nanoda.log
+            export-used.txt
           retention-days: 90
           if-no-files-found: warn
