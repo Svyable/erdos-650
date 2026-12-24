@@ -1,0 +1,104 @@
+diff --git a/Main.lean b/Main.lean
+index 37063f8..8845a23 100644
+--- a/Main.lean
++++ b/Main.lean
+@@ -283,6 +283,47 @@ def compareIt : M Unit := do
+ 
+   IO.println "Your solution is okay!"
+ 
++
++/-! ### Two-machine mode (local patch for the Erdős 650 open-3N check)
++
++Reads both exports from files produced elsewhere instead of building and
++exporting `Challenge`/`Solution` itself, following Andrew Sutherland's
++two-machine procedure (the solution's source never reaches this machine).
++The comparison and axiom checks are upstream's own `compareAt` and
++`checkAxioms`; the kernel replay is upstream's `runKernel`. -/
++
++def fileStream (path : String) : IO IO.FS.Stream := do
++  let h ← IO.FS.Handle.mk path .read
++  return IO.FS.Stream.ofHandle h
++
++def compareFromExport (challengePath solutionPath : String) : M Unit := do
++  IO.println s!"Parsing challenge export {challengePath}"
++  let challenge ← Export.parseStream (← fileStream challengePath)
++  IO.println s!"Parsing solution export {solutionPath}"
++  let solution ← Export.parseStream (← fileStream solutionPath)
++  let theoremNames ← getTheoremNames
++  let definitionNames ← getDefinitionNames
++  let targets := theoremNames ++ (← getLegalAxioms)
++  IO.ofExcept <| Comparator.compareAt challenge solution targets definitionNames (← primitiveTargets)
++  IO.println s!"STATEMENT_MATCH {theoremNames}"
++  IO.ofExcept <| Comparator.checkAxioms solution theoremNames definitionNames (← getLegalAxioms)
++  IO.println s!"AXIOMS_OK only {← getLegalAxioms}"
++  if (← IO.getEnv "COMPARATOR_SKIP_KERNEL") == some "1" then
++    IO.println "Kernel replay skipped here (COMPARATOR_SKIP_KERNEL=1); run --kernel-only separately."
++  else
++    if let some err ← runKernel solution then
++      throw <| IO.userError err
++    IO.println "LEAN_KERNEL_ACCEPTS"
++  IO.println "Your solution is okay!"
++
++def kernelFromExport (solutionPath : String) : M Unit := do
++  IO.println s!"Parsing solution export {solutionPath}"
++  let solution ← Export.parseStream (← fileStream solutionPath)
++  IO.println s!"Parsed {solution.constMap.size} constants"
++  if let some err ← runKernel solution then
++    throw <| IO.userError err
++  IO.println "LEAN_KERNEL_ACCEPTS"
++
+ structure Config where
+   challenge_module : String
+   solution_module : String
+@@ -321,4 +362,8 @@ def main (args : List String) : IO Unit := do
+     | throw <| .userError "Expected config file path as first argument."
+   let content ← IO.FS.readFile configPath
+   let config ← IO.ofExcept <| Lean.FromJson.fromJson? <| ← IO.ofExcept <| Lean.Json.parse content
+-  Comparator.M.run Comparator.compareIt config
++  match args with
++  | [_, "--from-export", ch, sol] => Comparator.M.run (Comparator.compareFromExport ch sol) config
++  | [_, "--kernel-only", sol] => Comparator.M.run (Comparator.kernelFromExport sol) config
++  | [_] => Comparator.M.run Comparator.compareIt config
++  | _ => throw <| .userError "usage: comparator CONFIG [--from-export CHALLENGE.ndjson SOLUTION.ndjson | --kernel-only SOLUTION.ndjson]"
+diff --git a/lake-manifest.json b/lake-manifest.json
+deleted file mode 100644
+index 09e7ecd..0000000
+--- a/lake-manifest.json
++++ /dev/null
+@@ -1,16 +0,0 @@
+-{"version": "1.2.0",
+- "packagesDir": ".lake/packages",
+- "packages":
+- [{"url": "https://github.com/leanprover/lean4export",
+-   "type": "git",
+-   "subDir": null,
+-   "scope": "leanprover",
+-   "rev": "15f6055e299ad5b89345e533cc2192f4cc00f659",
+-   "name": "lean4export",
+-   "manifestFile": "lake-manifest.json",
+-   "inputRev": "master",
+-   "inherited": false,
+-   "configFile": "lakefile.toml"}],
+- "name": "Comparator",
+- "lakeDir": ".lake",
+- "fixedToolchain": false}
+diff --git a/lakefile.toml b/lakefile.toml
+index 8b55152..5604ce5 100644
+--- a/lakefile.toml
++++ b/lakefile.toml
+@@ -10,6 +10,6 @@ name = "comparator"
+ root = "Main"
+ 
+ [[require]]
+-scope = "leanprover"
+ name = "lean4export"
+-rev = "master"
++git = "https://github.com/leanprover/lean4export"
++rev = "15f6055e299ad5b89345e533cc2192f4cc00f659"
+diff --git a/lean-toolchain b/lean-toolchain
+index 025e595..a8afa7d 100644
+--- a/lean-toolchain
++++ b/lean-toolchain
+@@ -1 +1 @@
+-leanprover/lean4:v4.33.0
++leanprover/lean4:v4.33.1

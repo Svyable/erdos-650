@@ -1,0 +1,261 @@
+name: Two-machine check of open 3N first failure at 17
+# Procedure after Andrew Sutherland (https://math.mit.edu/~drew/abc-lean/procedure/index.html).
+# build-machine (untrusted): restore the preserved Dec 20 artifacts, compile
+#   research/f3-two-machine/build/Solution.lean, export its declaration
+#   dependency closure with lean4export (NDJSON), hash it. Only the
+#   compressed export and its SHA-256 leave this job.
+# check jobs (separate fresh VMs): sparse-checkout ONLY
+#   research/f3-two-machine/{challenge,check}; never receive solution source.
+#   statement: build Challenge from source (LAKE_NO_CACHE), export it, then
+#     comparator (from-export patch) statement match + axiom audit.
+#   kernel-lean: Lean v4.33.1 kernel replays every declaration of the export.
+#   kernel-nanoda: nanoda rechecks every declaration of the export.
+on:
+  push:
+    branches: ['claude/f3-two-machine-check']
+    paths: ['research/f3-two-machine/**', '.github/workflows/f3-two-machine.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build-machine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    outputs:
+      sha256: ${{ steps.export.outputs.sha256 }}
+      zst_sha256: ${{ steps.export.outputs.zst_sha256 }}
+    steps:
+      - name: Free disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h /
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: leanprover-community/mathlib4, ref: '0df444a360eaa60ab8c11dca51a86af692955474', path: mathlib-pinned, persist-credentials: false}
+      - run: bash research/f3-kernel-trees/ci-lean.sh
+      - name: Restore preserved compiled inputs (SHA-256 pinned)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I research/f3-fresh/restore.py "$RUNNER_TEMP/proof"
+      - name: Recompile the assembly and the Solution wrapper
+        run: |
+          set -euo pipefail
+          w="$RUNNER_TEMP/proof"
+          cp research/f3-kernel-trees/{FirstFailure,FirstFailureSkeleton}.lean research/f3-two-machine/build/Solution.lean "$w/"
+          math="$PWD/mathlib-pinned"
+          export LEAN_PATH="$w:$math/.lake/build/lib/lean"
+          for d in "$math"/.lake/packages/*/.lake/build/lib/lean; do
+            if [ -d "$d" ]; then export LEAN_PATH="$LEAN_PATH:$d"; fi
+          done
+          echo "LEAN_PATH=$LEAN_PATH" >> "$GITHUB_ENV"
+          cd "$w"
+          for m in RankedRank15 FirstFailureSkeleton FirstFailure Solution; do
+            elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true -o "$m.olean" "$m.lean" | tee "$m.log"
+          done
+          grep -F "'Erdos650.erdos_650.variants.open_three_first_failure' depends on axioms: [propext, Classical.choice, Quot.sound]" Solution.log
+          df -h /
+      - name: Build lean4export v4.33.0 on Lean 4.33.1
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.elan/bin:$PATH"
+          git init -q "$RUNNER_TEMP/lean4export"; cd "$RUNNER_TEMP/lean4export"
+          git fetch -q --depth 1 https://github.com/leanprover/lean4export 15f6055e299ad5b89345e533cc2192f4cc00f659
+          git checkout -q FETCH_HEAD
+          echo leanprover/lean4:v4.33.1 > lean-toolchain
+          lake build
+      - name: Export the dependency closure (NDJSON) and hash it
+        id: export
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out"; cd "$RUNNER_TEMP/out"
+          names=$(grep -v '^#' "$GITHUB_WORKSPACE/research/f3-two-machine/build/names-solution.txt")
+          /usr/bin/time -v "$RUNNER_TEMP/lean4export/.lake/build/bin/lean4export" Solution -- $names \
+            > solution.ndjson 2> export.stderr || { cat export.stderr; exit 1; }
+          cat export.stderr
+          ls -l solution.ndjson; wc -l solution.ndjson
+          head -c 600 solution.ndjson; echo
+          sha=$(sha256sum solution.ndjson | cut -d' ' -f1)
+          zstd -q -T0 -10 --rm solution.ndjson -o solution.ndjson.zst
+          zsha=$(sha256sum solution.ndjson.zst | cut -d' ' -f1)
+          printf '%s  solution.ndjson\n%s  solution.ndjson.zst\n' "$sha" "$zsha" > SHA256SUMS
+          cat SHA256SUMS | tee -a "$GITHUB_STEP_SUMMARY"
+          ls -l
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"; echo "zst_sha256=$zsha" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: f3-solution-export
+          path: |
+            ${{ runner.temp }}/out/solution.ndjson.zst
+            ${{ runner.temp }}/out/SHA256SUMS
+          compression-level: 0
+          retention-days: 90
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-machine-logs
+          path: |
+            ${{ runner.temp }}/proof/*.log
+            ${{ runner.temp }}/out/export.stderr
+          retention-days: 90
+          if-no-files-found: warn
+
+  statement:
+    needs: build-machine
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Sparse checkout of challenge and check files only
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            research/f3-two-machine/challenge
+            research/f3-two-machine/check
+          sparse-checkout-cone-mode: false
+      - name: Record what this machine received
+        run: |
+          git ls-files | tee received-files.txt
+          if grep -v -E '^research/f3-two-machine/(challenge|check)/' received-files.txt; then echo "unexpected file" >&2; exit 1; fi
+          (cd research/f3-two-machine/challenge && sha256sum Challenge.lean lakefile.toml lake-manifest.json lean-toolchain comparator.json names.txt) | tee challenge-sha256.txt
+      - name: Install pinned Lean and build check tools (network on)
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y zstd bubblewrap >/dev/null
+          c="$PWD/research/f3-two-machine/check"
+          bash "$c/install-lean.sh" "$RUNNER_TEMP/lean"
+          echo "$RUNNER_TEMP/lean/lean-4.33.1-linux/bin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/lean/lean-4.33.1-linux/bin:$PATH"
+          bash "$c/build-tools.sh" "$RUNNER_TEMP/tools" lean4export comparator
+          cd research/f3-two-machine/challenge && MATHLIB_NO_CACHE_ON_UPDATE=1 lake env true
+      - name: Download the export and check its hash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/x"; cd "$RUNNER_TEMP/x"
+          gh run download "${{ github.run_id }}" -R "${{ github.repository }}" --name f3-solution-export --dir .
+          echo "${{ needs.build-machine.outputs.zst_sha256 }}  solution.ndjson.zst" | sha256sum --strict -c -
+          zstd -q -d --rm solution.ndjson.zst
+          echo "${{ needs.build-machine.outputs.sha256 }}  solution.ndjson" | sha256sum --strict -c -
+      - name: Build Challenge from source, network cut (bubblewrap)
+        run: |
+          set -euo pipefail
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          cd research/f3-two-machine/challenge
+          bwrap --unshare-net --dev-bind / / --setenv LAKE_NO_CACHE 1 --setenv LEAN_ABORT_ON_PANIC 1 \
+            bash -c 'ulimit -s unlimited; lake build --no-cache Challenge' 2>&1 | tail -n 40
+      - name: Export Challenge and compare (statement match + axiom audit), network cut
+        run: |
+          set -euo pipefail
+          cd research/f3-two-machine/challenge
+          bwrap --unshare-net --dev-bind / / --setenv LEAN_ABORT_ON_PANIC 1 bash -c \
+            "lake env $RUNNER_TEMP/tools/lean4export/.lake/build/bin/lean4export Challenge -- \$(cat names.txt) > $RUNNER_TEMP/x/challenge.ndjson 2> $RUNNER_TEMP/x/challenge.stderr"
+          test ! -s "$RUNNER_TEMP/x/challenge.stderr" || { cat "$RUNNER_TEMP/x/challenge.stderr"; exit 1; }
+          sha256sum "$RUNNER_TEMP/x/challenge.ndjson" | tee -a "$GITHUB_STEP_SUMMARY"
+          bwrap --unshare-net --dev-bind / / --setenv COMPARATOR_SKIP_KERNEL 1 \
+            "$RUNNER_TEMP/tools/comparator/.lake/build/bin/comparator" comparator.json --from-export \
+            "$RUNNER_TEMP/x/challenge.ndjson" "$RUNNER_TEMP/x/solution.ndjson" | tee "$RUNNER_TEMP/x/comparator.log"
+          grep -Fx "Your solution is okay!" "$RUNNER_TEMP/x/comparator.log"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: statement-check-record
+          path: |
+            received-files.txt
+            challenge-sha256.txt
+            ${{ runner.temp }}/x/challenge.ndjson
+            ${{ runner.temp }}/x/comparator.log
+          retention-days: 90
+          if-no-files-found: warn
+
+  kernel-lean:
+    needs: build-machine
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: research/f3-two-machine/check
+          sparse-checkout-cone-mode: false
+      - run: git ls-files | tee received-files.txt
+      - name: Install pinned Lean, build comparator
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y zstd bubblewrap >/dev/null
+          c="$PWD/research/f3-two-machine/check"
+          bash "$c/install-lean.sh" "$RUNNER_TEMP/lean"
+          export PATH="$RUNNER_TEMP/lean/lean-4.33.1-linux/bin:$PATH"
+          bash "$c/build-tools.sh" "$RUNNER_TEMP/tools" comparator
+      - name: Download the export and check its hash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/x"; cd "$RUNNER_TEMP/x"
+          gh run download "${{ github.run_id }}" -R "${{ github.repository }}" --name f3-solution-export --dir .
+          echo "${{ needs.build-machine.outputs.zst_sha256 }}  solution.ndjson.zst" | sha256sum --strict -c -
+          zstd -q -d --rm solution.ndjson.zst
+          echo "${{ needs.build-machine.outputs.sha256 }}  solution.ndjson" | sha256sum --strict -c -
+      - name: Lean v4.33.1 kernel replays every declaration, network cut
+        run: |
+          set -euo pipefail
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          cfg="$PWD/research/f3-two-machine/challenge-config.json"
+          printf '{"challenge_module":"Challenge","solution_module":"Solution","theorem_names":[],"permitted_axioms":["propext","Quot.sound","Classical.choice"],"enable_nanoda":false}' > "$cfg"
+          bwrap --unshare-net --dev-bind / / bash -c "ulimit -s unlimited; /usr/bin/time -v $RUNNER_TEMP/tools/comparator/.lake/build/bin/comparator $cfg --kernel-only $RUNNER_TEMP/x/solution.ndjson" 2>&1 | tee kernel-lean.log
+          grep -Fx LEAN_KERNEL_ACCEPTS kernel-lean.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-lean-record
+          path: |
+            received-files.txt
+            kernel-lean.log
+          retention-days: 90
+          if-no-files-found: warn
+
+  kernel-nanoda:
+    needs: build-machine
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: research/f3-two-machine/check
+          sparse-checkout-cone-mode: false
+      - run: git ls-files | tee received-files.txt
+      - name: Build nanoda
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y zstd bubblewrap >/dev/null
+          bash research/f3-two-machine/check/build-tools.sh "$RUNNER_TEMP/tools" nanoda
+      - name: Download the export and check its hash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/x"; cd "$RUNNER_TEMP/x"
+          gh run download "${{ github.run_id }}" -R "${{ github.repository }}" --name f3-solution-export --dir .
+          echo "${{ needs.build-machine.outputs.zst_sha256 }}  solution.ndjson.zst" | sha256sum --strict -c -
+          zstd -q -d --rm solution.ndjson.zst
+          echo "${{ needs.build-machine.outputs.sha256 }}  solution.ndjson" | sha256sum --strict -c -
+      - name: nanoda rechecks every declaration, network cut
+        run: |
+          set -euo pipefail
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          cp research/f3-two-machine/check/nanoda-config.json "$RUNNER_TEMP/x/"
+          cd "$RUNNER_TEMP/x"
+          bwrap --unshare-net --dev-bind / / bash -c "ulimit -s unlimited; /usr/bin/time -v $RUNNER_TEMP/tools/nanoda_lib/target/release/nanoda_bin nanoda-config.json" 2>&1 | tee "$GITHUB_WORKSPACE/kernel-nanoda.log"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-nanoda-record
+          path: |
+            received-files.txt
+            kernel-nanoda.log
+          retention-days: 90
+          if-no-files-found: warn
