@@ -292,11 +292,11 @@ theorem five_four_tagged_of_table
       dsimp [D]
       linarith
     apply Prod.ext
-    · simp only [Q,ratRow,Prod.fst]
+    · simp only [Q,ratRow]
       rw [hh]
       push_cast
       field_simp [hD]
-    · simp only [Q,ratRow,Prod.snd,Rat.cast_one]
+    · simp only [Q,ratRow,Rat.cast_one]
       exact div_self hD
   let C0 : Finset (Fin 5) := {u,v}
   have hc0 : C0.card=2 := Finset.card_pair huv
@@ -351,6 +351,9 @@ theorem five_four_window_of_table
   have htag := five_four_tagged_of_table hTable P hd
   have hi : Set.InjOn (fun a : Fin 4 × ℝ=>a.2) (↑(family P univ) : Set (Fin 4 × ℝ)) := by
     rintro ⟨r,x⟩ hx ⟨s,y⟩ hy he
+    change (r,x) ∈ family P univ at hx
+    change (s,y) ∈ family P univ at hy
+    unfold family at hx hy
     obtain ⟨i,_,hxi⟩ := Finset.mem_biUnion.mp hx
     obtain ⟨j,_,hyj⟩ := Finset.mem_biUnion.mp hy
     have hm : atRank (P i) r=atRank (P j) s :=
