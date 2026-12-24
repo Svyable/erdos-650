@@ -1,0 +1,81 @@
+name: Probe export rate for the two-machine check
+# Procedure after Andrew Sutherland (https://math.mit.edu/~drew/abc-lean/procedure/index.html).
+# build-machine (untrusted): restore the preserved Dec 20 artifacts, compile
+#   research/f3-two-machine/build/Solution.lean, export its declaration
+#   dependency closure with lean4export (NDJSON), hash it. Only the
+#   compressed export and its SHA-256 leave this job.
+# check jobs (separate fresh VMs): sparse-checkout ONLY
+#   research/f3-two-machine/{challenge,check}; never receive solution source.
+#   statement: build Challenge from source (LAKE_NO_CACHE), export it, then
+#     comparator (from-export patch) statement match + axiom audit.
+#   kernel-lean: Lean v4.33.1 kernel replays every declaration of the export.
+#   kernel-nanoda: nanoda rechecks every declaration of the export.
+on:
+  push:
+    branches: ['claude/f3-two-machine-check']
+    paths: ['.github/workflows/f3-two-machine-probe.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Free disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h /
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: leanprover-community/mathlib4, ref: '0df444a360eaa60ab8c11dca51a86af692955474', path: mathlib-pinned, persist-credentials: false}
+      - run: bash research/f3-kernel-trees/ci-lean.sh
+      - name: Restore preserved compiled inputs (SHA-256 pinned)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I research/f3-fresh/restore.py "$RUNNER_TEMP/proof"
+      - name: Recompile the assembly and the Solution wrapper
+        run: |
+          set -euo pipefail
+          w="$RUNNER_TEMP/proof"
+          cp research/f3-kernel-trees/{FirstFailure,FirstFailureSkeleton}.lean research/f3-two-machine/build/Solution.lean "$w/"
+          math="$PWD/mathlib-pinned"
+          export LEAN_PATH="$w:$math/.lake/build/lib/lean"
+          for d in "$math"/.lake/packages/*/.lake/build/lib/lean; do
+            if [ -d "$d" ]; then export LEAN_PATH="$LEAN_PATH:$d"; fi
+          done
+          echo "LEAN_PATH=$LEAN_PATH" >> "$GITHUB_ENV"
+          cd "$w"
+          for m in RankedRank15 FirstFailureSkeleton FirstFailure Solution; do
+            elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true -o "$m.olean" "$m.lean" | tee "$m.log"
+          done
+          grep -F "'Erdos650.erdos_650.variants.open_three_first_failure' depends on axioms: [propext, Classical.choice, Quot.sound]" Solution.log
+          df -h /
+      - name: Build lean4export v4.33.0 on Lean 4.33.1
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.elan/bin:$PATH"
+          git init -q "$RUNNER_TEMP/lean4export"; cd "$RUNNER_TEMP/lean4export"
+          git fetch -q --depth 1 https://github.com/leanprover/lean4export 15f6055e299ad5b89345e533cc2192f4cc00f659
+          git checkout -q FETCH_HEAD
+          echo leanprover/lean4:v4.33.1 > lean-toolchain
+          lake build
+      - name: Probe - run lean4export for 20 minutes and record its rate
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"; cd "$RUNNER_TEMP/out"
+          export PATH="$HOME/.elan/toolchains/leanprover--lean4---v4.33.1/bin:$PATH"
+          names=$(grep -v '^#' "$GITHUB_WORKSPACE/research/f3-two-machine/build/names-solution.txt")
+          ( while sleep 60; do
+              echo "[progress $(date -u +%H:%M:%S)] zst=$(stat -c %s probe.zst 2>/dev/null) raw=$(cat raw.bytes 2>/dev/null) rss_kb=$(ps -o rss= -C lean4export | head -1) cpu=$(ps -o time= -C lean4export | head -1) mem=$(free -m | awk '/Mem/{print $3"/"$2}')"
+            done ) & mon=$!
+          timeout 1200 "$RUNNER_TEMP/lean4export/.lake/build/bin/lean4export" Solution -- $names 2> export.stderr \
+            | tee >(wc -c > raw.bytes) | zstd -q -T0 -3 -o probe.zst
+          echo "exit codes: ${PIPESTATUS[*]}"
+          kill $mon || true; sleep 3
+          cat export.stderr | head -20
+          ls -l; echo "raw bytes: $(cat raw.bytes)"
+          zstd -dc probe.zst | awk 'NR%1==0{ if ($0 ~ /"thm"/) t++; else if ($0 ~ /"defn"/) d++; else if ($0 ~ /"ind"/) i++; else if ($0 ~ /"ie"|"in"|"il"/) o++; else e++ } END {print "thm",t,"defn",d,"ind",i,"names/levels",o,"exprs/other",e}'
+          zstd -dc probe.zst | grep -o '"name":[0-9]*' | tail -1 || true
+          zstd -dc probe.zst | grep '"thm"\|"defn"' | tail -3 | cut -c1-300 || true
