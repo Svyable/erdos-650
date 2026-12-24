@@ -29,7 +29,7 @@ theorem intJoin_matches (p q : Row ℤ) {r s : Fin 4} (hrs : r≠s) :
     atRank (intJoin p q r s) r=6*atRank p r ∧
     atRank (intJoin p q r s) s=6*atRank q s := by
   have hdiv : ((s.val:ℤ)-r.val) ∣ (6:ℤ) := by
-    fin_cases r <;> fin_cases s <;> simp_all <;> decide
+    fin_cases r <;> fin_cases s <;> simp_all
   let d := 6*(atRank q s-atRank p r)/((s.val:ℤ)-r.val)
   have hh : d*((s.val:ℤ)-r.val)=6*(atRank q s-atRank p r) :=
     Int.ediv_mul_cancel (dvd_mul_of_dvd_left hdiv _)
@@ -101,7 +101,11 @@ theorem intGrow_lift_direct (k : ℤ) (hk : k≠0) (S : List (Row ℤ))
   · unfold intGrow
     exact List.mem_flatMap.mpr ⟨p,hp,List.mem_flatMap.mpr ⟨q,hq,
       List.mem_flatMap.mpr ⟨r,mem_ranks r,List.mem_flatMap.mpr
-        ⟨s,mem_ranks s,by simp [hrs,z,hnot]⟩⟩⟩⟩
+        ⟨s,mem_ranks s,by
+          rw [if_pos hrs]
+          change z::S.map scaleRow ∈ (if z.2 ∈ (S.map scaleRow).map Prod.snd then [] else [z::S.map scaleRow])
+          rw [if_neg hnot]
+          exact List.mem_cons_self⟩⟩⟩⟩
   · simp only [List.map_cons,List.map_map,hdec]
     congr 1
     exact List.map_congr_left (fun a _=>decodeRow_scale k hk a)
@@ -121,15 +125,15 @@ theorem intGrow_complete (k : ℤ) (hk : k≠0) (S : List (Row ℤ))
   simp only [if_neg he] at hT
   by_cases hn : (joinRow (decodeRow k pi) (decodeRow k qi) r s).2 ∈
       (S.map (decodeRow k)).map Prod.snd
-  · simp [hn] at hT
+  · simp only [if_pos hn,List.not_mem_nil] at hT
   have hT' : T=joinRow (decodeRow k pi) (decodeRow k qi) r s::S.map (decodeRow k) := by
-    simpa [hn] using hT
+    simpa only [if_neg hn,List.mem_singleton] using hT
   rw [hT']
   rcases lt_or_gt_of_ne he with hrs|hrs
   · exact intGrow_lift_direct k hk S pi qi hpi hqi r s hrs hn
   · rw [joinRow_swap _ _ he]
     apply intGrow_lift_direct k hk S qi pi hqi hpi s r hrs
-    rw [joinRow_swap _ _ he.symm]
+    rw [joinRow_swap _ _ (Ne.symm he)]
     exact hn
 
 def intSeed (t : Fin 4) : List (Row ℤ) := [(0,0),(-(t.val:ℤ),1)]
@@ -161,7 +165,7 @@ theorem int_gen3_bound (t : Fin 4) (S : List (Row ℤ)) (hS : S∈intGen3 t) :
   let j : Fin 6 := ⟨i.val,by simpa only [intGen1_length] using i.isLt⟩
   have he : (intGen1 t).getD j.val []=S1 := by
     change (intGen1 t).getD i.val []=S1
-    rw [List.getD_eq_get i]
+    rw [List.getD_eq_get (intGen1 t) [] i]
     exact hi
   have hb := int_third_packet t j
   rw [he] at hb
@@ -187,7 +191,10 @@ theorem decode_mark_card (k : ℤ) (hk : k≠0) (S : List (Row ℤ)) :
     apply List.map_congr_left
     intro r _
     simp only [Function.comp_apply,f,decodeRow_eval]
-  rw [←rationalMarksList_eq,hlist,List.toFinset_map,Finset.card_image_of_injective _ hf,List.card_toFinset]
+  have himg : ((intMarksList S).map f).toFinset=(intMarksList S).toFinset.image f := by
+    ext x
+    simp only [List.mem_toFinset,List.mem_map,Finset.mem_image]
+  rw [←rationalMarksList_eq,hlist,himg,Finset.card_image_of_injective _ hf,List.card_toFinset]
 
 theorem all_gen3_bound (t : Fin 4) : ∀ S∈gen3 t,13≤(rationalUnion S).card := by
   intro S hS
