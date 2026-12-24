@@ -83,7 +83,7 @@ theorem five_four_extend {β : Type*} [DecidableEq β]
   have hh := closed_union_budget M 4 hc hp C hn
   rw [Fintype.card_fin] at hh
   have hcases : C.card=2 ∨ C.card=3 ∨ C.card=4 := by omega
-  rcases hcases with he|he|he <;> rw [he] at hh <;> norm_num at hh <;> omega
+  rcases hcases with he|he|he <;> rw [he] at hh <;> norm_num [Nat.choose] at hh <;> omega
 
 /-- An intersecting pair exists when twenty incidences use at most twelve marks. -/
 theorem five_four_seed {β : Type*} [DecidableEq β]
