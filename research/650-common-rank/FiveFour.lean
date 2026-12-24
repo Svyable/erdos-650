@@ -112,12 +112,56 @@ def gen3 (t : Fin 4) := (gen2 t).flatMap grow
 def rationalUnion (S : List (Row ℚ)) : Finset (Fin 4 × ℚ) :=
   S.toFinset.biUnion rankMarks
 
--- Four small, finite ordered-rank certificates. The computation is by
--- kernel reduction of the exact rational arithmetic and mark counts.
+/-- A list evaluator avoids repeated quotient-level finite-set cardinality
+checks during certificate replay. -/
+def rationalMarksList (S : List (Row ℚ)) : List (Fin 4 × ℚ) :=
+  S.flatMap (fun p=>ranks.map (fun r=>(r,atRank p r)))
+
+theorem rationalMarksList_eq (S : List (Row ℚ)) :
+    (rationalMarksList S).toFinset = rationalUnion S := by
+  classical
+  ext a
+  simp only [List.mem_toFinset,rationalMarksList,List.mem_flatMap,List.mem_map,
+    rationalUnion,Finset.mem_biUnion,rankMarks,Finset.mem_image,Finset.mem_univ,true_and]
+  constructor
+  · rintro ⟨p,hp,r,_,he⟩
+    exact ⟨p,by simpa using hp,r,he⟩
+  · rintro ⟨p,hp,r,he⟩
+    exact ⟨p,by simpa using hp,r,mem_ranks r,he⟩
+
+def checkRowList (S : List (Row ℚ)) : Bool :=
+  decide (13≤(rationalMarksList S).dedup.length)
+
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 0 in
-theorem all_gen3_bound (t : Fin 4) : ∀ S∈gen3 t,13≤(rationalUnion S).card := by
+theorem gen1_length (t : Fin 4) : (gen1 t).length=12 := by
   fin_cases t <;> decide +kernel
+
+-- Shard by the third row (four seed ranks, twelve ordered third rows).
+-- Boolean list checking avoids proof terms for every individual path.
+set_option maxRecDepth 100000 in
+set_option maxHeartbeats 0 in
+theorem third_row_packet (t : Fin 4) (j : Fin 12) :
+    ((grow ((gen1 t).getD j.val [])).flatMap grow).all checkRowList = true := by
+  fin_cases t <;> fin_cases j <;> decide +kernel
+
+theorem all_gen3_bound (t : Fin 4) : ∀ S∈gen3 t,13≤(rationalUnion S).card := by
+  intro S hS
+  obtain ⟨S2,h2,hS2⟩ := List.mem_flatMap.mp hS
+  obtain ⟨S1,h1,hS1⟩ := List.mem_flatMap.mp h2
+  obtain ⟨i,hi⟩ := List.mem_iff_get.mp h1
+  let j : Fin 12 := ⟨i.val,by simpa only [gen1_length] using i.isLt⟩
+  have he : (gen1 t).getD j.val []=S1 := by
+    change (gen1 t).getD i.val []=S1
+    rw [List.getD_eq_get i]
+    exact hi
+  have hb := third_row_packet t j
+  rw [he] at hb
+  have hmem : S∈(grow S1).flatMap grow := List.mem_flatMap.mpr ⟨S2,hS1,hS2⟩
+  have hc : 13≤(rationalMarksList S).dedup.length :=
+    of_decide_eq_true (List.all_eq_true.mp hb S hmem)
+  rw [←rationalMarksList_eq,List.card_toFinset]
+  exact hc
 
 /-- Exact closure invariant: known rows are precisely the realized list. -/
 def Represents (P : Fin 5 → Row ℝ) (C : Finset (Fin 5)) (S : List (Row ℚ)) : Prop :=
