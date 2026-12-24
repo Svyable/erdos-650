@@ -153,7 +153,7 @@ theorem seven_four_tagged (P : Fin 7→Row ℝ)
   have hg := degree_two_of_omit P hU ho
   have hEq (x : Fin 4×ℝ) (hx : x∈rankFamily P univ) : markDegree P x=2 := by
     by_contra hn
-    have hgt : 2<markDegree P x := by have := hg x hx; omega
+    have hgt : 2 < markDegree P x := by have := hg x hx; omega
     have hsum : (∑ _x∈rankFamily P univ,2)<∑ y∈rankFamily P univ,markDegree P y :=
       Finset.sum_lt_sum hg ⟨x,hx,hgt⟩
     rw [rankFamily_degree_sum] at hsum
