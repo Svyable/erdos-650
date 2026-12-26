@@ -17,7 +17,7 @@ theorem drop_spare {m r : ℕ} (h : Good (m+1) (r+1)) : Good m r := by
       obtain ⟨hl,hu⟩ := mem_Icc.mp (hA hi)
       omega
     have hle := SixteenApex.good_le h
-    rw [ha,card_empty] at size
+    have emptyCard : A.card = 0 := by rw [ha,card_empty]
     have hr : r = 0 := by omega
     rw [hr]
     exact SixteenApex.good_zero m N A hA size x hx
