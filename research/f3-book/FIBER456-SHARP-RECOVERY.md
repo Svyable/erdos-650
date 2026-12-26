@@ -1,0 +1,5 @@
+# Exact failed-root recovery
+
+The native proof sources have never changed from initial exact source 0920186f51aa94b826d3443315fbab7114d8e5f2 (Actions run52009297156) except checkpoint decomposition and root assembly. Original base artifact17935587434; root shards0,1,2,5 independently verified 66/95 roots. Both remaining runner jobs were externally interrupted on initial and failed-only retry; no mathematical diagnostics. Shard4 recovery exact a0ce7207e837b4d8f198b27b608abede862acf6a, run52013584607, five small checkpoints. Shard3 recovered here, five more small checkpoints, root16 split into four second-group intervals. The current final workflow reuses only exact source blobs and checks every artifact SHA256/head manifest from the original and recovery runs. Manual full source workflow regenerates the entire proof from scratch, with no prior artifacts.
+
+Scope: abstract separated (4,5,6) sum/difference pools; attaining 13-cell witness is not a common-origin CRT-window construction. This is not the complete #650 first-failure theorem.

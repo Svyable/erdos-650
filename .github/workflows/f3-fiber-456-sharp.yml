@@ -1,0 +1,187 @@
+name: Sharp 456 finite certificate
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  base:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Prepare pinned imports
+        working-directory: mathlib-pinned
+        run: |
+          set -euo pipefail
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          lake exe cache get Mathlib.Algebra.BigOperators.Group.Finset.Sigma Mathlib.Data.Real.Basic Mathlib.Data.Finset.Powerset Mathlib.Data.Finset.Max Mathlib.Tactic.Linarith Mathlib.Data.Finset.Sort Mathlib.Data.Fin.VecNotation Mathlib.Tactic.FinCases Mathlib.Tactic.IntervalCases Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Tactic Mathlib.Data.List.OfFn Mathlib.Data.List.Nodup Mathlib.Data.List.Flatten
+      - name: Fresh source build and independent kernel replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          src="$PWD/research/f3-book"
+          cd mathlib-pinned
+          mkdir -p F3Book .lake/build/lib/lean/F3Book
+          for f in WindowAnchor MiddleBand FiberGraph Fiber456 Fiber456SharpCore Fiber456SharpSearch Fiber456SharpGrid Fiber456SharpActual Fiber456SharpSecond; do
+            if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$src/$f.lean"; then exit 1; fi
+            cp "$src/$f.lean" "F3Book/$f.lean"
+            lake env lean -DwarningAsError=true -o ".lake/build/lib/lean/F3Book/$f.olean" "F3Book/$f.lean" | tee "$f.log"
+            lake env leanchecker -v "F3Book.$f"
+          done
+          python3 - <<'PY'
+          import pathlib,re
+          expected = {
+            'Fiber456SharpCore': {'F3Book.Sharp456.ev_reduce_inj','F3Book.Sharp456.Valid.good','F3Book.Sharp456.sharp_witness'},
+            'Fiber456SharpSearch': {'F3Book.Sharp456.catalogue_covers','F3Book.Sharp456.size_order_fin','F3Book.Sharp456.search_complete','F3Book.Sharp456.search_of_roots'},
+            'Fiber456SharpGrid': {'F3Book.Sharp456.grid_456_upper'},
+            'Fiber456SharpActual': {'F3Book.Sharp456.fiber_456_at_most13_of_closed'},
+            'Fiber456SharpSecond': {'F3Book.Sharp456.root_of_seconds'},
+          }
+          for mod, names in expected.items():
+            rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",pathlib.Path(mod+".log").read_text())
+            assert len(rows)==len(names) and {x for x,_ in rows}==names,rows
+            assert all({a for a in ax.split(', ') if a} <= {'propext','Classical.choice','Quot.sound'} for _,ax in rows),rows
+            print(mod,"AXIOM_AUDIT_PASS",len(rows))
+          PY
+          cd .lake/build/lib/lean/F3Book
+          sha256sum *.olean > BASE-SHA256
+          printf '%s\n' "$GITHUB_SHA" > BASE-HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sharp456-base
+          path: |
+            mathlib-pinned/.lake/build/lib/lean/F3Book/*.olean
+            mathlib-pinned/.lake/build/lib/lean/F3Book/BASE-SHA256
+            mathlib-pinned/.lake/build/lib/lean/F3Book/BASE-HEAD
+          include-hidden-files: true
+          if-no-files-found: error
+  shards:
+    needs: base
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        module: [Fiber456SharpShard0,Fiber456SharpShard1,Fiber456SharpShard2,Fiber456SharpShard5,Fiber456SharpRecovery0,Fiber456SharpRecovery1,Fiber456SharpRecovery2,Fiber456SharpRecovery3,Fiber456SharpRecovery4,Fiber456SharpRecovery5,Fiber456SharpRecovery6,Fiber456SharpRecovery7,Fiber456SharpRecovery8,Fiber456SharpRecovery9]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Prepare pinned imports
+        working-directory: mathlib-pinned
+        run: |
+          set -euo pipefail
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          lake exe cache get Mathlib.Algebra.BigOperators.Group.Finset.Sigma Mathlib.Data.Real.Basic Mathlib.Data.Finset.Powerset Mathlib.Data.Finset.Max Mathlib.Tactic.Linarith Mathlib.Data.Finset.Sort Mathlib.Data.Fin.VecNotation Mathlib.Tactic.FinCases Mathlib.Tactic.IntervalCases Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Tactic Mathlib.Data.List.OfFn Mathlib.Data.List.Nodup Mathlib.Data.List.Flatten
+      - uses: actions/download-artifact@v4
+        with:
+          name: sharp456-base
+          path: mathlib-pinned/.lake/build/lib/lean/F3Book
+      - name: Verify exact root shard and independently replay
+        env:
+          MODULE: ${{ matrix.module }}
+        run: |
+          set -euo pipefail
+          src="$PWD/research/f3-book"
+          cd mathlib-pinned
+          (cd .lake/build/lib/lean/F3Book; test "$(cat BASE-HEAD)" = "$GITHUB_SHA"; sha256sum -c BASE-SHA256)
+          mkdir -p F3Book
+          f="$MODULE"
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$src/$f.lean"; then exit 1; fi
+          cp "$src/$f.lean" "F3Book/$f.lean"
+          lake env lean -DwarningAsError=true -o ".lake/build/lib/lean/F3Book/$f.olean" "F3Book/$f.lean" | tee "$f.log"
+          lake env leanchecker -v "F3Book.$f"
+          python3 - <<'PY'
+          import pathlib,re,os
+          mod=os.environ["MODULE"]
+          expected=set(re.findall(r'#print axioms ((?:root|second)_\d+(?:_\d+)?)',pathlib.Path("F3Book",mod+".lean").read_text()))
+          rows=re.findall(r"'F3Book\.Sharp456\.([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",pathlib.Path(mod+".log").read_text())
+          assert expected and len(rows)==len(expected) and {x for x,_ in rows}==expected,rows
+          assert all({a for a in ax.split(', ') if a} <= {'propext','Classical.choice','Quot.sound'} for _,ax in rows),rows
+          print("SHARD_AXIOM_AUDIT_PASS",len(rows))
+          PY
+          cd .lake/build/lib/lean/F3Book
+          sha256sum "$f.olean" > "PROOF-$MODULE-SHA256"
+          printf '%s\n' "$GITHUB_SHA" > "PROOF-$MODULE-HEAD"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sharp456-proof-${{ matrix.module }}
+          path: |
+            mathlib-pinned/.lake/build/lib/lean/F3Book/${{ matrix.module }}.olean
+            mathlib-pinned/.lake/build/lib/lean/F3Book/PROOF-${{ matrix.module }}-SHA256
+            mathlib-pinned/.lake/build/lib/lean/F3Book/PROOF-${{ matrix.module }}-HEAD
+          include-hidden-files: true
+          if-no-files-found: error
+  assemble:
+    needs: [base, shards]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Prepare pinned imports
+        working-directory: mathlib-pinned
+        run: |
+          set -euo pipefail
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          lake exe cache get Mathlib.Algebra.BigOperators.Group.Finset.Sigma Mathlib.Data.Real.Basic Mathlib.Data.Finset.Powerset Mathlib.Data.Finset.Max Mathlib.Tactic.Linarith Mathlib.Data.Finset.Sort Mathlib.Data.Fin.VecNotation Mathlib.Tactic.FinCases Mathlib.Tactic.IntervalCases Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Tactic Mathlib.Data.List.OfFn Mathlib.Data.List.Nodup Mathlib.Data.List.Flatten
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sharp456-*
+          path: mathlib-pinned/.lake/build/lib/lean/F3Book
+          merge-multiple: true
+      - name: Assemble exact sharp endpoint and independently replay
+        run: |
+          set -euo pipefail
+          src="$PWD/research/f3-book"
+          cd mathlib-pinned
+          (cd .lake/build/lib/lean/F3Book; test "$(cat BASE-HEAD)" = "$GITHUB_SHA"; sha256sum -c BASE-SHA256
+            for k in Fiber456SharpShard0 Fiber456SharpShard1 Fiber456SharpShard2 Fiber456SharpShard5 Fiber456SharpRecovery0 Fiber456SharpRecovery1 Fiber456SharpRecovery2 Fiber456SharpRecovery3 Fiber456SharpRecovery4 Fiber456SharpRecovery5 Fiber456SharpRecovery6 Fiber456SharpRecovery7 Fiber456SharpRecovery8 Fiber456SharpRecovery9; do test "$(cat PROOF-$k-HEAD)" = "$GITHUB_SHA"; sha256sum -c "PROOF-$k-SHA256"; done)
+          mkdir -p F3Book
+          f=Fiber456Sharp
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$src/$f.lean"; then exit 1; fi
+          cp "$src/$f.lean" "F3Book/$f.lean"
+          lake env lean -DwarningAsError=true -o ".lake/build/lib/lean/F3Book/$f.olean" "F3Book/$f.lean" | tee "$f.log"
+          lake env leanchecker -v "F3Book.$f"
+          python3 - <<'PY'
+          import pathlib,re
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",pathlib.Path("Fiber456Sharp.log").read_text())
+          names={'F3Book.Sharp456.root_16','F3Book.Sharp456.root_15','F3Book.Sharp456.search_closed','F3Book.Sharp456.fiber_456_at_most13','F3Book.Sharp456.sharp_witness'}
+          assert len(rows)==len(names) and {x for x,_ in rows}==names,rows
+          assert all({a for a in ax.split(', ') if a} <= {'propext','Classical.choice','Quot.sound'} for _,ax in rows),rows
+          print("SHARP456_FINAL_AUDIT_PASS",len(rows))
+          PY
