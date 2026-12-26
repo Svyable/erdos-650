@@ -2,9 +2,9 @@ name: Sharp 456 finite certificate
 on:
   push:
     branches: [main, research/f3-book-456-sharp]
-    paths: ['research/f3-book/WindowAnchor.lean', 'research/f3-book/MiddleBand.lean', 'research/f3-book/FiberGraph.lean', 'research/f3-book/Fiber456.lean', 'research/f3-book/Fiber456SharpCore.lean', '.github/workflows/f3-fiber-456-sharp.yml']
+    paths: ['research/f3-book/WindowAnchor.lean', 'research/f3-book/MiddleBand.lean', 'research/f3-book/FiberGraph.lean', 'research/f3-book/Fiber456.lean', 'research/f3-book/Fiber456SharpCore.lean', 'research/f3-book/Fiber456SharpSearch.lean', '.github/workflows/f3-fiber-456-sharp.yml']
   pull_request:
-    paths: ['research/f3-book/WindowAnchor.lean', 'research/f3-book/MiddleBand.lean', 'research/f3-book/FiberGraph.lean', 'research/f3-book/Fiber456.lean', 'research/f3-book/Fiber456SharpCore.lean', '.github/workflows/f3-fiber-456-sharp.yml']
+    paths: ['research/f3-book/WindowAnchor.lean', 'research/f3-book/MiddleBand.lean', 'research/f3-book/FiberGraph.lean', 'research/f3-book/Fiber456.lean', 'research/f3-book/Fiber456SharpCore.lean', 'research/f3-book/Fiber456SharpSearch.lean', '.github/workflows/f3-fiber-456-sharp.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,7 +31,7 @@ jobs:
           sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
           export PATH="$HOME/.elan/bin:$PATH"
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          lake exe cache get Mathlib.Algebra.BigOperators.Group.Finset.Sigma Mathlib.Data.Real.Basic Mathlib.Data.Finset.Powerset Mathlib.Data.Finset.Max Mathlib.Tactic.Linarith Mathlib.Data.Finset.Sort Mathlib.Data.Fin.VecNotation Mathlib.Tactic.FinCases Mathlib.Tactic.IntervalCases Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Tactic Mathlib.Data.List.OfFn Mathlib.Data.List.Nodup
+          lake exe cache get Mathlib.Algebra.BigOperators.Group.Finset.Sigma Mathlib.Data.Real.Basic Mathlib.Data.Finset.Powerset Mathlib.Data.Finset.Max Mathlib.Tactic.Linarith Mathlib.Data.Finset.Sort Mathlib.Data.Fin.VecNotation Mathlib.Tactic.FinCases Mathlib.Tactic.IntervalCases Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Tactic Mathlib.Data.List.OfFn Mathlib.Data.List.Nodup Mathlib.Data.List.Flatten
       - name: Fresh source build and independent kernel replay
         run: |
           set -euo pipefail
@@ -39,7 +39,7 @@ jobs:
           src="$PWD/research/f3-book"
           cd mathlib-pinned
           mkdir -p F3Book .lake/build/lib/lean/F3Book
-          for f in WindowAnchor MiddleBand FiberGraph Fiber456 Fiber456SharpCore; do
+          for f in WindowAnchor MiddleBand FiberGraph Fiber456 Fiber456SharpCore Fiber456SharpSearch; do
             if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$src/$f.lean"; then exit 1; fi
             cp "$src/$f.lean" "F3Book/$f.lean"
             lake env lean -DwarningAsError=true -o ".lake/build/lib/lean/F3Book/$f.olean" "F3Book/$f.lean" | tee "$f.log"

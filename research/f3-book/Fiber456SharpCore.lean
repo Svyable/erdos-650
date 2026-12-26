@@ -94,7 +94,7 @@ theorem basis_zero {g : Row} {B rows : List Row} (hB : zeroEval g B)
     apply ih _ (fun w hw => hr w (List.mem_cons_of_mem _ hw))
     intro w hw
     change w ∈ extend B r at hw
-    unfold extend at hw
+    change w ∈ (if zeroRow (reduce B r) then B else B++[reduce B r]) at hw
     split at hw
     · exact hB _ hw
     · rcases List.mem_append.mp hw with h | h
@@ -118,8 +118,6 @@ theorem signed_false {g v : Row} (hg : ∀ i, 0 < g i) (hz : ev g v = 0) :
     omega
   · have hp : ev g v < 0 := by
       unfold ev
-      have hn' : ∑ j : Fin 8, v j * g j ≤ 0 :=
-        Finset.sum_nonpos (fun j _ => mul_nonpos_of_nonpos_of_nonneg (hn j) (le_of_lt (hg j)))
       have hlt : (∑ j : Fin 8, v j * g j) < ∑ _j : Fin 8, (0 : ℤ) := by
         apply Finset.sum_lt_sum
         · intro j _
@@ -181,8 +179,9 @@ theorem Valid.good {g : Row} {gs : List (List ℕ)} (h : Valid g gs) : good gs =
   have sign : (basis [] (groupRows gs)).any signedRow = false := by
     apply List.any_eq_false.mpr
     intro v hv
-    exact signed_false h.positive (hB v hv)
-  unfold good
+    rw [signed_false h.positive (hB v hv)]
+    decide
+  unfold F3Book.Sharp456.good
   rw [sign]
   simp [key_inj hB h.diff h.diffInj,key_inj hB h.sum h.sumInj]
 
