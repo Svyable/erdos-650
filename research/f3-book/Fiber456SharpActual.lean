@@ -39,41 +39,59 @@ theorem ev_sumRow (a : Fin 4 → ℤ) (b : Fin 6 → ℤ) (c : ℕ) (hc : c<24) 
   · change ev (gaps a b) (sumRow 5) = a 0+b 5-a 0-b 0
     norm_num [ev,sumRow,gaps,Fin.sum_univ_succ]
   · change ev (gaps a b) (sumRow 6) = a 1+b 0-a 0-b 0
-    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (sumRow 7) = a 1+b 1-a 0-b 0
-    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (sumRow 8) = a 1+b 2-a 0-b 0
-    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (sumRow 9) = a 1+b 3-a 0-b 0
-    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (sumRow 10) = a 1+b 4-a 0-b 0
-    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (sumRow 11) = a 1+b 5-a 0-b 0
-    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (sumRow 12) = a 2+b 0-a 0-b 0
-    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (sumRow 13) = a 2+b 1-a 0-b 0
-    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (sumRow 14) = a 2+b 2-a 0-b 0
-    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (sumRow 15) = a 2+b 3-a 0-b 0
-    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (sumRow 16) = a 2+b 4-a 0-b 0
-    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (sumRow 17) = a 2+b 5-a 0-b 0
-    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (sumRow 18) = a 3+b 0-a 0-b 0
-    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (sumRow 19) = a 3+b 1-a 0-b 0
-    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (sumRow 20) = a 3+b 2-a 0-b 0
-    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (sumRow 21) = a 3+b 3-a 0-b 0
-    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (sumRow 22) = a 3+b 4-a 0-b 0
-    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (sumRow 23) = a 3+b 5-a 0-b 0
-    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,sumRow,gaps,Fin.sum_univ_succ]
+    ring
 
 set_option maxHeartbeats 1000000 in
 theorem ev_diffRow (a : Fin 4 → ℤ) (b : Fin 6 → ℤ) (c : ℕ) (hc : c<24) :
@@ -82,51 +100,74 @@ theorem ev_diffRow (a : Fin 4 → ℤ) (b : Fin 6 → ℤ) (c : ℕ) (hc : c<24)
   · change ev (gaps a b) (diffRow 0) = b 0-a 0-b 0+a 0
     norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
   · change ev (gaps a b) (diffRow 1) = b 1-a 0-b 0+a 0
-    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (diffRow 2) = b 2-a 0-b 0+a 0
-    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (diffRow 3) = b 3-a 0-b 0+a 0
-    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (diffRow 4) = b 4-a 0-b 0+a 0
-    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (diffRow 5) = b 5-a 0-b 0+a 0
-    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (diffRow 6) = b 0-a 1-b 0+a 0
-    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (diffRow 7) = b 1-a 1-b 0+a 0
-    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (diffRow 8) = b 2-a 1-b 0+a 0
-    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (diffRow 9) = b 3-a 1-b 0+a 0
-    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (diffRow 10) = b 4-a 1-b 0+a 0
-    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (diffRow 11) = b 5-a 1-b 0+a 0
-    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (diffRow 12) = b 0-a 2-b 0+a 0
-    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (diffRow 13) = b 1-a 2-b 0+a 0
-    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (diffRow 14) = b 2-a 2-b 0+a 0
-    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (diffRow 15) = b 3-a 2-b 0+a 0
-    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (diffRow 16) = b 4-a 2-b 0+a 0
-    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (diffRow 17) = b 5-a 2-b 0+a 0
-    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (diffRow 18) = b 0-a 3-b 0+a 0
-    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (diffRow 19) = b 1-a 3-b 0+a 0
-    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (diffRow 20) = b 2-a 3-b 0+a 0
-    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (diffRow 21) = b 3-a 3-b 0+a 0
-    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (diffRow 22) = b 4-a 3-b 0+a 0
-    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
+    ring
   · change ev (gaps a b) (diffRow 23) = b 5-a 3-b 0+a 0
-    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ] <;> ring
+    norm_num [ev,diffRow,gaps,Fin.sum_univ_succ]
+    ring
 
 theorem rowIndex_val {c : ℕ} (hc : c<24) : (rowIndex c).val = c/6 := by
   exact Nat.mod_eq_of_lt (show c/6<4 by omega)
