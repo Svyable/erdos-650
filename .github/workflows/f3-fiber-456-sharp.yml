@@ -69,6 +69,7 @@ jobs:
             mathlib-pinned/.lake/build/lib/lean/F3Book/*.olean
             mathlib-pinned/.lake/build/lib/lean/F3Book/BASE-SHA256
             mathlib-pinned/.lake/build/lib/lean/F3Book/BASE-HEAD
+          include-hidden-files: true
           if-no-files-found: error
   shards:
     needs: base
@@ -135,6 +136,7 @@ jobs:
             mathlib-pinned/.lake/build/lib/lean/F3Book/Fiber456SharpShard${{ matrix.shard }}.olean
             mathlib-pinned/.lake/build/lib/lean/F3Book/SHARD-${{ matrix.shard }}-SHA256
             mathlib-pinned/.lake/build/lib/lean/F3Book/SHARD-${{ matrix.shard }}-HEAD
+          include-hidden-files: true
           if-no-files-found: error
   assemble:
     needs: [base, shards]
