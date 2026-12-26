@@ -15,6 +15,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/f3-archival-replay.yml'
+      - 'research/f3-kernel-trees/FullThreshold.lean'
       - 'research/f3-kernel-trees/PRESERVATION.md'
       - 'research/f3-source-archive/inputs.json'
   workflow_dispatch:
@@ -35,7 +36,9 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
-        with: {persist-credentials: false}
+        with: {persist-credentials: false, ref: '${{ github.event.pull_request.head.sha || github.sha }}'}
+      - name: Check source revision
+        run: test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
       - uses: actions/checkout@v4
         with: {repository: leanprover-community/mathlib4, ref: '${{ env.MATHLIB_SHA }}', path: mathlib-pinned, persist-credentials: false}
       - name: Install Lean and pinned imports
@@ -143,6 +146,25 @@ jobs:
             "$RUNNER_TEMP/work/FirstFailure.log"
           echo "ARCHIVAL REPLAY PASS: KernelClosure.first_failure rebuilt from preserved artifacts, standard axioms only" \
             | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Prove the all-size threshold and replay the endpoint modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          w="$RUNNER_TEMP/work"
+          here="$PWD/research/f3-kernel-trees"
+          math="$PWD/mathlib-pinned"
+          export LEAN_PATH="$w:$math/.lake/build/lib/lean"
+          for l in "$math"/.lake/packages/*/.lake/build/lib/lean "$math"/../*/.lake/build/lib/lean; do
+            if [ -d "$l" ]; then export LEAN_PATH="$LEAN_PATH:$l"; fi
+          done
+          cp "$here/FullThreshold.lean" "$w/"
+          cd "$w"
+          if grep -nE '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant|unsafe)[[:space:]]' FullThreshold.lean; then exit 1; fi
+          elan run leanprover/lean4:v4.33.1 lean -DwarningAsError=true -o FullThreshold.olean FullThreshold.lean | tee FullThreshold.log
+          python3 -I "$here/audit.py" "$w" KernelClosure.first_failure KernelClosure.drop_spare KernelClosure.attained KernelClosure.lower_of_good KernelClosure.f3_mono KernelClosure.f3_step KernelClosure.deficit_mono KernelClosure.unrestricted_threshold KernelClosure.perfect_iff KernelClosure.exact_through_seventeen
+          for m in FirstFailure FullThreshold; do
+            elan run leanprover/lean4:v4.33.1 leanchecker -v "$m"
+          done
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -150,6 +172,7 @@ jobs:
           path: |
             ${{ runner.temp }}/work/RankedRank15.log
             ${{ runner.temp }}/work/FirstFailure*.log
+            ${{ runner.temp }}/work/FullThreshold.log
             ${{ runner.temp }}/work/*.expected-failure.txt
           retention-days: 90
           if-no-files-found: warn
