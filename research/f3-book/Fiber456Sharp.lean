@@ -1,13 +1,49 @@
 import F3Book.Fiber456SharpActual
+import F3Book.Fiber456SharpSecond
 import F3Book.Fiber456SharpShard0
 import F3Book.Fiber456SharpShard1
 import F3Book.Fiber456SharpShard2
 import F3Book.Fiber456SharpShard3
-import F3Book.Fiber456SharpShard4
 import F3Book.Fiber456SharpShard5
+import F3Book.Fiber456SharpRecovery0
+import F3Book.Fiber456SharpRecovery1
+import F3Book.Fiber456SharpRecovery2
+import F3Book.Fiber456SharpRecovery3
+import F3Book.Fiber456SharpRecovery4
 
 namespace F3Book.Sharp456
 open Finset
+
+theorem root_15 : rootCheck 15 = false := by
+  apply root_of_seconds 15 (by decide)
+  intro j hj
+  obtain ⟨k,hk,he⟩ := List.mem_range'.mp hj
+  have hlo : 16 ≤ j := by omega
+  have hhi : j < 209 := by omega
+  have hcases : (16 ≤ j ∧ j < 29) ∨ (29 ≤ j ∧ j < 34) ∨ (34 ≤ j ∧ j < 44) ∨ (44 ≤ j ∧ j < 61) ∨ (61 ≤ j ∧ j < 209) := by omega
+  rcases hcases with h0 | h1 | h2 | h3 | h4
+  · have hh := second_15_0 ⟨j-16,by omega⟩
+    change secondCheck 15 (j-16+16) = false at hh
+    rw [show j-16+16=j by omega] at hh
+    exact hh
+  · have hh := second_15_1 ⟨j-29,by omega⟩
+    change secondCheck 15 (j-29+29) = false at hh
+    rw [show j-29+29=j by omega] at hh
+    exact hh
+  · have hh := second_15_2 ⟨j-34,by omega⟩
+    change secondCheck 15 (j-34+34) = false at hh
+    rw [show j-34+34=j by omega] at hh
+    exact hh
+  · have hh := second_15_3 ⟨j-44,by omega⟩
+    change secondCheck 15 (j-44+44) = false at hh
+    rw [show j-44+44=j by omega] at hh
+    exact hh
+  · have hh := second_15_4 ⟨j-61,by omega⟩
+    change secondCheck 15 (j-61+61) = false at hh
+    rw [show j-61+61=j by omega] at hh
+    exact hh
+#print axioms root_15
+
 
 private theorem root_large : ∀ i : Fin 114, rootCheck (i.val+95) = false := by decide +kernel
 

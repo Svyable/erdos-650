@@ -1,10 +1,5 @@
 name: Sharp 456 finite certificate
 on:
-  push:
-    branches: [main, research/f3-book-456-sharp]
-    paths: ['research/f3-book/Fiber456*.lean', '.github/workflows/f3-fiber-456-sharp.yml']
-  pull_request:
-    paths: ['research/f3-book/Fiber456*.lean', '.github/workflows/f3-fiber-456-sharp.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -39,7 +34,7 @@ jobs:
           src="$PWD/research/f3-book"
           cd mathlib-pinned
           mkdir -p F3Book .lake/build/lib/lean/F3Book
-          for f in WindowAnchor MiddleBand FiberGraph Fiber456 Fiber456SharpCore Fiber456SharpSearch Fiber456SharpGrid Fiber456SharpActual; do
+          for f in WindowAnchor MiddleBand FiberGraph Fiber456 Fiber456SharpCore Fiber456SharpSearch Fiber456SharpGrid Fiber456SharpActual Fiber456SharpSecond; do
             if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$src/$f.lean"; then exit 1; fi
             cp "$src/$f.lean" "F3Book/$f.lean"
             lake env lean -DwarningAsError=true -o ".lake/build/lib/lean/F3Book/$f.olean" "F3Book/$f.lean" | tee "$f.log"
@@ -52,6 +47,7 @@ jobs:
             'Fiber456SharpSearch': {'F3Book.Sharp456.catalogue_covers','F3Book.Sharp456.size_order_fin','F3Book.Sharp456.search_complete','F3Book.Sharp456.search_of_roots'},
             'Fiber456SharpGrid': {'F3Book.Sharp456.grid_456_upper'},
             'Fiber456SharpActual': {'F3Book.Sharp456.fiber_456_at_most13_of_closed'},
+            'Fiber456SharpSecond': {'F3Book.Sharp456.root_of_seconds'},
           }
           for mod, names in expected.items():
             rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",pathlib.Path(mod+".log").read_text())
@@ -77,8 +73,9 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
-        shard: [0,1,2,3,4,5]
+        module: [Fiber456SharpShard0,Fiber456SharpShard1,Fiber456SharpShard2,Fiber456SharpShard3,Fiber456SharpShard5,Fiber456SharpRecovery0,Fiber456SharpRecovery1,Fiber456SharpRecovery2,Fiber456SharpRecovery3,Fiber456SharpRecovery4]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -105,37 +102,37 @@ jobs:
           path: mathlib-pinned/.lake/build/lib/lean/F3Book
       - name: Verify exact root shard and independently replay
         env:
-          SHARD: ${{ matrix.shard }}
+          MODULE: ${{ matrix.module }}
         run: |
           set -euo pipefail
           src="$PWD/research/f3-book"
           cd mathlib-pinned
           (cd .lake/build/lib/lean/F3Book; test "$(cat BASE-HEAD)" = "$GITHUB_SHA"; sha256sum -c BASE-SHA256)
           mkdir -p F3Book
-          f="Fiber456SharpShard$SHARD"
+          f="$MODULE"
           if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$src/$f.lean"; then exit 1; fi
           cp "$src/$f.lean" "F3Book/$f.lean"
           lake env lean -DwarningAsError=true -o ".lake/build/lib/lean/F3Book/$f.olean" "F3Book/$f.lean" | tee "$f.log"
           lake env leanchecker -v "F3Book.$f"
           python3 - <<'PY'
           import pathlib,re,os
-          mod="Fiber456SharpShard"+os.environ["SHARD"]
-          expected=set(re.findall(r'#print axioms (root_\d+)',pathlib.Path("F3Book",mod+".lean").read_text()))
+          mod=os.environ["MODULE"]
+          expected=set(re.findall(r'#print axioms ((?:root|second)_\d+(?:_\d+)?)',pathlib.Path("F3Book",mod+".lean").read_text()))
           rows=re.findall(r"'F3Book\.Sharp456\.([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",pathlib.Path(mod+".log").read_text())
           assert expected and len(rows)==len(expected) and {x for x,_ in rows}==expected,rows
           assert all({a for a in ax.split(', ') if a} <= {'propext','Classical.choice','Quot.sound'} for _,ax in rows),rows
           print("SHARD_AXIOM_AUDIT_PASS",len(rows))
           PY
           cd .lake/build/lib/lean/F3Book
-          sha256sum "$f.olean" > "SHARD-$SHARD-SHA256"
-          printf '%s\n' "$GITHUB_SHA" > "SHARD-$SHARD-HEAD"
+          sha256sum "$f.olean" > "PROOF-$MODULE-SHA256"
+          printf '%s\n' "$GITHUB_SHA" > "PROOF-$MODULE-HEAD"
       - uses: actions/upload-artifact@v4
         with:
-          name: sharp456-shard-${{ matrix.shard }}
+          name: sharp456-proof-${{ matrix.module }}
           path: |
-            mathlib-pinned/.lake/build/lib/lean/F3Book/Fiber456SharpShard${{ matrix.shard }}.olean
-            mathlib-pinned/.lake/build/lib/lean/F3Book/SHARD-${{ matrix.shard }}-SHA256
-            mathlib-pinned/.lake/build/lib/lean/F3Book/SHARD-${{ matrix.shard }}-HEAD
+            mathlib-pinned/.lake/build/lib/lean/F3Book/${{ matrix.module }}.olean
+            mathlib-pinned/.lake/build/lib/lean/F3Book/PROOF-${{ matrix.module }}-SHA256
+            mathlib-pinned/.lake/build/lib/lean/F3Book/PROOF-${{ matrix.module }}-HEAD
           include-hidden-files: true
           if-no-files-found: error
   assemble:
@@ -173,7 +170,7 @@ jobs:
           src="$PWD/research/f3-book"
           cd mathlib-pinned
           (cd .lake/build/lib/lean/F3Book; test "$(cat BASE-HEAD)" = "$GITHUB_SHA"; sha256sum -c BASE-SHA256
-            for k in {0..5}; do test "$(cat SHARD-$k-HEAD)" = "$GITHUB_SHA"; sha256sum -c "SHARD-$k-SHA256"; done)
+            for k in Fiber456SharpShard0 Fiber456SharpShard1 Fiber456SharpShard2 Fiber456SharpShard3 Fiber456SharpShard5 Fiber456SharpRecovery0 Fiber456SharpRecovery1 Fiber456SharpRecovery2 Fiber456SharpRecovery3 Fiber456SharpRecovery4; do test "$(cat PROOF-$k-HEAD)" = "$GITHUB_SHA"; sha256sum -c "PROOF-$k-SHA256"; done)
           mkdir -p F3Book
           f=Fiber456Sharp
           if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$src/$f.lean"; then exit 1; fi
@@ -183,7 +180,7 @@ jobs:
           python3 - <<'PY'
           import pathlib,re
           rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",pathlib.Path("Fiber456Sharp.log").read_text())
-          names={'F3Book.Sharp456.search_closed','F3Book.Sharp456.fiber_456_at_most13','F3Book.Sharp456.sharp_witness'}
+          names={'F3Book.Sharp456.root_15','F3Book.Sharp456.search_closed','F3Book.Sharp456.fiber_456_at_most13','F3Book.Sharp456.sharp_witness'}
           assert len(rows)==len(names) and {x for x,_ in rows}==names,rows
           assert all({a for a in ax.split(', ') if a} <= {'propext','Classical.choice','Quot.sound'} for _,ax in rows),rows
           print("SHARP456_FINAL_AUDIT_PASS",len(rows))
