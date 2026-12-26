@@ -1,4 +1,4 @@
-name: Independent #174 source and checker audit
+name: Independent 174 source and checker audit
 on:
   push:
     branches: [audit/174-independent-fiber]
@@ -33,11 +33,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "Audit parent $(git rev-parse HEAD^)"
-          test "$(git rev-parse HEAD^)" = "521b6c74e22cf54c0e1669fe7f3b55918df47536"
           src="$PWD/research/f3-book"
+          test "$(git hash-object "$src/WindowAnchor.lean")" = "e53c39b94fc7ec1ad2da52593e46f7bffa839456"
+          test "$(git hash-object "$src/MiddleBand.lean")" = "10eaed3ece97ae0f72c234f67fbff51068dccd26"
+          test "$(git hash-object "$src/FiberGraph.lean")" = "bd21fc33f1946918b07c18100190a10c630bc3ad"
           for f in WindowAnchor MiddleBand FiberGraph; do
-            git diff --exit-code HEAD^ HEAD -- "research/f3-book/$f.lean"
             if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$src/$f.lean"; then exit 1; fi
           done
           sha256sum "$src/"{WindowAnchor,MiddleBand,FiberGraph}.lean
