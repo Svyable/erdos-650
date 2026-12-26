@@ -2,9 +2,9 @@ name: Sharp 456 finite certificate
 on:
   push:
     branches: [main, research/f3-book-456-sharp]
-    paths: ['research/f3-book/WindowAnchor.lean', 'research/f3-book/MiddleBand.lean', 'research/f3-book/FiberGraph.lean', 'research/f3-book/Fiber456.lean', 'research/f3-book/Fiber456SharpCore.lean', 'research/f3-book/Fiber456SharpSearch.lean', 'research/f3-book/Fiber456SharpGrid.lean', '.github/workflows/f3-fiber-456-sharp.yml']
+    paths: ['research/f3-book/WindowAnchor.lean', 'research/f3-book/MiddleBand.lean', 'research/f3-book/FiberGraph.lean', 'research/f3-book/Fiber456.lean', 'research/f3-book/Fiber456SharpCore.lean', 'research/f3-book/Fiber456SharpSearch.lean', 'research/f3-book/Fiber456SharpGrid.lean', 'research/f3-book/Fiber456SharpActual.lean', '.github/workflows/f3-fiber-456-sharp.yml']
   pull_request:
-    paths: ['research/f3-book/WindowAnchor.lean', 'research/f3-book/MiddleBand.lean', 'research/f3-book/FiberGraph.lean', 'research/f3-book/Fiber456.lean', 'research/f3-book/Fiber456SharpCore.lean', 'research/f3-book/Fiber456SharpSearch.lean', 'research/f3-book/Fiber456SharpGrid.lean', '.github/workflows/f3-fiber-456-sharp.yml']
+    paths: ['research/f3-book/WindowAnchor.lean', 'research/f3-book/MiddleBand.lean', 'research/f3-book/FiberGraph.lean', 'research/f3-book/Fiber456.lean', 'research/f3-book/Fiber456SharpCore.lean', 'research/f3-book/Fiber456SharpSearch.lean', 'research/f3-book/Fiber456SharpGrid.lean', 'research/f3-book/Fiber456SharpActual.lean', '.github/workflows/f3-fiber-456-sharp.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -39,7 +39,7 @@ jobs:
           src="$PWD/research/f3-book"
           cd mathlib-pinned
           mkdir -p F3Book .lake/build/lib/lean/F3Book
-          for f in WindowAnchor MiddleBand FiberGraph Fiber456 Fiber456SharpCore Fiber456SharpSearch Fiber456SharpGrid; do
+          for f in WindowAnchor MiddleBand FiberGraph Fiber456 Fiber456SharpCore Fiber456SharpSearch Fiber456SharpGrid Fiber456SharpActual; do
             if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$src/$f.lean"; then exit 1; fi
             cp "$src/$f.lean" "F3Book/$f.lean"
             lake env lean -DwarningAsError=true -o ".lake/build/lib/lean/F3Book/$f.olean" "F3Book/$f.lean" | tee "$f.log"

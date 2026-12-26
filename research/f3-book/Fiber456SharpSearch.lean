@@ -240,11 +240,17 @@ theorem catalogue_covers : ∀ a b c d : Fin 7,
       ∃ i : Fin 209, group i.val = chosen a b c d := by
   decide +kernel
 
-set_option maxHeartbeats 2000000 in
+theorem group_size (i : Fin 209) :
+    (group i.val).length = if i.val<15 then 4 else if i.val<95 then 3 else
+      if i.val<185 then 2 else 1 := by
+  revert i
+  decide +kernel
+
 theorem size_order_fin (a b : Fin 209) :
     a.val ≤ b.val → (group b.val).length ≤ (group a.val).length := by
-  revert a b
-  decide +kernel
+  intro h
+  rw [group_size a,group_size b]
+  split_ifs <;> omega
 
 theorem size_order {a b : ℕ} (hab : a ≤ b) (hb : b < 209) :
     (group b).length ≤ (group a).length :=
@@ -313,7 +319,7 @@ theorem search_complete (fuel lo : ℕ) (pre rest : List ℕ) (total : ℕ)
           rw [Nat.mul_succ]
           omega
         have subpre : List.Sublist (pre++[i]) (pre++i::rest) := by
-          simpa [List.append_assoc] using (List.sublist_append_left (pre++[i]) rest)
+          simp [← List.append_assoc]
         have hp : Valid g (groups (pre++[i])) :=
           hvalid.sublist (subpre.map group)
         have hall : Valid g (groups ((pre++[i])++rest)) := by
@@ -325,7 +331,7 @@ theorem search_complete (fuel lo : ℕ) (pre rest : List ℕ) (total : ℕ)
         unfold search
         rw [if_neg h]
         apply List.any_eq_true.mpr
-        refine ⟨i,List.mem_range'.mpr (by omega),?_⟩
+        refine ⟨i,List.mem_range'.mpr ⟨i-lo,by omega,by omega⟩,?_⟩
         simp [fit,hp.diff,hp.good,hgo]
 
 def rootCheck (i : ℕ) : Bool :=

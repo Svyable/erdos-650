@@ -8,14 +8,13 @@ noncomputable def rowChoice (F : Finset ℕ) (i : ℕ) : Fin 7 :=
 
 theorem rowChoice_mem {F : Finset ℕ} {i : ℕ} (h : (rowChoice F i).val < 6) :
     i*6+(rowChoice F i).val ∈ F := by
-  unfold rowChoice at *
-  split at h ⊢
-  · rename_i h
-    obtain ⟨hc,hr⟩ := Classical.choose_spec h
-    change i*6+(Classical.choose h)%6 ∈ F
-    rw [show i*6+(Classical.choose h)%6 = Classical.choose h by omega]
+  by_cases hs : ∃ c∈F, c/6=i
+  · obtain ⟨hc,hr⟩ := Classical.choose_spec hs
+    simp only [rowChoice,dif_pos hs]
+    change i*6+(Classical.choose hs)%6 ∈ F
+    rw [show i*6+(Classical.choose hs)%6 = Classical.choose hs by omega]
     exact hc
-  · norm_num at h
+  · simp [rowChoice,hs] at h
 
 theorem rowChoice_eq {F : Finset ℕ} (hu : ∀ c∈F, ∀ d∈F, c/6=d/6 → c=d)
     {c : ℕ} (hc : c∈F) : (rowChoice F (c/6)).val = c%6 := by
@@ -57,7 +56,8 @@ theorem pickGroup_mem {F : Finset ℕ} (hb : ∀ c∈F, c<24)
     have h := rowChoice_eq hu hk
     have hb' := hb k hk
     have hr : k/6<4 := by omega
-    interval_cases hh : k/6
+    have hr' : k/6=0 ∨ k/6=1 ∨ k/6=2 ∨ k/6=3 := by omega
+    rcases hr' with hh | hh | hh | hh
     · rw [hh] at h
       exact Or.inl ⟨by omega,by omega⟩
     · rw [hh] at h
