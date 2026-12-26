@@ -30,8 +30,8 @@ structure DigitKit (r m : ℕ) where
 
 variable {r m : ℕ}
 
-private theorem inventories (H : DigitKit r m) (k : ℕ) :
-    ∃ (A B C D : Finset ℕ) (p : ℕ → ℕ), A.card ≤ r^k ∧ B.card ≤ r^k ∧ C.card ≤ r^k ∧
+theorem DigitKit.bandPowers (H : DigitKit r m) (k : ℕ) :
+    ∃ (A B C D : Finset ℕ) (p : ℕ → ℕ), A.card ≤ H.U.card^k ∧ B.card ≤ H.V.card^k ∧ C.card ≤ H.W.card^k ∧
       D.card = m^k ∧ ∀ d ∈ D, p d ∈ A ∧ p d+d ∈ B ∧ p d+2*d ∈ C := by
   induction k with
   | zero =>
@@ -39,11 +39,11 @@ private theorem inventories (H : DigitKit r m) (k : ℕ) :
   | succ k ih =>
     obtain ⟨A,B,C,D,p,ha,hb,hc,hd,hp⟩ := ih
     let f (z : ℕ × ℕ) := z.1 + H.radix*z.2
-    have bound (T S : Finset ℕ) (ht : T.card ≤ r) (hs : S.card ≤ r^k) :
-        ((T ×ˢ S).image f).card ≤ r^(k+1) := by
+    have bound (T S : Finset ℕ) (hs : S.card ≤ T.card^k) :
+        ((T ×ˢ S).image f).card ≤ T.card^(k+1) := by
       refine card_image_le.trans ?_
       rw [card_product,pow_succ']
-      exact Nat.mul_le_mul ht hs
+      exact Nat.mul_le_mul_left _ hs
     have recover (z : ℕ × ℕ) (hz : z ∈ H.gaps ×ˢ D) :
         f z % H.radix = z.1 ∧ f z / H.radix = z.2 := by
       have hz' := (H.valid _ (mem_product.mp hz).1).1
@@ -58,8 +58,8 @@ private theorem inventories (H : DigitKit r m) (k : ℕ) :
       rw [h] at h1
       exact Prod.ext (h1.1.symm.trans h2.1) (h1.2.symm.trans h2.2)
     refine ⟨(H.U ×ˢ A).image f,(H.V ×ˢ B).image f,(H.W ×ˢ C).image f,(H.gaps ×ˢ D).image f,
-      fun d => H.start (d%H.radix) + H.radix*p (d/H.radix), bound _ _ H.first ha,
-      bound _ _ H.middle hb,bound _ _ H.last hc,?_,?_⟩
+      fun d => H.start (d%H.radix) + H.radix*p (d/H.radix), bound _ _ ha,
+      bound _ _ hb,bound _ _ hc,?_,?_⟩
     · rw [card_image_of_injOn hi,card_product,hd,H.size,pow_succ']
     intro d h
     obtain ⟨⟨x,y⟩,hz,rfl⟩ := mem_image.mp h
@@ -73,7 +73,10 @@ private theorem inventories (H : DigitKit r m) (k : ℕ) :
       mem_image.mpr ⟨(_, _),mem_product.mpr ⟨x3,y3⟩,by dsimp [f]; ring⟩⟩
 
 theorem DigitKit.power (H : DigitKit r m) (k : ℕ) : K (m^k) ≤ 3 * r^k := by
-  obtain ⟨A,B,C,D,p,ha,hb,hc,hd,hp⟩ := inventories H k
+  obtain ⟨A,B,C,D,p,ha,hb,hc,hd,hp⟩ := H.bandPowers k
+  have hua := ha.trans (Nat.pow_le_pow_left H.first k)
+  have hvb := hb.trans (Nat.pow_le_pow_left H.middle k)
+  have hwc := hc.trans (Nat.pow_le_pow_left H.last k)
   let T := A ∪ (B.image (·+1)) ∪ (C.image (·+2))
   let E := D.image (·+1)
   have ht : T.card ≤ 3 * r^k := by

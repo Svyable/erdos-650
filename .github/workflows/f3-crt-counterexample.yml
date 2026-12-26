@@ -40,7 +40,7 @@ jobs:
       - name: Axiom and admission audit
         working-directory: research/f3-crt-counterexample
         run: |
-          lake build WidthExponent DirectionTransfer SingleMiddle LimitReduction
+          lake build FiniteBandPowers WidthExponent DirectionTransfer SingleMiddle LimitReduction
           for checker in check_joint check_sharpened check_four check_regions; do
             python3 "$checker.py"
             python3 -O "$checker.py"
@@ -49,6 +49,7 @@ jobs:
             exit 1
           fi
           {
+            lake env lean -DwarningAsError=true FiniteBandPowers.lean
             lake env lean -DwarningAsError=true WidthThree.lean
             lake env lean -DwarningAsError=true WidthExponent.lean
             lake env lean -DwarningAsError=true FinalGadgets.lean
@@ -169,6 +170,7 @@ jobs:
               "Erdos650Three.share",
               "Erdos650Three.limit_of_two_hit_band",
           })
+          expected.update(["Erdos650Three.DigitKit.bandPowers","Erdos650Three.DigitKit.width_budget","Erdos650Three.DigitKit.width_uniform","Erdos650Three.finite_projection_width","Erdos650Three.common_differences_power","Erdos650Three.signed_kit_width","Erdos650Three.twenty_width","Erdos650Three.f3_twenty_le_eighteen","Erdos650Three.quarter_width","Erdos650Three.uneven_width","Erdos650Three.octet_width","Erdos650Three.forty_width","Erdos650Three.fortyFour_width"])
           if not expected <= audited.keys():
               raise SystemExit(f"missing apex reports: {expected - audited.keys()}")
           for name, axioms in audited.items():
@@ -176,4 +178,7 @@ jobs:
               if extras:
                   raise SystemExit(f"{name}: unexpected axioms {extras}")
           PY
+          for module in KitDigits CommonDifferences FiniteBandPowers; do
+            lake env leanchecker -v "$module"
+          done
         shell: bash
