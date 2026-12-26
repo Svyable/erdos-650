@@ -181,7 +181,7 @@ theorem Valid.good {g : Row} {gs : List (List ℕ)} (h : Valid g gs) : good gs =
     intro v hv
     rw [signed_false h.positive (hB v hv)]
     decide
-  unfold F3Book.Sharp456.good
+  dsimp only [F3Book.Sharp456.good]
   rw [sign]
   simp [key_inj hB h.diff h.diffInj,key_inj hB h.sum h.sumInj]
 
