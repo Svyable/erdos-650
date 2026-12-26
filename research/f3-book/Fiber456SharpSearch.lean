@@ -319,7 +319,7 @@ theorem search_complete (fuel lo : ℕ) (pre rest : List ℕ) (total : ℕ)
           rw [Nat.mul_succ]
           omega
         have subpre : List.Sublist (pre++[i]) (pre++i::rest) := by
-          simp [← List.append_assoc]
+          simp
         have hp : Valid g (groups (pre++[i])) :=
           hvalid.sublist (subpre.map group)
         have hall : Valid g (groups ((pre++[i])++rest)) := by
