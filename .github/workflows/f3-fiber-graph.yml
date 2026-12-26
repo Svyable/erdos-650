@@ -1,0 +1,62 @@
+name: Open 3N difference classes
+on:
+  push:
+    branches: [claude/f3-book-two-marks]
+    paths: ['research/f3-book/FiberGraph.lean', 'research/f3-book/MiddleBand.lean', 'research/f3-book/WindowAnchor.lean', '.github/workflows/f3-fiber-graph.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Prepare pinned imports
+        working-directory: mathlib-pinned
+        run: |
+          set -euo pipefail
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          lake exe cache get Mathlib.Algebra.BigOperators.Group.Finset.Sigma Mathlib.Data.Real.Basic Mathlib.Data.Finset.Powerset Mathlib.Data.Finset.Max Mathlib.Tactic.Linarith
+      - name: Verify difference-class declarations at the pushed SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "Source HEAD $GITHUB_SHA"
+          base="$PWD/research/f3-book/WindowAnchor.lean"
+          mid="$PWD/research/f3-book/MiddleBand.lean"
+          src="$PWD/research/f3-book/FiberGraph.lean"
+          for f in "$base" "$mid" "$src"; do
+            if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$f"; then exit 1; fi
+          done
+          # Replay in one file: WindowAnchor and MiddleBand without their axiom prints
+          # (MiddleBand also without its import line), then FiberGraph without its import line.
+          combined="$RUNNER_TEMP/FiberGraphReplay.lean"
+          grep -v '^#print axioms' "$base" > "$combined"
+          grep -v '^import F3Book.WindowAnchor' "$mid" | grep -v '^#print axioms' >> "$combined"
+          grep -v '^import F3Book.MiddleBand' "$src" >> "$combined"
+          sha256sum "$base" "$mid" "$src" "$combined"
+          cd mathlib-pinned
+          lake env lean -DwarningAsError=true "$combined" | tee audit.log
+          python3 - <<'PY'
+          import pathlib,re
+          expected = {'F3Book.sort_five', 'F3Book.three_nested', 'F3Book.fiber_length', 'F3Book.fiber_edges_le', 'F3Book.fiber_complete', 'F3Book.fiber_cells', 'F3Book.fiber_single', 'F3Book.fiber_rows_le', 'F3Book.fiber_inner', 'F3Book.fiber_complete_inner', 'F3Book.fiber_five_inner', 'F3Book.fiber_collisions', 'F3Book.fiber_pairs_le', 'F3Book.fiber_cells_sum', 'F3Book.fiber_rows_sum', 'F3Book.fiber_sixteen', 'F3Book.window_center_sixteen', 'F3Book.window_one_mid_sixteen'}
+          allowed = {'propext','Classical.choice','Quot.sound'}
+          rows = re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)", pathlib.Path("audit.log").read_text())
+          assert len(rows) == len(expected) and {x for x,_ in rows} == expected, rows
+          assert all({x.strip() for x in ax.split(',') if x.strip()} <= allowed for _,ax in rows), rows
+          print("AXIOM_AUDIT_PASS", len(rows))
+          PY

@@ -67,3 +67,8 @@ and audits 8 declarations (standard axioms only, no sorry).
 **What remains for the middle-band route.** Steps with two or more middle hits (the overlap
 budget above), the aligned step `N`, and 14 to 16 center-single steps (Sections 3 to 5 of
 the pure-three write-up: fiber overlaps, translate rigidity, seven residual profiles).
+
+**Update (Dec 26).** The aligned step and 14 to 16 center-single steps are now closed in Lean:
+[FIBER-GRAPH.md](FIBER-GRAPH.md) proves that at most 16 steps, each with exactly one middle
+hit, are never deficient (`window_one_mid_sixteen`). Only steps with two or more middle hits
+remain on this route.
