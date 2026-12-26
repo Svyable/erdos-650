@@ -19,8 +19,7 @@ import F3Book.Fiber456SharpRecovery9
 namespace F3Book.Sharp456
 open Finset
 
-theorem root_15 : rootCheck 15 = false := by
-  apply root_of_seconds 15 (by decide)
+private theorem all_seconds_15 : ∀ j∈List.range' 16 (209-16), secondCheck 15 j = false := by
   intro j hj
   obtain ⟨k,hk,he⟩ := List.mem_range'.mp hj
   have hlo : 16 ≤ j := by omega
@@ -47,11 +46,15 @@ theorem root_15 : rootCheck 15 = false := by
     change secondCheck 15 (j-61+61) = false at hh
     rw [show j-61+61=j by omega] at hh
     exact hh
+theorem root_15 : rootCheck 15 = false := by
+  have hs := group_size (15 : Fin 209)
+  have hlen : (group 15).length = 3 := hs.trans (by decide)
+  have hsmall : (group 15).length < 14 := by omega
+  exact root_of_seconds 15 hsmall all_seconds_15
 #print axioms root_15
 
 
-theorem root_16 : rootCheck 16 = false := by
-  apply root_of_seconds 16 (by decide)
+private theorem all_seconds_16 : ∀ j∈List.range' 17 (209-17), secondCheck 16 j = false := by
   intro j hj
   obtain ⟨k,hk,he⟩ := List.mem_range'.mp hj
   have hlo : 17 ≤ j := by omega
@@ -74,6 +77,11 @@ theorem root_16 : rootCheck 16 = false := by
     change secondCheck 16 (j-68+68) = false at hh
     rw [show j-68+68=j by omega] at hh
     exact hh
+theorem root_16 : rootCheck 16 = false := by
+  have hs := group_size (16 : Fin 209)
+  have hlen : (group 16).length = 3 := hs.trans (by decide)
+  have hsmall : (group 16).length < 14 := by omega
+  exact root_of_seconds 16 hsmall all_seconds_16
 #print axioms root_16
 
 private theorem root_large : ∀ i : Fin 114, rootCheck (i.val+95) = false := by decide +kernel
