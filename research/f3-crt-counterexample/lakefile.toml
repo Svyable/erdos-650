@@ -204,3 +204,6 @@ name = "WeightWindow"
 
 [[lean_lib]]
 name = "StrictWeight"
+
+[[lean_lib]]
+name = "FiniteBandPowers"

@@ -40,7 +40,7 @@ private theorem finite_diffs (A : Finset ℤ) : (CommonDifferencesThreeTermAP A)
   exact mem_image.mpr ⟨(a,b),mem_product.mpr ⟨ha,hb⟩,h⟩
 
 /-- Use the ordered endpoints of progressions, including the diagonal. -/
-private theorem endpoint_count (A : Finset ℤ) (hA : A.Nonempty) :
+theorem endpoint_count (A : Finset ℤ) (hA : A.Nonempty) :
     ∃ G : Finset (ℤ × ℤ),
       (differences G).card = (CommonDifferencesThreeTermAP A).ncard + 1 ∧
       (G.image Prod.fst).card ≤ A.card ∧
