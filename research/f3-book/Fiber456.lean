@@ -3,12 +3,18 @@ import Mathlib.Data.Finset.Sort
 import Mathlib.Data.Fin.VecNotation
 import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.IntervalCases
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
 /-! A saturated (4,5,6) single-middle inventory forces three full translates.
 Two extremal monotone paths through the sum grid force common-step progressions,
 too few distinct differences for fifteen selected cells. -/
 open Finset
 namespace F3Book
+
+private theorem monoSix (a b c d e f : ℕ) (h1 : a < b) (h2 : b < c)
+    (h3 : c < d) (h4 : d < e) (h5 : e < f) : StrictMono (![a,b,c,d,e,f] : Fin 6 → ℕ) := by
+  intro i j hij
+  fin_cases i <;> fin_cases j <;> norm_num [Fin.lt_def] at hij ⊢ <;> omega
 
 /-- Three full translates of four left marks into six right marks leave at most
 nine distinct differences, provided the outer pools are separated. -/
@@ -34,12 +40,8 @@ theorem full_translate_456 {L R D : Finset ℕ}
   have hq : ∀ i, q i ∈ R := by
     intro i
     fin_cases i <;> exact trans _ (ha _) _ (hD _)
-  have pm : StrictMono p := by
-    intro i j hij
-    fin_cases i <;> fin_cases j <;> simp_all [p, Fin.lt_def] <;> omega
-  have qm : StrictMono q := by
-    intro i j hij
-    fin_cases i <;> fin_cases j <;> simp_all [q, Fin.lt_def] <;> omega
+  have pm : StrictMono p := monoSix _ _ _ _ _ _ (by omega) (by omega) (by omega) (by omega) (by omega)
+  have qm : StrictMono q := monoSix _ _ _ _ _ _ (by omega) (by omega) (by omega) (by omega) (by omega)
   have pe : p = R.orderEmbOfFin hr := R.orderEmbOfFin_unique hr hp pm
   have qe : q = R.orderEmbOfFin hr := R.orderEmbOfFin_unique hr hq qm
   have he := pe.trans qe.symm
@@ -73,7 +75,7 @@ theorem full_translate_456 {L R D : Finset ℕ}
     rw [←pe] at hy'
     subst y
     refine mem_image.mpr ⟨j.val+3-i.val,mem_range.mpr (by omega),?_⟩
-    fin_cases i <;> fin_cases j <;> simp [f,p] <;> omega
+    fin_cases i <;> fin_cases j <;> norm_num [f,p] <;> omega
   calc
     _ ≤ ((range 9).image f).card := card_le_card sub
     _ ≤ (range 9).card := card_image_le
@@ -108,7 +110,7 @@ theorem fiber_456_fifteen {L R T : Finset ℕ} {E : Finset (ℕ × ℕ)}
       have hn4 : n δ = 4 := by
         generalize n δ = k at n4 ce ⊢
         interval_cases k <;> norm_num at * <;> omega
-      have eq : 2*c δ+n δ = n δ*n δ := by rw [hn4]; omega
+      have eq : 2*c δ+n δ = n δ*n δ := by rw [hn4] at ce ⊢; omega
       have hh := fiber_inner (L := L) (R := R) sums (δ := δ)
       have h0 := fiber_complete_inner inj eq
       rw [h0,ht,add_zero] at hh
