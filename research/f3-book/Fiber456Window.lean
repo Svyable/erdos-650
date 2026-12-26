@@ -78,8 +78,8 @@ theorem window_456_at_least_three_exceptions {x : ℝ} {N : ℕ} {S M : Finset �
     (hm : (midBand x N M).card = 5)
     (hr : (rightBand x N M).card = 6)
     (hs : 16 ≤ S.card) :
-    letI := Classical.propDecidable
-    3 ≤ (S.filter fun d => ¬ ∃ b, CenterSingle x N d b).card := by
+    3 ≤ (@Finset.filter ℕ (fun d => ¬ ∃ b, CenterSingle x N d b)
+      (fun _ => Classical.propDecidable _) S).card := by
   classical
   let U := S.filter fun d => ∃ b, CenterSingle x N d b
   let b : ℕ → ℕ := fun d =>
@@ -90,7 +90,8 @@ theorem window_456_at_least_three_exceptions {x : ℝ} {N : ℕ} {S M : Finset �
     have h := (mem_filter.mp hd).2
     simpa only [b, dif_pos h] using Classical.choose_spec h
   have h := window_456_exception_budget W b sub single hl hm hr hs
-  have eq : S \ U = S.filter fun d => ¬ ∃ b, CenterSingle x N d b := by
+  have eq : S \ U = @Finset.filter ℕ (fun d => ¬ ∃ b, CenterSingle x N d b)
+      (fun _ => Classical.propDecidable _) S := by
     ext d
     simp only [U, mem_sdiff, mem_filter]
     tauto
