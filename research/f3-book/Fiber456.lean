@@ -4,6 +4,7 @@ import Mathlib.Data.Fin.VecNotation
 import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import Mathlib.Algebra.BigOperators.Ring.Finset
 
 /-! A saturated (4,5,6) single-middle inventory forces three full translates.
 Two extremal monotone paths through the sum grid force common-step progressions,
@@ -14,7 +15,7 @@ namespace F3Book
 private theorem monoSix (a b c d e f : ℕ) (h1 : a < b) (h2 : b < c)
     (h3 : c < d) (h4 : d < e) (h5 : e < f) : StrictMono (![a,b,c,d,e,f] : Fin 6 → ℕ) := by
   intro i j hij
-  fin_cases i <;> fin_cases j <;> norm_num [Fin.lt_def] at hij ⊢ <;> omega
+  fin_cases i <;> fin_cases j <;> norm_num [Fin.lt_def] at hij <;> norm_num <;> omega
 
 /-- Three full translates of four left marks into six right marks leave at most
 nine distinct differences, provided the outer pools are separated. -/
@@ -59,6 +60,30 @@ theorem full_translate_456 {L R D : Finset ℕ}
     have hh := sep _ (ha 3) _ (hp 0)
     change a 3 < a 0+d 0 at hh
     omega
+  have haform : ∀ i : Fin 4, a i = a 0+i.val*h := by
+    intro i
+    fin_cases i
+    · change a 0 = a 0+0*h
+      omega
+    · change a 1 = a 0+1*h
+      omega
+    · exact A2
+    · exact A3
+  have hpform : ∀ j : Fin 6, p j = a 0+d 0+j.val*h := by
+    intro j
+    fin_cases j
+    · change a 0+d 0 = a 0+d 0+0*h
+      omega
+    · change a 1+d 0 = a 0+d 0+1*h
+      omega
+    · change a 2+d 0 = a 0+d 0+2*h
+      omega
+    · change a 3+d 0 = a 0+d 0+3*h
+      omega
+    · change a 3+d 1 = a 0+d 0+4*h
+      omega
+    · change a 3+d 2 = a 0+d 0+5*h
+      omega
   let f : ℕ → ℕ := fun i => d 0-3*h+i*h
   have sub : ((L ×ˢ R).image fun e => e.2-e.1) ⊆ (range 9).image f := by
     intro z hz
@@ -75,7 +100,8 @@ theorem full_translate_456 {L R D : Finset ℕ}
     rw [←pe] at hy'
     subst y
     refine mem_image.mpr ⟨j.val+3-i.val,mem_range.mpr (by omega),?_⟩
-    fin_cases i <;> fin_cases j <;> norm_num [f,p] <;> omega
+    rw [haform i,hpform j]
+    fin_cases i <;> fin_cases j <;> norm_num [f] <;> omega
   calc
     _ ≤ ((range 9).image f).card := card_le_card sub
     _ ≤ (range 9).card := card_image_le
