@@ -351,10 +351,6 @@ theorem search_of_roots (h : ∀ i < 209, rootCheck i = false) :
   rw [h i (by omega)]
   decide
 
-set_option maxHeartbeats 2000000 in
-theorem pilot_root_zero : rootCheck 0 = false := by decide +kernel
-
-#print axioms pilot_root_zero
 #print axioms catalogue_covers
 #print axioms size_order_fin
 #print axioms search_complete
