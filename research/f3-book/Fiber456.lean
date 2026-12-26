@@ -101,7 +101,12 @@ theorem full_translate_456 {L R D : Finset ℕ}
     subst y
     refine mem_image.mpr ⟨j.val+3-i.val,mem_range.mpr (by omega),?_⟩
     rw [haform i,hpform j]
-    fin_cases i <;> fin_cases j <;> norm_num [f] <;> omega
+    have idx : j.val+3-i.val+i.val = j.val+3 := by omega
+    have mulEq := congrArg (fun k : ℕ => k*h) idx
+    rw [Nat.add_mul, Nat.add_mul] at mulEq
+    change d 0-3*h+(j.val+3-i.val)*h =
+      a 0+d 0+j.val*h-(a 0+i.val*h)
+    omega
   calc
     _ ≤ ((range 9).image f).card := card_le_card sub
     _ ≤ (range 9).card := card_image_le
