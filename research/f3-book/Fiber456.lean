@@ -1,6 +1,8 @@
 import F3Book.FiberGraph
 import Mathlib.Data.Finset.Sort
 import Mathlib.Data.Fin.VecNotation
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.IntervalCases
 
 /-! A saturated (4,5,6) single-middle inventory forces three full translates.
 Two extremal monotone paths through the sum grid force common-step progressions,
@@ -208,6 +210,7 @@ theorem window_456_fifteen {x : ℝ} {N : ℕ} {S M U : Finset ℕ}
     rw [show d1 = d2 by omega]
   · intro e hz
     obtain ⟨d,hd,rfl⟩ := mem_image.mp hz
+    have hb := (tri d hd).1
     exact mem_image.mpr ⟨b d,(tri d hd).2.2.1,by dsimp only; omega⟩
   · exact hl
   · exact hr
