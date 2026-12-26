@@ -224,6 +224,10 @@ def count (p : List ℕ) : ℕ := (p.map fun i => (group i).length).sum
 def antichain (G : List ℕ) : Prop :=
   ∀ a∈G, ∀ b∈G, a<b → a/6<b/6 ∧ b%6<a%6
 
+instance (G : List ℕ) : Decidable (antichain G) := by
+  unfold antichain
+  infer_instance
+
 def chosen (a b c d : Fin 7) : List ℕ :=
   (if a.val<6 then [a.val] else []) ++
   (if b.val<6 then [6+b.val] else []) ++
@@ -247,9 +251,9 @@ theorem size_order {a b : ℕ} (hab : a ≤ b) (hb : b < 209) :
   size_order_fin ⟨a,by omega⟩ ⟨b,hb⟩ hab
 
 theorem Valid.sublist {g : Row} {gs hs : List (List ℕ)}
-    (h : Valid g gs) (sub : hs <+ gs) : Valid g hs := by
-  have hc : cells hs <+ cells gs := sub.flatten
-  have hr : reps hs <+ reps gs := sub.map _
+    (h : Valid g gs) (sub : List.Sublist hs gs) : Valid g hs := by
+  have hc : List.Sublist (cells hs) (cells gs) := sub.flatten
+  have hr : List.Sublist (reps hs) (reps gs) := sub.map _
   exact ⟨h.positive,fun G hG => h.eqs G (sub.subset hG),hc.nodup h.diff,
     fun c hc' c' hc'' => h.diffInj c (hc.subset hc') c' (hc.subset hc''),
     hr.nodup h.sum, fun c hc' c' hc'' => h.sumInj c (hr.subset hc') c' (hr.subset hc'')⟩
@@ -308,9 +312,10 @@ theorem search_complete (fuel lo : ℕ) (pre rest : List ℕ) (total : ℕ)
           rw [Nat.mul_comm rest.length _] at hbound
           rw [Nat.mul_succ]
           omega
+        have subpre : List.Sublist (pre++[i]) (pre++i::rest) := by
+          simpa [List.append_assoc] using (List.sublist_append_left (pre++[i]) rest)
         have hp : Valid g (groups (pre++[i])) :=
-          hvalid.sublist (List.Sublist.map group (by
-            simpa [List.append_assoc] using (List.sublist_append_left (pre++[i]) rest)))
+          hvalid.sublist (subpre.map group)
         have hall : Valid g (groups ((pre++[i])++rest)) := by
           simpa [List.append_assoc] using hvalid
         have hcount' : count (pre++[i]) = total+(group i).length := by
@@ -337,7 +342,8 @@ theorem search_of_roots (h : ∀ i < 209, rootCheck i = false) :
   apply List.any_eq_false.mpr
   intro i hi
   have hi' := List.mem_range'.mp hi
-  exact h i (by omega)
+  rw [h i (by omega)]
+  decide
 
 set_option maxHeartbeats 2000000 in
 theorem pilot_root_zero : rootCheck 0 = false := by decide +kernel
