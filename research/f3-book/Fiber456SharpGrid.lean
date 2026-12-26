@@ -173,12 +173,12 @@ theorem grid_456_upper (closed : search 5 0 [] 0 = false) {F : Finset ℕ} {g : 
     have hm := (hg c).mpr hc
     intro he
     rw [he] at hm
-    simpa using hm
+    simp at hm
   have headMem : ∀ i∈P, (group i).headD 0 ∈ group i := by
     intro i hi
     cases he : group i with
     | nil => exact (groupNonempty i hi he).elim
-    | cons c cs => simp [he]
+    | cons c cs => simp
   have hdP : ∀ i∈P, (group i).Nodup := by
     intro i hi
     obtain ⟨v,hv,rfl⟩ := (memP i).mp hi
@@ -242,7 +242,7 @@ theorem grid_456_upper (closed : search 5 0 [] 0 = false) {F : Finset ℕ} {g : 
   have ht : 14 ≤ 0+count P := by omega
   have go := search_complete 5 0 [] P 0 (by simpa using valid) Plen Pbound Psort (by rfl) ht
   rw [closed] at go
-  contradiction
+  exact Bool.noConfusion go
 
 #print axioms grid_456_upper
 end F3Book.Sharp456
