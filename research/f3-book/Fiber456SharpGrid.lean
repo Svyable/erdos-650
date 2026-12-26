@@ -11,7 +11,6 @@ theorem rowChoice_mem {F : Finset ℕ} {i : ℕ} (h : (rowChoice F i).val < 6) :
   by_cases hs : ∃ c∈F, c/6=i
   · obtain ⟨hc,hr⟩ := Classical.choose_spec hs
     simp only [rowChoice,dif_pos hs]
-    change i*6+(Classical.choose hs)%6 ∈ F
     rw [show i*6+(Classical.choose hs)%6 = Classical.choose hs by omega]
     exact hc
   · simp [rowChoice,hs] at h
@@ -31,7 +30,7 @@ theorem mem_chosen (a b c d : Fin 7) (k : ℕ) :
     k ∈ chosen a b c d ↔ (a.val<6 ∧ k=a.val) ∨ (b.val<6 ∧ k=6+b.val) ∨
       (c.val<6 ∧ k=12+c.val) ∨ (d.val<6 ∧ k=18+d.val) := by
   unfold chosen
-  split_ifs <;> simp_all [List.mem_append] <;> tauto
+  split_ifs <;> simp_all <;> omega
 
 noncomputable def pickGroup (F : Finset ℕ) : List ℕ :=
   chosen (rowChoice F 0) (rowChoice F 1) (rowChoice F 2) (rowChoice F 3)
@@ -154,12 +153,12 @@ theorem grid_456_upper (closed : search 5 0 [] 0 = false) {F : Finset ℕ} {g : 
   have memP : ∀ i, i∈P ↔ ∃ v∈V, id v=i := by
     intro i
     simp [P]
-  have Psort : P.Pairwise (·<·) := (V.image id).sortedLT_sort
+  have Psort : P.Pairwise (·<·) := (V.image id).sortedLT_sort.pairwise
   have Pnodup : P.Nodup := (V.image id).sort_nodup _
   have Plen : P.length ≤ 5 := by
     simp only [P,Finset.length_sort,Finset.card_image_of_injOn idInj]
     exact hSum
-  have Pbound : ∀ i∈P, 0≤i ∧ i<209 := by
+  have Pbound : ∀ i ∈ P, 0 ≤ i ∧ i < 209 := by
     intro i hi
     obtain ⟨v,hv,rfl⟩ := (memP i).mp hi
     exact ⟨Nat.zero_le _,id_lt v hv⟩
@@ -209,7 +208,7 @@ theorem grid_456_upper (closed : search 5 0 [] 0 = false) {F : Finset ℕ} {g : 
     exact List.nodup_flatMap.mpr ⟨hdP,pairwise_mem_imp Psort
       (fun i hi j hj hlt => disj i hi j hj (ne_of_lt hlt))⟩
   have repNodup : (reps (groups P)).Nodup := by
-    change (P.map (fun i => (group i).headD 0)).Nodup
+    simp only [reps,groups,List.map_map,Function.comp_def]
     apply Pnodup.map_on
     intro i hi j hj h
     by_contra hne
@@ -224,8 +223,7 @@ theorem grid_456_upper (closed : search 5 0 [] 0 = false) {F : Finset ℕ} {g : 
     · intro c hc d hd he
       exact hDiff c ((cellsEq c).mp hc) d ((cellsEq d).mp hd) he
     · intro c hc d hd he
-      change c∈P.map (fun i => (group i).headD 0) at hc
-      change d∈P.map (fun i => (group i).headD 0) at hd
+      simp only [reps,groups,List.map_map,Function.comp_def] at hc hd
       obtain ⟨i,hi,rfl⟩ := List.mem_map.mp hc
       obtain ⟨j,hj,rfl⟩ := List.mem_map.mp hd
       obtain ⟨v,hv,rfl⟩ := (memP i).mp hi
