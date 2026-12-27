@@ -133,7 +133,7 @@ theorem realize_signed_cells (E : Finset (ℕ×ℕ)) (B : ℕ)
     rw [Nat.cast_mul,Nat.cast_sub hp'] at h
     have hl : ((l p : ℕ):ℤ) = (X:ℤ)-((K:ℤ)*(2*B-2*(p.1:ℤ))) := by
       dsimp [l,T]
-      rw [Nat.cast_add,Nat.cast_sub (by omega : 2*z≤X)]
+      rw [Nat.cast_sub (by omega : 2*z≤X)]
       push_cast
       dsimp [z]
       push_cast
@@ -239,6 +239,7 @@ theorem realize_signed_cells (E : Finset (ℕ×ℕ)) (B : ℕ)
       rfl
     rw [eq,card_image_of_injective]
     intro u v e
+    change T+2*(K*u)=T+2*(K*v) at e
     exact Nat.eq_of_mul_eq_mul_left Kpos (by omega)
   have Ccard : C.card=(E.image fun p => p.1+p.2).card := by
     have eq : C=(E.image fun p => p.1+p.2).image (fun y => T+P+K*y+z) := by
@@ -250,6 +251,7 @@ theorem realize_signed_cells (E : Finset (ℕ×ℕ)) (B : ℕ)
       omega
     rw [eq,card_image_of_injective]
     intro u v e
+    change T+P+K*u+z=T+P+K*v+z at e
     exact Nat.eq_of_mul_eq_mul_left Kpos (by omega)
   have Rcard : R.card=(E.image Prod.snd).card := by
     have eq : R=(E.image Prod.snd).image (fun y => T+2*P+2*(K*y)+2*z) := by
@@ -257,6 +259,7 @@ theorem realize_signed_cells (E : Finset (ℕ×ℕ)) (B : ℕ)
       rfl
     rw [eq,card_image_of_injective]
     intro u v e
+    change T+2*P+2*(K*u)+2*z=T+2*P+2*(K*v)+2*z at e
     exact Nat.eq_of_mul_eq_mul_left Kpos (by omega)
   have disj1 : L∩C=∅ := by
     ext m
