@@ -136,7 +136,6 @@ theorem realize_signed_cells (E : Finset (ℕ×ℕ)) (B : ℕ)
       rw [Nat.cast_sub (by omega : 2*z≤X)]
       push_cast
       dsimp [z]
-      push_cast
       ring
     have dl : (d p:ℤ) ∣ (l p:ℤ) := by
       rw [hl]
