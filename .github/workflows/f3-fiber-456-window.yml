@@ -1,0 +1,129 @@
+name: Sharp 456 actual-window transport
+on:
+  push:
+    branches: [research/f3-book-456-window]
+    paths: ['research/f3-book/Fiber456Window.lean', '.github/workflows/f3-fiber-456-window.yml']
+  pull_request:
+    paths: ['research/f3-book/Fiber456Window.lean', '.github/workflows/f3-fiber-456-window.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: 0df444a360eaa60ab8c11dca51a86af692955474
+          path: mathlib-pinned
+          persist-credentials: false
+      - name: Prepare pinned imports
+        working-directory: mathlib-pinned
+        run: |
+          set -euo pipefail
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          lake exe cache get Mathlib.Algebra.BigOperators.Group.Finset.Sigma Mathlib.Data.Real.Basic Mathlib.Data.Finset.Powerset Mathlib.Data.Finset.Max Mathlib.Tactic.Linarith Mathlib.Data.Finset.Sort Mathlib.Data.Fin.VecNotation Mathlib.Tactic.FinCases Mathlib.Tactic.IntervalCases Mathlib.Algebra.Order.BigOperators.Group.Finset Mathlib.Algebra.BigOperators.Ring.Finset Mathlib.Tactic Mathlib.Data.List.OfFn Mathlib.Data.List.Nodup Mathlib.Data.List.Flatten
+      - uses: actions/download-artifact@v4
+        with:
+          name: sharp456-base
+          path: mathlib-pinned/.lake/build/lib/lean/F3Book
+          run-id: 52009297156
+          repository: Svyable/erdos-650
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sharp456-shard-*
+          path: mathlib-pinned/.lake/build/lib/lean/F3Book
+          merge-multiple: true
+          run-id: 52009297156
+          repository: Svyable/erdos-650
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sharp456-recovery-*
+          path: mathlib-pinned/.lake/build/lib/lean/F3Book
+          merge-multiple: true
+          run-id: 52013584607
+          repository: Svyable/erdos-650
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sharp456-recovery3-*
+          path: mathlib-pinned/.lake/build/lib/lean/F3Book
+          merge-multiple: true
+          run-id: 52014206876
+          repository: Svyable/erdos-650
+          github-token: ${{ github.token }}
+      - name: Final sharp source assembly and independent replay
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object "research/f3-book/WindowAnchor.lean")" = "e53c39b94fc7ec1ad2da52593e46f7bffa839456"
+          test "$(git hash-object "research/f3-book/MiddleBand.lean")" = "10eaed3ece97ae0f72c234f67fbff51068dccd26"
+          test "$(git hash-object "research/f3-book/FiberGraph.lean")" = "bd21fc33f1946918b07c18100190a10c630bc3ad"
+          test "$(git hash-object "research/f3-book/Fiber456.lean")" = "1729e7534f63212e59d1354f5874917ac208896c"
+          test "$(git hash-object "research/f3-book/Fiber456SharpCore.lean")" = "041b0daaa7e7e0c3ee9f8af6f4b3917981e2d2ad"
+          test "$(git hash-object "research/f3-book/Fiber456SharpSearch.lean")" = "430b0af9f5ca99e5d622554ef534b2249c88ab75"
+          test "$(git hash-object "research/f3-book/Fiber456SharpGrid.lean")" = "780baa5840b913fe347bf88b018ff5fb8c9ccd2f"
+          test "$(git hash-object "research/f3-book/Fiber456SharpActual.lean")" = "1dccf3cf17ace24fcb8ce6413b354ff67322c982"
+          test "$(git hash-object "research/f3-book/Fiber456SharpSecond.lean")" = "7e590e2e0914d3d5d1a1aab13665484921ba13ab"
+          test "$(git hash-object "research/f3-book/Fiber456SharpShard0.lean")" = "f3022a96c6214f257311e099ee93d65777e4bfe3"
+          test "$(git hash-object "research/f3-book/Fiber456SharpShard1.lean")" = "5b381bcb885ef5ae549d5a8d136d676b162dbc61"
+          test "$(git hash-object "research/f3-book/Fiber456SharpShard2.lean")" = "99df5d3768fd0acd351bfa508192e812bef6c4b9"
+          test "$(git hash-object "research/f3-book/Fiber456SharpShard5.lean")" = "545e00a4a2b408e271d979f72d799b0cac379c95"
+          test "$(git hash-object "research/f3-book/Fiber456SharpRecovery0.lean")" = "1c49b29550bf92b11b22f21a2335391b63f84925"
+          test "$(git hash-object "research/f3-book/Fiber456SharpRecovery1.lean")" = "aa20edb8efcb44a6e71f0657018c4356ec6f6988"
+          test "$(git hash-object "research/f3-book/Fiber456SharpRecovery2.lean")" = "d3a8db623c61d75c961b4c1634f8fb4118e48f96"
+          test "$(git hash-object "research/f3-book/Fiber456SharpRecovery3.lean")" = "08fbc7599f38e04b37760fa6b814d2c14b84c282"
+          test "$(git hash-object "research/f3-book/Fiber456SharpRecovery4.lean")" = "03499fd08361920bf236041cd98de611f971a1e2"
+          test "$(git hash-object "research/f3-book/Fiber456SharpRecovery5.lean")" = "67bb4300c191b3906c1a9da077bff81378ec7989"
+          test "$(git hash-object "research/f3-book/Fiber456SharpRecovery6.lean")" = "632ac7c4a68a8216cc47f5515c74fb0bc90c7edd"
+          test "$(git hash-object "research/f3-book/Fiber456SharpRecovery7.lean")" = "173e434ef273811290e6d74521e07532ffc94485"
+          test "$(git hash-object "research/f3-book/Fiber456SharpRecovery8.lean")" = "5a6821cb8d473591b08d5590beaa984f811998e5"
+          test "$(git hash-object "research/f3-book/Fiber456SharpRecovery9.lean")" = "1d79bd83a08d5caba639f3e758a395eb074b698d"
+          test "$(git hash-object "research/f3-book/Fiber456Sharp.lean")" = "5af2e5c52ea9a42bfb7c5bd999b42d5c8fc70c2f"
+          src="$PWD/research/f3-book"
+          cd mathlib-pinned
+          (cd .lake/build/lib/lean/F3Book
+            test "$(cat BASE-HEAD)" = "0920186f51aa94b826d3443315fbab7114d8e5f2"; sha256sum -c BASE-SHA256
+            for k in 0 1 2 5; do test "$(cat SHARD-$k-HEAD)" = "0920186f51aa94b826d3443315fbab7114d8e5f2"; sha256sum -c "SHARD-$k-SHA256"; done
+            test "$(cat SECOND-HEAD)" = "a0ce7207e837b4d8f198b27b608abede862acf6a"; sha256sum -c SECOND-SHA256
+            for k in {0..4}; do test "$(cat RECOVERY-$k-HEAD)" = "a0ce7207e837b4d8f198b27b608abede862acf6a"; sha256sum -c "RECOVERY-$k-SHA256"; done
+            for k in {5..9}; do test "$(cat RECOVERY-$k-HEAD)" = "c82a34572f67c6d29fbbfd18b5a017dccf6eed93"; sha256sum -c "RECOVERY-$k-SHA256"; done)
+          mkdir -p F3Book
+          f=Fiber456Sharp
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$src/$f.lean"; then exit 1; fi
+          cp "$src/$f.lean" "F3Book/$f.lean"
+          lake env lean -DwarningAsError=true -o ".lake/build/lib/lean/F3Book/$f.olean" "F3Book/$f.lean" | tee "$f.log"
+          lake env leanchecker -v "F3Book.$f"
+          python3 - <<'PY'
+          import pathlib,re
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",pathlib.Path("Fiber456Sharp.log").read_text())
+          names={'F3Book.Sharp456.root_16','F3Book.Sharp456.root_15','F3Book.Sharp456.search_closed','F3Book.Sharp456.fiber_456_at_most13','F3Book.Sharp456.sharp_witness'}
+          assert len(rows)==len(names) and {x for x,_ in rows}==names,rows
+          assert all({a for a in ax.split(', ') if a} <= {'propext','Classical.choice','Quot.sound'} for _,ax in rows),rows
+          print("SHARP456_FINAL_AUDIT_PASS",len(rows))
+          PY
+          f=Fiber456Window
+          if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' "$src/$f.lean"; then exit 1; fi
+          cp "$src/$f.lean" "F3Book/$f.lean"
+          lake env lean -DwarningAsError=true -o ".lake/build/lib/lean/F3Book/$f.olean" "F3Book/$f.lean" | tee "$f.log"
+          lake env leanchecker -v "F3Book.$f"
+          python3 - <<'PY'
+          import pathlib,re
+          rows=re.findall(r"'([^']+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",pathlib.Path("Fiber456Window.log").read_text())
+          names={'F3Book.window_456_at_most13','F3Book.window_456_exception_budget','F3Book.window_456_at_least_three_exceptions'}
+          assert len(rows)==len(names) and {x for x,_ in rows}==names,rows
+          assert all({a for a in ax.split(', ') if a} <= {'propext','Classical.choice','Quot.sound'} for _,ax in rows),rows
+          print("SHARP456_WINDOW_AUDIT_PASS",len(rows))
+          PY
