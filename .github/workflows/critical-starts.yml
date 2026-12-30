@@ -1,0 +1,27 @@
+name: Critical starts
+on:
+  pull_request:
+    paths: ['research/critical-starts/**', '.github/workflows/critical-starts.yml']
+  push:
+    paths: ['research/critical-starts/**', '.github/workflows/critical-starts.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - working-directory: research/critical-starts
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y elan
+          elan toolchain install "$(cat lean-toolchain)"
+          export LEAN_PATH="$PWD"
+          lean -DwarningAsError=true -o CriticalStarts.olean CriticalStarts.lean
+          lean Audit.lean | tee audit.log
+          test "$(grep -Fc 'depends on axioms: [propext, Classical.choice, Quot.sound]' audit.log)" = 4
+          "$(lean --print-prefix)/bin/leanchecker" -v CriticalStarts
