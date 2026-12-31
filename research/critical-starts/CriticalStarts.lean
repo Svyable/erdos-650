@@ -12,7 +12,7 @@ def Match (A : Nat → Prop) (r L x : Nat) : Prop :=
 def Critical (A : Nat → Prop) (r L x : Nat) : Prop :=
   ∃ d, A d ∧ d ∣ x ∧ L < d * r ∧ ¬ d ∣ L
 
-private theorem spare {r d x : Nat} (hd : 0 < d) (b : Fin r → Nat)
+theorem spare {r d x : Nat} (hd : 0 < d) (b : Fin r → Nat)
     (p : Fin r) (hp : b p = x) :
     ∃ k : Fin r, ∀ i, b i ≠ x + d * (k.val + 1) := by
   let f := fun k : Fin r => x + d * (k.val + 1)

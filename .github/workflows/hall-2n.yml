@@ -1,0 +1,43 @@
+name: Hall 2N
+on:
+  pull_request:
+    paths: ['research/critical-starts/**', '.github/workflows/hall-2n.yml']
+permissions:
+  contents: read
+jobs:
+  bridge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: leanprover-community/mathlib4
+          ref: fc4f59e577feb1a4956671bc04ac18aaaf8cd842
+          path: mathlib
+          persist-credentials: false
+      - name: Restore pinned Mathlib
+        working-directory: mathlib
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y elan
+          elan toolchain install "$(cat lean-toolchain)"
+          lake exe cache get
+          lake env printenv LEAN_PATH | python3 -c 'import os,sys;print(":".join(map(os.path.abspath,sys.stdin.read().strip().split(":"))))' > ../paths
+      - name: Rebuild and replay
+        working-directory: research/critical-starts
+        run: |
+          set -euo pipefail
+          export LEAN_PATH="$PWD:$(cat ../../paths)"
+          for m in CriticalStarts Strict Sharp2N ProvedAPI Bridge; do
+            lean -o "$m.olean" "$m.lean"
+            "$(lean --print-prefix)/bin/leanchecker" -v "$m"
+          done
+          echo 'import Bridge' > CheckBridge.lean
+          for n in Critical.strict_loss Critical.sharp2N Critical.five_after windowMatching_real_iff_sparse shift_one loss_cut integer_iff period_iff windowMatching_real_iff_critical f_eq_sSup_critical; do
+            echo "#print axioms Erdos650.$n" >> CheckBridge.lean
+          done
+          lean CheckBridge.lean | tee audit-bridge.log
+          test "$(grep -Fc 'depends on axioms: [propext, Classical.choice, Quot.sound]' audit-bridge.log)" = 10
