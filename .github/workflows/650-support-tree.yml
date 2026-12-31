@@ -1,0 +1,63 @@
+name: Erdős 650 rooted support tree
+on:
+  pull_request:
+    paths:
+      - 'research/hall-support-tree/**'
+      - '.github/workflows/650-support-tree.yml'
+  push:
+    branches: ['research/650-rooted-support-tree-dec12']
+    paths:
+      - 'research/hall-support-tree/**'
+      - '.github/workflows/650-support-tree.yml'
+permissions:
+  contents: read
+jobs:
+  certify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Pin Mathlib
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/support-mathlib"
+          git -C "$RUNNER_TEMP/support-mathlib" remote add origin https://github.com/leanprover-community/mathlib4.git
+          git -C "$RUNNER_TEMP/support-mathlib" fetch --depth 1 origin 065356127b1dc0016f66b7283ce0ce2c4055aa55
+          git -C "$RUNNER_TEMP/support-mathlib" checkout --detach FETCH_HEAD
+          test "$(cat "$RUNNER_TEMP/support-mathlib/lean-toolchain")" = "leanprover/lean4:v4.35.0-rc2"
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          lake-package-directory: ${{ runner.temp }}/support-mathlib
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-github-cache: false
+          use-mathlib-cache: true
+      - name: Compile exact source and audit axioms
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          cp research/hall-support-tree/SupportTree.lean "$RUNNER_TEMP/support-mathlib/SupportTree.lean"
+          cd "$RUNNER_TEMP/support-mathlib"
+          ! grep -nE '\b(sorry|admit|native_decide)\b|^axiom ' SupportTree.lean
+          lake env lean -DwarningAsError=true SupportTree.lean | tee first.log
+          lake env lean -DwarningAsError=true SupportTree.lean | tee second.log
+          diff -u first.log second.log
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          expected={'Erdos650.SupportTree.'+s for s in 'child_matching all_reachable rooted_exists strict_of_rooted strict_iff_rooted actual_edge'.split()}
+          allowed={'propext','Classical.choice','Quot.sound'}
+          reports=re.findall(r"^'([^']+)' (?:depends on axioms: \[([^\]]*)\]|does not depend on any axioms)$",Path('first.log').read_text(),re.M)
+          if len(reports)!=len(expected) or {n for n,_ in reports}!=expected: raise RuntimeError(reports)
+          for n,ax in reports:
+              if set(filter(None,(a.strip() for a in ax.split(','))))-allowed: raise RuntimeError((n,ax))
+          PY
+      - name: Independent exact controls
+        run: |
+          python3 research/hall-support-tree/check.py
+          python3 -O research/hall-support-tree/check.py
