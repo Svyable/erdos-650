@@ -44,7 +44,7 @@ the left endpoint, every occupied point must be on that row. -/
 private theorem locked {A : Nat → Prop} {r N x : Nat} {a b : Fin r → Nat}
     (ia : Function.Injective a) (ib : Function.Injective b) (ma : ∀ i, A (a i))
     (win : ∀ i, x < b i ∧ b i ≤ x+1+(2*N-1)) (dv : ∀ i, a i ∣ b i)
-    (p : Fin r) (hp : b p = x+1) (hd : 0 < a p) (bound : a p*r ≤ 2*N)
+    (p : Fin r) (hp : b p = x+1) (hd : 0 < a p) (bound : a p*(r-1) < 2*N)
     (bad : ¬ Match A r (2*N-1) (x+1)) : ∀ i, a p ∣ b i := by
   let f := fun k : Fin r => x+1+a p*k.val
   have hf : Function.Injective f := by
@@ -60,7 +60,7 @@ private theorem locked {A : Nat → Prop} {r N x : Nat} {a b : Fin r → Nat}
     intro no
     have free : ∀ i, b i ≠ f k := fun i e => no (List.mem_map.mpr ⟨i,List.mem_finRange _,e⟩)
     have ne := free p
-    have ub := Nat.mul_lt_mul_of_pos_left k.isLt hd
+    have ub := Nat.mul_le_mul_left (a p) (show k.val ≤ r-1 by omega)
     unfold f at ne
     apply bad
     refine ⟨a,_,ia,replace_one ib p free,ma,?_,?_⟩
@@ -90,11 +90,11 @@ private theorem locked {A : Nat → Prop} {r N x : Nat} {a b : Fin r → Nat}
   simp at this
   omega
 
-/-- For the original 2N problem even d*r = 2N cannot cause loss. -/
+/-- In the original problem even r-1 available multiples suffice to repair the shift. -/
 theorem strict_loss {A : Nat → Prop} {r N x : Nat}
     (ha : ∀ d, A d → 1 ≤ d ∧ d ≤ N)
     (old : Match A r (2*N-1) x) (bad : ¬ Match A r (2*N-1) (x+1)) :
-    ∃ d, A d ∧ d ∣ x+1 ∧ 2*N < d*r ∧ ¬ d ∣ 2*N-1 := by
+    ∃ d, A d ∧ d ∣ x+1 ∧ 2*N ≤ d*(r-1) ∧ ¬ d ∣ 2*N-1 := by
   obtain ⟨a,b,ia,ib,ma,win,dv⟩ := old
   by_cases lost : ∃ p, b p = x+1
   · obtain ⟨p,hp⟩ := lost
@@ -116,7 +116,7 @@ theorem strict_loss {A : Nat → Prop} {r N x : Nat}
         · exact dv i
     have nn := (ha _ (ma p)).2
     refine ⟨_,ma p,dx,?_,?_⟩
-    · apply Nat.lt_of_not_ge
+    · apply Nat.le_of_not_lt
       intro bound
       have big : N < a p*r := by
         apply Nat.lt_of_not_ge
