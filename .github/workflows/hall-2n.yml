@@ -36,8 +36,8 @@ jobs:
             "$(lean --print-prefix)/bin/leanchecker" -v "$m"
           done
           echo 'import Bridge' > CheckBridge.lean
-          for n in Critical.strict_loss Critical.sharp2N Critical.five_after loss_cut integer_iff period_iff windowMatching_real_iff_critical f_eq_sSup_critical; do
+          for n in Critical.strict_loss Critical.sharp2N Critical.five_after windowMatching_real_iff_sparse shift_one loss_cut integer_iff period_iff windowMatching_real_iff_critical f_eq_sSup_critical; do
             echo "#print axioms Erdos650.$n" >> CheckBridge.lean
           done
           lean CheckBridge.lean | tee audit-bridge.log
-          test "$(grep -Fc 'depends on axioms: [propext, Classical.choice, Quot.sound]' audit-bridge.log)" = 8
+          test "$(grep -Fc 'depends on axioms: [propext, Classical.choice, Quot.sound]' audit-bridge.log)" = 10
