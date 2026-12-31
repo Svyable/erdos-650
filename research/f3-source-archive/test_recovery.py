@@ -4,7 +4,8 @@ Positive: 28 synthetic preserved wrappers (26 donors + lower-workspace
 + close-sixteen-sources) yield the 32-source closure, binaries and
 disconnected controls excluded, SHA256SUMS verifies.
 Falsifiers (each must be rejected): altered inner digest pin, wrapper
-missing its inner zip, PROVENANCE.txt naming the wrong source run,
+missing its inner zip, missing or misleading PROVENANCE.txt, wrong or
+conflicting source run,
 wrapper SHA256SUMS disagreeing with the pin.
 Boundary: exactly the 28-input / 26-donor shape collect.py requires.
 Checks raise explicitly so they survive python3 -O.
@@ -96,7 +97,8 @@ with tempfile.TemporaryDirectory() as t:
             inner_bytes = orig.read(inputs[0]['inner'])
         with zipfile.ZipFile(buf, 'w') as w:
             w.writestr(inputs[0]['inner'], inner_bytes)
-            w.writestr('PROVENANCE.txt', provenance)
+            if provenance is not None:
+                w.writestr('PROVENANCE.txt', provenance)
             w.writestr('SHA256SUMS', sums)
         return buf.getvalue()
 
@@ -115,9 +117,16 @@ with tempfile.TemporaryDirectory() as t:
     rejected(inputs, b'unexpected provenance', 'wrong source run',
              wrapper=rewrap('source_run=1\n',
                             inputs[0]['sha256'] + '  ' + inputs[0]['inner'] + '\n'))
+    good_sums = inputs[0]['sha256'] + '  ' + inputs[0]['inner'] + '\n'
+    rejected(inputs, b'missing or duplicate provenance', 'missing provenance',
+             wrapper=rewrap(None, good_sums))
+    rejected(inputs, b'unexpected provenance', 'misleading source-run field',
+             wrapper=rewrap('not_source_run=50578012427\n', good_sums))
+    rejected(inputs, b'unexpected provenance', 'conflicting source-run fields',
+             wrapper=rewrap('source_run=50578012427\nsource_run=1\n', good_sums))
     rejected(inputs, b'wrapper SHA256SUMS mismatch', 'wrapper sums != pin',
              wrapper=rewrap('source_run=50578012427\n',
                             '0' * 64 + '  ' + inputs[0]['inner'] + '\n'))
     print('32 sources ordered, binaries and disconnected controls excluded, '
           'preserved wrappers unwrapped, inner digests verified, '
-          '5 falsifiers rejected')
+          '8 falsifiers rejected')
