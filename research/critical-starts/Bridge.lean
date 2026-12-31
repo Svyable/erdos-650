@@ -66,7 +66,7 @@ theorem integer_iff (A : Finset ℕ) (r N x : ℕ) :
   simp only [WindowMatching, Match, e]
 
 def Test (A : Finset ℕ) (r N x : ℕ) : Prop :=
-  x = 1 ∨ ((∃ d ∈ A, d ∣ x ∧ 2*N < d*r ∧ ¬ d ∣ 2*N-1) ∧ Tight A r (2*N-1) x)
+  x = 1 ∨ ((∃ d ∈ A, d ∣ x ∧ 2*N ≤ d*(r-1) ∧ ¬ d ∣ 2*N-1) ∧ Tight A r (2*N-1) x)
 
 theorem period_iff (A : Finset ℕ) (r N P : ℕ) (ha : A ⊆ Finset.Icc 1 N) :
     (∀ x : ℕ, x ∈ Finset.Icc 1 P → WindowMatching A r (2*N) x) ↔
@@ -100,5 +100,39 @@ theorem f_eq_sSup_critical (m : ℕ) :
   simp only [Set.mem_ofPred_eq]
   exact forall_congr' fun N => forall_congr' fun A => forall_congr' fun ha =>
     forall_congr' fun _ => period_iff A r N _ ha
+
+/-- Cheap arithmetic screen, without enumerating Hall cuts. -/
+theorem windowMatching_real_iff_sparse (A : Finset ℕ) (r N : ℕ)
+    (ha : A ⊆ Finset.Icc 1 N) :
+    (∀ x : ℝ, 1 ≤ x → WindowMatching A r (2 * N) x) ↔
+      ∀ x : ℕ, x ∈ Finset.Icc 1 (A.lcm id) →
+        (x = 1 ∨ ∃ d ∈ A, d ∣ x ∧ 2 * N ≤ d * (r - 1) ∧ ¬ d ∣ 2 * N - 1) →
+          WindowMatching A r (2 * N) x := by
+  constructor
+  · intro h x hx _
+    exact h x (by exact_mod_cast (Finset.mem_Icc.mp hx).1)
+  · intro h
+    apply (windowMatching_real_iff_critical A r N ha).mpr
+    intro x hx test
+    exact h x hx (Or.imp id (fun h => h.1) test)
+
+/-- A single shift can destroy at most one pair. -/
+theorem shift_one {A : Finset ℕ} {r N x : ℕ}
+    (h : WindowMatching A (r+1) (2*N) x) :
+    WindowMatching A r (2*N) ((x+1 : ℕ) : ℝ) := by
+  obtain ⟨a,b,ia,ib,ha,win,dv⟩ := (integer_iff A (r+1) N x).mp h
+  obtain ⟨p,hp⟩ : ∃ p : Fin (r+1), ∀ i, b i = x+1 → i = p := by
+    by_cases e : ∃ i, b i = x+1
+    · obtain ⟨p,hp⟩ := e
+      exact ⟨p,fun i hi => ib (hi.trans hp.symm)⟩
+    · exact ⟨0,fun i hi => (e ⟨i,hi⟩).elim⟩
+  apply (integer_iff A r N (x+1)).mpr
+  refine ⟨a ∘ p.succAbove,b ∘ p.succAbove,ia.comp (Fin.succAbove_right_injective (p := p)),
+    ib.comp (Fin.succAbove_right_injective (p := p)),fun i => ha (p.succAbove i),?_,fun i => dv (p.succAbove i)⟩
+  intro i
+  have := win (p.succAbove i)
+  have ne : b (p.succAbove i) ≠ x+1 := fun e => Fin.succAbove_ne p i (hp _ e)
+  simp only [Function.comp_apply]
+  omega
 
 end Erdos650
