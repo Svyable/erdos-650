@@ -1,5 +1,6 @@
 import ProvedAPI
-import CriticalStarts
+import Strict
+import Sharp2N
 
 namespace Erdos650
 open Critical
@@ -65,9 +66,9 @@ theorem integer_iff (A : Finset ℕ) (r N x : ℕ) :
   simp only [WindowMatching, Match, e]
 
 def Test (A : Finset ℕ) (r N x : ℕ) : Prop :=
-  x = 1 ∨ (Critical.Critical (· ∈ A) r (2*N-1) x ∧ Tight A r (2*N-1) x)
+  x = 1 ∨ ((∃ d ∈ A, d ∣ x ∧ 2*N < d*r ∧ ¬ d ∣ 2*N-1) ∧ Tight A r (2*N-1) x)
 
-theorem period_iff (A : Finset ℕ) (r N P : ℕ) (ha : ∀ d ∈ A, 0 < d) :
+theorem period_iff (A : Finset ℕ) (r N P : ℕ) (ha : A ⊆ Finset.Icc 1 N) :
     (∀ x : ℕ, x ∈ Finset.Icc 1 P → WindowMatching A r (2*N) x) ↔
       ∀ x : ℕ, x ∈ Finset.Icc 1 P → Test A r N x → WindowMatching A r (2*N) x := by
   simp only [integer_iff, Finset.mem_Icc]
@@ -81,14 +82,14 @@ theorem period_iff (A : Finset ℕ) (r N P : ℕ) (ha : ∀ d ∈ A, 0 < d) :
     · exact h _ hx (.inl (by omega))
     have prev := ih (by omega)
     by_contra bad
-    exact bad (h _ hx (.inr ⟨fun safe => bad (step ha prev safe),loss_cut prev bad⟩))
+    exact bad (h _ hx (.inr ⟨strict_loss (fun _ h => Finset.mem_Icc.mp (ha h)) prev bad,loss_cut prev bad⟩))
 
 theorem windowMatching_real_iff_critical (A : Finset ℕ) (r N : ℕ)
     (ha : A ⊆ Finset.Icc 1 N) :
     (∀ x : ℝ, 1 ≤ x → WindowMatching A r (2*N) x) ↔
       ∀ x : ℕ, x ∈ Finset.Icc 1 (A.lcm id) → Test A r N x → WindowMatching A r (2*N) x := by
   have hp : ∀ d ∈ A, 0 < d := fun _ h => (Finset.mem_Icc.mp (ha h)).1
-  exact (windowMatching_real_iff_lcm A r (2*N) hp).trans (period_iff A r N _ hp)
+  exact (windowMatching_real_iff_lcm A r (2*N) hp).trans (period_iff A r N _ ha)
 
 theorem f_eq_sSup_critical (m : ℕ) :
     f m = sSup {r : ℕ | ∀ N : ℕ, ∀ A ⊆ Finset.Icc 1 N, A.card = m →
@@ -96,8 +97,8 @@ theorem f_eq_sSup_critical (m : ℕ) :
   rw [f_eq_sSup_finite_starts]
   apply congrArg sSup
   ext r
-  simp only [Set.mem_setOf_eq]
+  simp only [Set.mem_ofPred_eq]
   exact forall_congr' fun N => forall_congr' fun A => forall_congr' fun ha =>
-    forall_congr' fun _ => period_iff A r N _ (fun _ h => (Finset.mem_Icc.mp (ha h)).1)
+    forall_congr' fun _ => period_iff A r N _ ha
 
 end Erdos650
