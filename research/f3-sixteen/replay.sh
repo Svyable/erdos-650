@@ -6,14 +6,14 @@ test "$(git -C counter rev-parse HEAD)" = 3acb8b6f055d35bfe391f93efc6a95daa966e9
 export ELAN_TOOLCHAIN="$(cat "$m/lean-toolchain")"
 w=$(mktemp -d)
 trap 'rm -rf "$w"' EXIT
-cp research/f3-fourteen-middle3/{WindowBudget,PacketRanks,PacketRules,PacketClosure,PacketWindow}.lean "$w/"
+cp research/f3-fourteen-middle3/{WindowBudget,OffGrid,PacketRanks,PacketRules,PacketClosure,PacketWindow}.lean "$w/"
 cp counter/research/f3-crt-counterexample/{PinnedDefinitions,ThreePools,ApexAdapter,GadgetCRT,FinalGadgets}.lean "$w/"
 cp research/f3-sixteen/*.lean "$w/"
 cd "$w"
 export LEAN_PATH="$w:$m/.lake/build/lib/lean"
 for d in "$m"/.lake/packages/*/.lake/build/lib/lean; do export LEAN_PATH="$LEAN_PATH:$d"; done
 if grep -En '\b(sorry|admit|native_decide|sorryAx)\b|^[[:space:]]*(axiom|constant)[[:space:]]' *.lean; then exit 1; fi
-mods=(WindowBudget PacketRanks PacketRules PacketClosure PacketWindow Cut Charge Grid Wide Reduction PinnedDefinitions ThreePools ApexAdapter GadgetCRT FinalGadgets Apex Barrier)
+mods=(WindowBudget OffGrid PacketRanks PacketRules PacketClosure PacketWindow Cut Charge Grid Wide Reduction PinnedDefinitions ThreePools ApexAdapter GadgetCRT FinalGadgets Apex Barrier)
 failure=0
 for mod in "${mods[@]}"; do
   echo "Checking $mod"

@@ -1,7 +1,7 @@
 name: Sixteen layout reduction
 on:
   pull_request:
-    paths: ['research/f3-sixteen/**', '.github/workflows/sixteen-layout.yml']
+    paths: ['research/f3-sixteen/**', 'research/f3-fourteen-middle3/**', '.github/workflows/sixteen-layout.yml']
   workflow_dispatch:
 permissions:
   contents: read

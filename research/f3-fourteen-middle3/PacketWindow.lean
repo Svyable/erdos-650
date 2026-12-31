@@ -40,7 +40,7 @@ private lemma boundary (x : ℕ → ℤ) (inc : ∀ i j, i < j → j < n → x i
 
 theorem rankWindow (d : Data k N D A) (pos : D.Nonempty)
     (inside : A ⊆ Ioo k (k+3*N)) (size : A.card = n)
-    (small : n ≤ 13) (many : n ≤ D.card)
+    (small : n ≤ 15) (many : n ≤ D.card)
     (omitN : strict = true → N ∉ D)
     (anchor : strict = true → k+N ∈ A ∧ k+2*N ∈ A) :
     ∃ x L H, Ranked k D A x n L H strict := by
@@ -93,24 +93,27 @@ theorem rankWindow (d : Data k N D A) (pos : D.Nonempty)
   · rw [xn]
     exact omitN
 
-/-- A bounded, rank-only covering problem for all Hall sizes up to fourteen. -/
-def Coverage : Prop :=
-  ∀ n L H : ℕ, n ≤ 13 → 0 < L → L < H → H < n →
+/-- Rank-only obligations. The fourteen-label replay only tests the cutoff 13. -/
+def CoverageThrough (cap : ℕ) : Prop :=
+  ∀ n L H : ℕ, n ≤ cap → 0 < L → L < H → H < n →
     ∀ (strict : Bool) (S : Family), Search n L H strict (if strict then n else n+1) S →
       Clash n S
+
+abbrev Coverage := CoverageThrough 13
+abbrev Coverage16 := CoverageThrough 15
 
 def Multiples (k N a : ℤ) : Marks := (Ioo k (k+3*N)).filter (fun z => a ∣ z)
 
 /-- Any deficit contains one with exactly one more label than marks,
 allowing the ambient marked set to retain unused multiples. -/
-theorem deficit (size : D.card ≤ 14) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N)
+theorem deficitThrough {cap : ℕ} (hc : cap ≤ 15) (size : D.card ≤ cap+1) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N)
     (bad : (D.biUnion (Multiples k N)).card < D.card) :
-    ∃ n L H, n ≤ 13 ∧ 0 < L ∧ L < H ∧ H < n ∧
+    ∃ n L H, n ≤ cap ∧ 0 < L ∧ L < H ∧ H < n ∧
       ∃ (s : Bool) (S : Family), Search n L H s (if s then n else n+1) S ∧ ¬ Clash n S := by
   let A := D.biUnion (Multiples k N)
   let n := A.card
   change n < D.card at bad
-  have small : n ≤ 13 := by omega
+  have small : n ≤ cap := by omega
   have inside : A ⊆ Ioo k (k+3*N) := by
     intro z hz
     obtain ⟨a,_,ha⟩ := mem_biUnion.mp hz
@@ -123,7 +126,7 @@ theorem deficit (size : D.card ≤ 14) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N)
       E.card = (if s then n else n+1) ∧ (s = true → N ∉ E) ∧
       (s = true → k+N ∈ A ∧ k+2*N ∈ A) by
     obtain ⟨s,E,d,p,sz,remN,anc⟩ := aux
-    obtain ⟨x,L,H,r⟩ := rankWindow d p inside rfl small (by change n ≤ _; split_ifs at sz <;> omega) remN anc
+    obtain ⟨x,L,H,r⟩ := rankWindow d p inside rfl (small.trans hc) (by change n ≤ _; split_ifs at sz <;> omega) remN anc
     obtain ⟨S,t,u⟩ := r.escape
     rw [sz] at t
     exact ⟨n,L,H,small,r.frame.sizes.1,r.frame.sizes.2.1,r.frame.sizes.2.2,s,S,t,u⟩
@@ -141,8 +144,8 @@ theorem deficit (size : D.card ≤ 14) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N)
   · exact ⟨false,B,⟨fun a ha => bound a (sub ha),fun h e => exc ⟨h,e⟩,covers⟩,
       card_pos.mp (by omega),sizeB,by simp,by simp⟩
 
-theorem matching_of_coverage (h : Coverage) (k N : ℤ) (D : Marks)
-    (size : D.card ≤ 14) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N) :
+theorem matchingThrough {cap : ℕ} (hc : cap ≤ 15) (h : CoverageThrough cap) (k N : ℤ) (D : Marks)
+    (size : D.card ≤ cap+1) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N) :
     ∃ f : D → ℤ, Function.Injective f ∧
       ∀ a : D, k < f a ∧ f a < k+3*N ∧ a.val ∣ f a := by
   let t : D → Marks := fun a => Multiples k N a.val
@@ -159,14 +162,151 @@ theorem matching_of_coverage (h : Coverage) (k N : ℤ) (D : Marks)
     by_contra! w
     rw [←eq,←card] at w
     obtain ⟨n,L,H,hn,lp,lh,hr,s,S,r,c⟩ :=
-      deficit ((card_le_card sub).trans size) (fun a ha => bound a (sub ha)) w
+      deficitThrough hc ((card_le_card sub).trans size) (fun a ha => bound a (sub ha)) w
     exact c (h n L H hn lp lh hr s S r)
   obtain ⟨f,inj,hf⟩ := (all_card_le_biUnion_card_iff_existsInjective' t).mp hall
   refine ⟨f,inj,fun a => ?_⟩
   obtain ⟨v,d⟩ := mem_filter.mp (hf a)
   exact ⟨(mem_Ioo.mp v).1,(mem_Ioo.mp v).2,d⟩
 
+theorem deficit (size : D.card ≤ 14) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N)
+    (bad : (D.biUnion (Multiples k N)).card < D.card) :
+    ∃ n L H, n ≤ 13 ∧ 0 < L ∧ L < H ∧ H < n ∧
+      ∃ (s : Bool) (S : Family), Search n L H s (if s then n else n+1) S ∧ ¬ Clash n S := by
+  exact deficitThrough (cap:=13) (by decide) size bound bad
+
+theorem matching_of_coverage (h : Coverage) (k N : ℤ) (D : Marks)
+    (size : D.card ≤ 14) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N) :
+    ∃ f : D → ℤ, Function.Injective f ∧
+      ∀ a : D, k < f a ∧ f a < k+3*N ∧ a.val ∣ f a := by
+  exact matchingThrough (by decide) h k N D size bound
+
+theorem matching_sixteen (h : Coverage16) (k N : ℤ) (D : Marks)
+    (size : D.card ≤ 16) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N) :
+    ∃ f : D → ℤ, Function.Injective f ∧
+      ∀ a : D, k < f a ∧ f a < k+3*N ∧ a.val ∣ f a := by
+  exact matchingThrough (by decide) h k N D size bound
+
+/-- A label below 3N/10 cannot belong to any Hall-deficient subfamily
+of size at most sixteen. The deleted N is always above this cutoff. -/
+theorem deficit_large (size : D.card ≤ 16) (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N)
+    (bad : (D.biUnion (Multiples k N)).card < D.card) :
+    ∀ a ∈ D, 3*N ≤ 10*a := by
+  let A := D.biUnion (Multiples k N)
+  change A.card < D.card at bad
+  have d : Data k N (D.erase N) A := by
+    refine ⟨fun a ha => bound a (mem_of_mem_erase ha),fun h => (notMem_erase _ _ h).elim,?_⟩
+    intro a ha z dvd lo hi
+    exact mem_biUnion.mpr ⟨a,mem_of_mem_erase ha,mem_filter.mpr ⟨mem_Ioo.mpr ⟨lo,hi⟩,dvd⟩⟩
+  have many : A.card ≤ (D.erase N).card := by
+    by_cases e : N ∈ D
+    · rw [card_erase_of_mem e]; omega
+    · rw [erase_eq_of_notMem e]; omega
+  intro a ha
+  by_cases e : a=N
+  · have := (bound a ha).1
+    omega
+  exact d.step_lower (mem_erase.mpr ⟨e,ha⟩) (by omega) many
+
+def CanMatch (k N : ℤ) (D : Marks) :=
+  ∃ f : D → ℤ, Function.Injective f ∧
+    ∀ a : D, k < f a ∧ f a < k+3*N ∧ a.val ∣ f a
+
+/-- Exact deletion at the same origin and scale. A new matching may
+reassign the large labels when the small labels are restored. -/
+theorem strip_small (k N : ℤ) (D : Marks) (size : D.card ≤ 16)
+    (bound : ∀ a ∈ D, 0 < a ∧ a ≤ N) :
+    CanMatch k N D ↔ CanMatch k N (D.filter fun a => 3*N ≤ 10*a) := by
+  let G := D.filter fun a => 3*N ≤ 10*a
+  constructor
+  · rintro ⟨f,inj,hf⟩
+    let e : G → D := fun a => ⟨a.val,(mem_filter.mp a.property).1⟩
+    exact ⟨fun a => f (e a),fun _ _ t => Subtype.ext (congrArg (fun z : D => z.val) (inj t)),
+      fun a => hf (e a)⟩
+  · intro h
+    change CanMatch k N G at h
+    obtain ⟨g,inj,hg⟩ := h
+    let t : D → Marks := fun a => Multiples k N a.val
+    have hall (U : Finset D) : U.card ≤ (U.biUnion t).card := by
+      let B := U.image Subtype.val
+      have sub : B ⊆ D := by
+        intro a ha
+        obtain ⟨b,_,rfl⟩ := mem_image.mp ha
+        exact b.property
+      have eq : B.biUnion (Multiples k N) = U.biUnion t := by
+        ext z
+        simp [B,t]
+      have card : B.card = U.card := card_image_of_injective _ Subtype.val_injective
+      by_contra! w
+      rw [←eq,←card] at w
+      have large := deficit_large ((card_le_card sub).trans size)
+        (fun a ha => bound a (sub ha)) w
+      let e : B → G := fun a => ⟨a.val,mem_filter.mpr ⟨sub a.property,large _ a.property⟩⟩
+      have le : B.card ≤ (B.biUnion (Multiples k N)).card := by
+        have hcard : B.attach.card = B.card := by simp
+        rw [← hcard]
+        apply card_le_card_of_injOn (fun a => g (e a))
+        · intro a _
+          obtain ⟨lo,hi,dvd⟩ := hg (e a)
+          exact mem_biUnion.mpr ⟨a.val,a.property,mem_filter.mpr ⟨mem_Ioo.mpr ⟨lo,hi⟩,dvd⟩⟩
+        · intro a _ b _ t'
+          exact Subtype.ext (congrArg (fun z : G => z.val) (inj t'))
+      exact (not_lt_of_ge le) w
+    obtain ⟨f,fi,hf⟩ := (all_card_le_biUnion_card_iff_existsInjective' t).mp hall
+    refine ⟨f,fi,fun a => ?_⟩
+    obtain ⟨v,d⟩ := mem_filter.mp (hf a)
+    exact ⟨(mem_Ioo.mp v).1,(mem_Ioo.mp v).2,d⟩
+
+/-- No profile needs enumeration unless both cut grids can hold the labels. -/
+def Room (n L H : ℕ) (s : Bool) : Prop :=
+  let q := if s then n else n+1
+  q ≤ L * (H-L-(if s then 1 else 0)) ∧ q ≤ (H-L)*(n-H)
+
+theorem Search.room {s : Bool} {S : Family}
+    (p : Search n L H s (if s then n else n+1) S) : Room n L H s := by
+  have left : S.card ≤ ((range L) ×ˢ (range (H-L-(if s then 1 else 0)))).card := by
+    apply card_le_card_of_injOn (fun b : Block => (b.i,b.u-L))
+    · intro b hb
+      obtain ⟨il,lu,uv,vh,_,_,st,_⟩ := p.shape b hb
+      refine mem_product.mpr ⟨mem_range.mpr il,mem_range.mpr ?_⟩
+      change b.u-L < H-L-(if s then 1 else 0)
+      split
+      · next es => have := st es; omega
+      · omega
+    · intro b hb d hd eq
+      have lu := (p.shape b hb).2.1
+      have ld := (p.shape d hd).2.1
+      change (b.i,b.u-L) = (d.i,d.u-L) at eq
+      obtain ⟨i,u⟩ := Prod.mk.inj eq
+      exact p.uniqueL b hb d hd i (by omega)
+  have right : S.card ≤ ((range (H-L)) ×ˢ (range (n-H))).card := by
+    apply card_le_card_of_injOn (fun b : Block => (b.v-L,b.j-H))
+    · intro b hb
+      obtain ⟨_,lu,uv,vh,hj,jn,_⟩ := p.shape b hb
+      exact mem_product.mpr ⟨mem_range.mpr (show b.v-L < H-L by omega),
+        mem_range.mpr (show b.j-H < n-H by omega)⟩
+    · intro b hb d hd eq
+      obtain ⟨_,lu,uv,_,hj,_⟩ := p.shape b hb
+      obtain ⟨_,lu',uv',_,hj',_⟩ := p.shape d hd
+      change (b.v-L,b.j-H) = (d.v-L,d.j-H) at eq
+      obtain ⟨v,j⟩ := Prod.mk.inj eq
+      exact p.uniqueR b hb d hd (by omega) (by omega)
+  rw [p.count,card_product,card_range,card_range] at left right
+  exact ⟨left,right⟩
+
+theorem coverage_room (h : ∀ n L H : ℕ, n ≤ 15 → 0 < L → L < H → H < n →
+    ∀ (s : Bool) (S : Family), Room n L H s →
+      Search n L H s (if s then n else n+1) S → Clash n S) : Coverage16 :=
+  fun n L H hn l m r s S p => h n L H hn l m r s S p.room p
+
 end PacketRanks
+#print axioms PacketRanks.Search.room
+#print axioms PacketRanks.coverage_room
+#print axioms PacketRanks.deficit_large
+#print axioms PacketRanks.strip_small
+#print axioms PacketRanks.deficitThrough
+#print axioms PacketRanks.matchingThrough
+#print axioms PacketRanks.matching_sixteen
 #print axioms PacketRanks.rankWindow
 #print axioms PacketRanks.deficit
 #print axioms PacketRanks.matching_of_coverage
