@@ -1,0 +1,69 @@
+name: FC650 finite-start exact replay
+on:
+  push:
+    branches: [main, research/fc650-finite-starts-palomar]
+    paths: [palomar-finite-starts/**, .github/workflows/fc650-finite-starts.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+        working-directory: palomar-finite-starts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned Lean
+        run: |
+          curl -LsSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Replay and audit the five exact theorem declarations
+        run: |
+          set -euo pipefail
+          lake exe cache get
+          lake env lean -DwarningAsError=true Solution.lean | tee "$RUNNER_TEMP/fc650-axioms.log"
+          python3 - "$RUNNER_TEMP/fc650-axioms.log" <<'PY'
+          import json, re, sys
+          log = open(sys.argv[1]).read()
+          expected = json.load(open('comparator.json'))['theorem_names']
+          allowed = {'propext', 'Classical.choice', 'Quot.sound'}
+          for name in expected:
+              m = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[([^\]]*)\]", log)
+              assert m and set(map(str.strip, m[1].split(','))) <= allowed, (name, log)
+          PY
+          lake env lean Challenge.lean
+      - name: Compare the definitions and all five proofs in the sandbox
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap
+          prefix=$(lean --print-prefix)
+          python3 - "$prefix" "$RUNNER_TEMP/compare.json" <<'PY'
+          import json, pathlib, sys
+          prefix, out = sys.argv[1:]
+          cfg = json.loads(pathlib.Path("comparator.json").read_text())
+          if "external_kernels" in cfg or len(set(cfg["theorem_names"])) != 5:
+              raise SystemExit("unexpected submission configuration")
+          # Shared definitions are fixed inputs. Lake reserves definition_names
+          # for definitions the solver must fill in.
+          def inputs(module):
+              source = pathlib.Path(module + ".lean").read_text()
+              start = source.index("noncomputable def f ")
+              stop = source.index("theorem windowMatching_real_iff_nat", start)
+              return source[start:stop]
+          if inputs("Challenge") != inputs("Solution"):
+              raise SystemExit("The shared FC definitions differ")
+          cfg.pop("enable_nanoda")
+          cfg["external_kernels"] = {
+              "nanoda": [prefix + "/bin/nanoda_bin"],
+              "con-ron": [prefix + "/bin/con-ron"],
+          }
+          pathlib.Path(out).write_text(json.dumps(cfg))
+          PY
+          lake comparator --config "$RUNNER_TEMP/compare.json"
